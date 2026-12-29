@@ -80,12 +80,12 @@ N["PLAYER::GET_PLAYER_WANTED_LEVEL"] = function() return W.wanted or 0 end
 N["PED::IS_PED_ON_FOOT"] = function() return true end
 N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(_, _, _, _, out) if not W.nobed then buffer.writeu32(out, 0, 0x20000) end return 2 end
 N["TASK::DOES_SCENARIO_POINT_EXIST"] = function(p) return PLACE[p] ~= nil end
-N["TASK::_GET_SCENARIO_TYPE_OF_POINT"] = function(p) return if W.house then (if p == "bedplace00000001" then 0xBCD362C5 else 0x1A9338C9) else PLACE[p] end
+N["TASK::_GET_SCENARIO_TYPE_OF_POINT"] = function(p) return if W.house then (if W.px < -5000 then (if p == "bedplace00000001" then 0x9825E48B else 0x7E1043F0) elseif W.px > -1000 then (if p == "bedplace00000001" then 0x978F91CC else 0xDFDDCBB6) elseif p == "bedplace00000001" then 0xBCD362C5 else 0x1A9338C9) else PLACE[p] end
 N["TASK::_SCENARIO_POINT_GET_COORDS"] = function() return -2353.2, -5535.1, 6.6 end
 N["TASK::_GET_PED_USING_SCENARIO_POINT"] = function() return W.taken end
 N["TASK::TASK_USE_SCENARIO_POINT"] = function(_, p, _, _, walk, warp) assert(walk ~= warp) if not W.nolie then W.lies = PLACE[p] end end
 N["PED::IS_PED_USING_ANY_SCENARIO"] = function() return W.lies ~= nil end
-N["TASK::TASK_START_SCENARIO_AT_POSITION"] = function(h, kind, x, y, z, head, ms, sit, warp) assert(h ~= "them" and x < -2353 and y < -5535.7 and warp == true and ms == -1) assert(W.black, "lies down in plain sight") if not W.nolie then W.lies = kind end end
+N["TASK::TASK_START_SCENARIO_AT_POSITION"] = function(h, kind, x, y, z, head, ms, sit, warp) if h == "them" then assert(not W.looking or W.black, "goes to bed in plain sight") W.them.bed, W.them.x, W.them.y, W.them.z = kind, x, y, z return end assert(h ~= "them" and x < -2353 and y < -5535.7 and warp == true and ms == -1) assert(W.black, "lies down in plain sight") if not W.nolie then W.lies = kind end end
 N["CAMERA::CREATE_CAMERA"] = function() W.cam = true return 3 end
 N["CAMERA::DESTROY_CAM"] = function() W.cam = nil end
 for _, n in { "SET_CAM_COORD", "POINT_CAM_AT_COORD", "SET_CAM_FOV", "SET_CAM_ACTIVE" } do N["CAMERA::" .. n] = function() assert(W.cam) end end
@@ -102,6 +102,7 @@ N["CAMERA::_INITIATE_SCREEN_FADE_OUT"] = function() W.black = true end
 N["CAMERA::_REVOKE_SCREEN_FADE_OUT"] = function() W.black = false end
 N["CAMERA::IS_SCREEN_FADED_OUT"] = function() return W.black == true end
 -- The partner: hidden far away until somebody takes them, then shown a moment later.
+W.sent = {}
 W.them = { x = 4000, y = 4000, z = 2500, seen = false, holder = 254 }
 N["PERSCHAR::_QUERY_PERSCHAR_INDEX_FROM_HASH"] = function(who) return "person" .. who end
 N["PERSCHAR::_GET_PERSCHAR_PED_INDEX"] = function(p) return if W.alone then nil else "them" end
@@ -115,7 +116,7 @@ N["SCRIPT::GET_ID_OF_THIS_THREAD"] = function() return 6 end
 N["CAMERA::IS_SPHERE_VISIBLE"] = function() return W.looking == true end
 N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) return if h == "them" then W.them.seen else true end
 N["ENTITY::IS_ENTITY_DEAD"] = function() return W.dead == true end
-N["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(h) if h ~= "them" then W.lies = nil W.rose = (W.rose or 0) + 1 end end
+N["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(h) if h == "them" then W.them.bed = nil else W.lies = nil W.rose = (W.rose or 0) + 1 end end
 N["ENTITY::SET_ENTITY_HEADING"] = function() end
 N["ENTITY::SET_ENTITY_COLLISION"] = function() end
 N["ENTITY::SET_ENTITY_VISIBLE"] = function() end
@@ -125,7 +126,7 @@ do
   N["ENTITY::GET_ENTITY_COORDS"] = function(h, b) if h == "them" then return W.them.x, W.them.y, W.them.z end return mine(h, b) end
   N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) if h ~= "them" then freeze(h, on) end end
   N["TASK::TASK_USE_SCENARIO_POINT"] = function(h, ...) if h == "them" then W.them.tasks = (W.them.tasks or 0) + 1 else use(h, ...) end end
-  N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(x, y, z, r, out) W.house = x ~= -2352.46 if x == -2352.46 then return list(x, y, z, r, out) end buffer.writeu32(out, 0, 0x20000) return 2 end
+  N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(x, y, z, r, out) W.house, W.px = x ~= -2352.46, x if x == -2352.46 then return list(x, y, z, r, out) end buffer.writeu32(out, 0, 0x20000) return 2 end
 end
 local function bed_list(at, size)
   local b = buffer.create(size)
@@ -138,7 +139,7 @@ vise = { joaat = joaat, memory = { read = function(at, size) if at >= 0x20000 an
   storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
   gameui = { save_get = function(name) if string.find(name, "^Epilogue VI cars") then W.carblobs = W.carblobs or {} return W.gen, W.carblobs[name] end if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(name, g, t) if string.find(name, "^Epilogue VI cars") then W.carblobs[name] = t return true end if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
   story = { run_flow = function(node) if W.busy then return false, "cooldown" end W.jumped = node W.flow = "running" return true end, flow_status = function() return W.flow or "idle", 0 end, is_mission_active = function() return W.mission end },
-  on_unload = function(f) W.unload = f end, events = { on = function(_, f) W.config = f end }, on_tick = function(f) W.tick = f end }
+  on_unload = function(f) W.unload = f end, events = { on = function(_, f) W.config = f end, emit = function(name, what) W.sent[name] = what end }, on_tick = function(f) W.tick = f end }
 local page = { add_toggle = function() end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }
 local bridge = { add_menu = function() return page end, sync = function() end, poll = function() end, is_dirty = function() return false end }
 require = function(n)

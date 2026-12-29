@@ -5,6 +5,7 @@
 - [Linux: PengVIn](#linux-pengvin)
 - [Linux: other native runners](#linux-other-native-runners)
 - [Linux: Windows runners through Proton or Wine](#linux-windows-runners-through-proton-or-wine)
+- [Optional: the library](#optional-the-library)
 - [Check that it works](#check-that-it-works)
 - [Updating](#updating)
 - [Getting a save back to normal](#getting-a-save-back-to-normal)
@@ -138,6 +139,11 @@ two ways, not both: delete the copied file from `user-scripts` first.
    ```
 
    If you already use `WINEDLLOVERRIDES`, keep it and add `;xinput1_4=n,b` at its end.
+
+## Optional: the library
+
+Nothing more is needed. If you want the game's own, livelier routine for your partner at home, you can build a small library for
+Windows or Linux from one file: see [`library/README.md`](../library/README.md) in the ZIP. PengVIn's package has it built in.
 
 ## Check that it works
 

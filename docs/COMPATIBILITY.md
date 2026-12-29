@@ -54,6 +54,7 @@ closes again. Changing from one to the other? Get the save back to normal with t
 ## For mod authors
 
 - The mod's own changes to Key Lento are ordered under the name `epiloguevi`, so they can be told apart from yours.
-- It emits nothing, and it listens to one VISE event, `epilogue_vi:config`, with a table: `enabled`, `early`, `free`,
-  `all`, `partner` and `cars` (true or false) and `home` (a home's key).
+- It listens to one VISE event, `epilogue_vi:config`, with a table: `enabled`, `early`, `free`, `all`, `partner` and `cars` (true or
+  false) and `home` (a home's key). `house` is for its library only. It emits one event, and only once the library has made itself
+  known: `epilogue_vi:partner` with `on`, once a second.
 - Its notes are in the savegame under a name of their own, through `vise.gameui.save_set`.

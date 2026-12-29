@@ -215,5 +215,21 @@ W.gen, W.inside, W.sets = 196, 77, { [0xC309302B] = true, [0xAE090E6E] = true } 
 W.inside, W.held, W.sets = 0, 0xC309302B, { [0xC309302B] = true, [0xAE090E6E] = true } W.seconds(4) check("Bayside: held by the title: a bed at least, nothing doubled", flat() == "bed his" and string.find(W.hints[#W.hints] or "", "Boobie") ~= nil)
 W.held = nil W.seconds(4) check("Bayside: let go again: as the two lived in it", flat() == "bed lived")
 W.config({ enabled = false }) W.seconds(3) check("Bayside: switched off, Boobie has it back", flat() == "bare his") W.config({ enabled = true }) W.x, W.y = 0, 0 W.seconds(2)
+-- The partner in the other two homes, at night, and with the library that has the title's own routine.
+local function at_place(x, y) return math.abs(W.them.x - x) < 1 and math.abs(W.them.y - y) < 1 end
+local function hidden() W.them.x, W.them.y, W.them.z, W.them.seen, W.them.holder, W.them.tasks, W.them.bed = 4000, 4000, 2500, false, 254, 0, nil end
+W.gen, W.blob, W.ask, W.who, W.still, W.looking = 210, "v1;on=1;asked=1;over=1;rebuilt=0;home=motel;back=done;open.motel=1", nil, 0x072B3FF4, true, false W.homes, W.seen = { [MOTEL] = true }, { [MOTEL] = true } W.x, W.y, W.z = -5345, 3478, 66.8
+hidden() W.clock = 13 W.seconds(8) check("motel: by day they are out", W.them.holder == 254) W.clock = 20 W.seconds(8) check("motel: at home in the evening", at_place(-5364, 3480.9) and W.them.tasks == 1)
+W.looking, W.clock = true, 23 W.seconds(5) check("motel: nobody goes to bed in plain sight", W.them.bed == nil) W.looking = false W.seconds(3) check("motel: asleep at night", W.them.bed == 0xCFA764BC)
+W.looking, W.clock = true, 8 W.seconds(5) check("motel: nor gets up in it", W.them.bed ~= nil) W.looking = false W.seconds(3) check("motel: up in the morning", W.them.bed == nil and W.them.tasks >= 2)
+W.looking, W.black, W.clock = true, true, 23 W.seconds(3) W.black = false check("motel: to bed while the picture is dark", W.them.bed == 0xCFA764BC) W.looking, W.clock = false, 9 W.seconds(3) check("motel: and up again", W.them.bed == nil)
+W.sent = {} W.config({ house = true }) W.seconds(3) check("library: it does Lucia, the script lets go and tells it so", W.them.holder == 254 and W.sent["epilogue_vi:partner"].on == true)
+hidden() W.clock, W.who = 20, 0xD058819F W.seconds(8) check("library: rests while Lucia is played", W.sent["epilogue_vi:partner"].on == false) check("library: Jason is still the script's", W.them.holder == 0x12 and at_place(-5364, 3480.9))
+W.config({ enabled = false }) W.seconds(2) check("library: told to rest with the mod", W.sent["epilogue_vi:partner"].on == false) W.config({ enabled = true, partner = false }) W.seconds(2) check("library: and without the partner", W.sent["epilogue_vi:partner"].on == false)
+W.config({ house = false, partner = true }) W.sent = {} W.seconds(2) check("library: gone, nothing is sent", W.sent["epilogue_vi:partner"] == nil)
+W.gen, W.blob, W.ask, W.who = 211, "v1;on=1;asked=1;over=1;rebuilt=0;home=bayside;back=done;open.bayside=1", nil, 0x072B3FF4 W.homes, W.seen = { [BAY] = true }, { [BAY] = true } W.x, W.y, W.z, W.inside = -440, 1232, 4.4, 0
+hidden() W.clock = 20 W.seconds(8) check("Bayside: at home in the evening", at_place(-471.5, 1241)) W.clock = 0 W.seconds(3) check("Bayside: asleep at night", W.them.bed == 0xCFA764BC)
+W.gen, W.blob, W.homes = 212, "v1;on=1;asked=1;over=1;rebuilt=0;home=hotel;back=done;open.hotel=1", { [HOTEL] = true } hidden() W.x, W.y = 1960, 1571 W.seconds(8) check("Y Hotel: left to the title", W.them.holder == 254)
+W.x, W.y, W.z, W.still = 0, 0, 0, nil W.seconds(2)
 check("no unknown calls", next(W.unknown) == nil) for k in W.unknown do print(k) end
 print(if bad == 0 then "ALL OK" else bad .. " WRONG")

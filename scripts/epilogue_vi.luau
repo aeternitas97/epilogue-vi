@@ -2051,28 +2051,70 @@ do
 end
 
 -- ---------------------------------------------------------------- the partner at home
--- While the two are apart the title keeps the other one hidden far away. At Key Lento they live
--- together: in the evening, at night and in the morning the other one is at home and goes about the
--- house, on the title's own places there. How the title is asked for them, and the places, are from
--- Keys to the Keys by fb6cujo.
--- The PengVIn version can have the title's own routine for this home (by_title). That one knows only
--- Jason as the player, as in Chapter 1; with Lucia it is always this one.
+-- While the two are apart the title keeps the other one hidden far away. In the homes of the first
+-- three chapters they live together: in the evening, at night and in the morning the other one is at
+-- home and goes about it, on the title's own places there. How the title is asked for them, and the
+-- places at Key Lento, are from Keys to the Keys by fb6cujo.
+-- With the library the title's own routine for these homes can run (by_title). It gives only Lucia
+-- something to do; when she is the player, Jason just stands there, so then it is always this one.
 local Partner = {}
 local by_title = false
 do
     local LUCIA, JASON = 0xD058819F, 0x072B3FF4
     local HOLD = 0x12 -- how strongly they are held: above the story's keeping away, below its missions
-    local X, Y, Z = -2350.6, -5530.2, 7.0
     local LEAVES, RETURNS = 10, 18
-    local SPOTS = {
-        { kind = 0xBCD362C5, x = -2348.61, y = -5530.42, z = 5.98, name = "the counter" },
-        { kind = 0x1A9338C9, x = -2350.32, y = -5529.48, z = 5.97, name = "Dolores" },
-        { kind = 0x9825E48B, x = -2348.60, y = -5530.42, z = 5.96, name = "a drink at the counter" },
-        { kind = 0xDFDDCBB6, x = -2352.21, y = -5522.37, z = 5.96, name = "coffee at the rail" },
-        { kind = 0xCE178FBF, x = -2352.21, y = -5522.37, z = 5.96, name = "a beer at the rail" },
+    -- For each home: where they come in, the places they use, and where each of them lies at night.
+    type Spot = { kind: number, x: number, y: number, z: number, name: string, only: number? }
+    type Lying = { kind: number, x: number, y: number, z: number, h: number, walk: boolean? }
+    type Place = { x: number, y: number, z: number, spots: { Spot }, beds: { [number]: Lying } }
+    local PLACES: { [string]: Place } = {
+        keylento = {
+            x = -2350.6, y = -5530.2, z = 7.0,
+            spots = {
+                { kind = 0xBCD362C5, x = -2348.61, y = -5530.42, z = 5.98, name = "the counter" },
+                { kind = 0x1A9338C9, x = -2350.32, y = -5529.48, z = 5.97, name = "Dolores" },
+                { kind = 0x9825E48B, x = -2348.60, y = -5530.42, z = 5.96, name = "a drink at the counter" },
+                { kind = 0xDFDDCBB6, x = -2352.21, y = -5522.37, z = 5.96, name = "coffee at the rail" },
+                { kind = 0xCE178FBF, x = -2352.21, y = -5522.37, z = 5.96, name = "a beer at the rail" },
+            },
+            beds = {
+                [JASON] = { kind = 0xA5EF17D5, x = -2353.07, y = -5535.06, z = 6.59, h = -1.665, walk = true },
+                [LUCIA] = { kind = 0xA5EF17D5, x = -2353.08, y = -5535.77, z = 6.59, h = -1.665 },
+            },
+        },
+        motel = {
+            x = -5364.0, y = 3480.9, z = 66.8,
+            spots = {
+                { kind = 0x9825E48B, x = -5369.24, y = 3479.00, z = 65.81, name = "a drink at the counter" },
+                { kind = 0xC14878ED, x = -5365.79, y = 3480.01, z = 66.30, name = "the chair by the TV" },
+                { kind = 0x7E1043F0, x = -5368.89, y = 3478.33, z = 65.82, name = "the sink" },
+                { kind = 0xCDF1912D, x = -5369.48, y = 3482.68, z = 66.26, name = "the sofa", only = LUCIA },
+                { kind = 0xF65E45FB, x = -5369.41, y = 3479.37, z = 65.80, name = "the fridge" },
+                { kind = 0x289A69E5, x = -5368.63, y = 3480.89, z = 65.80, name = "the bathroom door" },
+            },
+            beds = {
+                [JASON] = { kind = 0xA5EF17D5, x = -5365.66, y = 3484.35, z = 66.40, h = -2.90 },
+                [LUCIA] = { kind = 0xCFA764BC, x = -5366.18, y = 3484.03, z = 66.445, h = -2.60 },
+            },
+        },
+        bayside = {
+            x = -471.5, y = 1241.0, z = 8.1,
+            spots = {
+                { kind = 0x978F91CC, x = -467.95, y = 1246.24, z = 7.11, name = "the railing" },
+                { kind = 0x56B25D88, x = -467.18, y = 1242.10, z = 7.55, name = "the sofa" },
+                { kind = 0x7E1043F0, x = -467.40, y = 1236.21, z = 7.09, name = "the kitchen" },
+                { kind = 0x58D27FFA, x = -467.81, y = 1238.48, z = 7.84, name = "a drink at the bar" },
+                { kind = 0xDFDDCBB6, x = -468.68, y = 1246.21, z = 7.10, name = "coffee at the railing" },
+                { kind = 0x9F93ADEA, x = -467.26, y = 1241.53, z = 7.54, name = "the other end of the sofa" },
+                { kind = 0x65CCB4C3, x = -467.76, y = 1238.47, z = 7.84, name = "the bar" },
+            },
+            beds = {
+                [JASON] = { kind = 0xA5EF17D5, x = -472.86, y = 1236.73, z = 7.70, h = 0.45 },
+                [LUCIA] = { kind = 0xCFA764BC, x = -472.48, y = 1237.08, z = 7.70, h = 0.94 },
+            },
+        },
     }
-    local BED = { kind = 0xA5EF17D5, x = -2353.07, y = -5535.06, z = 6.59, name = "asleep" } -- Jason's place in it
-    local held: { who: number, thread: number, home: boolean, since: number, left: number, spot: number, asleep: boolean }? = nil
+    local held: { who: number, thread: number, key: string, place: Place, home: boolean, since: number, left: number, spot: number, asleep: boolean, put: boolean }? = nil
 
     local function person(who: number): any
         local one = call("PERSCHAR::_QUERY_PERSCHAR_INDEX_FROM_HASH", "u32->h", who)
@@ -2108,22 +2150,47 @@ do
         end
         return nil
     end
-    -- Sends them to another place of the house; at_once: they are there already.
+    local function in_view(x: number, y: number, z: number): boolean
+        return call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", x, y, z, 1.0) == true
+    end
+    -- Jason's place at Key Lento can be walked to (walk). Into any other they are put from one moment to
+    -- the next, and out of it, so only while the player sees neither the bed nor them.
+    local function unseen(ped: any, bed: Lying): boolean
+        if call("CAMERA::IS_SCREEN_FADED_OUT", "->b") == true then
+            return true
+        end
+        local x, y, z = where(ped)
+        return x ~= nil and not in_view(x, y, z) and not in_view(bed.x, bed.y, bed.z + 0.3)
+    end
+    -- Sends them to another place of the home; at_once: they are there already.
     local function go(ped: any, at_once: boolean)
         local h = held :: any
         local hour = call("CLOCK::GET_CLOCK_HOURS", "->i32") or 12
-        h.asleep = false
-        local bed = if h.who == JASON and (hour >= 23 or hour < 8) then point(BED) else nil
-        if bed then
-            call("TASK::TASK_USE_SCENARIO_POINT", "h,h,u32,i32,b,b,u32,b,f32,b,b->", ped, bed, 0, -1, not at_once, at_once, 0, false, -1, false, false)
-            log("partner: " .. BED.name)
-            h.asleep, h.left = true, 20
-            return
+        local bed = h.place.beds[h.who]
+        if bed and (hour >= 23 or hour < 8) then
+            local p, hidden = if bed.walk then point(bed) else nil, unseen(ped, bed)
+            if p then
+                call("TASK::TASK_USE_SCENARIO_POINT", "h,h,u32,i32,b,b,u32,b,f32,b,b->", ped, p, 0, -1, not hidden, hidden, 0, false, -1, false, false)
+            elseif hidden then
+                call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+                call("TASK::TASK_START_SCENARIO_AT_POSITION", "h,u32,v3,f32,i32,b,b,u32,f32,b->", ped, bed.kind, bed.x, bed.y, bed.z, bed.h, -1, false, true, 0, -1.0, false)
+            end
+            if p or hidden then
+                log("partner: asleep")
+                h.asleep, h.put, h.left = true, p == nil, 20
+                return
+            end
         end
-        for _ = 1, #SPOTS do
-            h.spot = h.spot % #SPOTS + 1
-            local spot = SPOTS[h.spot]
-            local p = point(spot)
+        if h.asleep and h.put then
+            call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false)
+            call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, h.place.x, h.place.y, h.place.z, false, false, false, 0.0)
+        end
+        h.asleep, h.put = false, false
+        local spots = h.place.spots
+        for _ = 1, #spots do
+            h.spot = h.spot % #spots + 1
+            local spot = spots[h.spot]
+            local p = if spot.only == nil or spot.only == h.who then point(spot) else nil
             local other = if p then call("TASK::_GET_PED_USING_SCENARIO_POINT", "h->h", p) else nil
             if p and not (other ~= nil and vise.native.handle_valid(other) and other ~= ped) then
                 call("TASK::TASK_USE_SCENARIO_POINT", "h,h,u32,i32,b,b,u32,b,f32,b,b->", ped, p, 0, -1, not at_once, at_once, 0, false, -1, false, false)
@@ -2151,7 +2218,12 @@ do
         end
     end
 
-    -- Once a second: at = whether Key Lento stands by our doing and the player is near it.
+    -- Whether the title's own routine is of use: it keeps Jason from the script but gives him nothing to do.
+    function Partner.title(): boolean
+        return call("PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0) ~= LUCIA
+    end
+
+    -- Once a second: at = whether the epilogue runs and the player is near the home that was picked.
     function Partner.second(at: boolean)
         local who = if call("PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0) == LUCIA then JASON else LUCIA
         local h = held
@@ -2161,9 +2233,11 @@ do
         if by_title and who == LUCIA then
             return Partner.stop("the title does it")
         end
-        if not (at and settings.partner and saved.home == "keylento") then
+        local place = if saved.home then PLACES[saved.home] else nil
+        if not (at and settings.partner and place) or (h and h.key ~= saved.home) then
             return Partner.stop("not at home")
         end
+        local X, Y, Z = place.x, place.y, place.z
         if vise.story.is_mission_active() or call("STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS", "->b") == true
             or call("PLAYER::_IS_SWITCH_PARTNER_ACTIVE", "->b") == true then
             return Partner.stop("the title wants them")
@@ -2195,7 +2269,7 @@ do
                 return tell("partner", "not ours to have")
             end
             tell("partner", "taken home")
-            held = { who = who, thread = thread, home = false, since = clock, left = 0, spot = math.random(#SPOTS), asleep = false }
+            held = { who = who, thread = thread, key = saved.home :: string, place = place, home = false, since = clock, left = 0, spot = math.random(#place.spots), asleep = false, put = false }
             return
         end
         if call("PERSCHAR::_DOES_THREAD_OWN_PERSCHAR", "h,u32,i32->b", person(who), h.thread, HOLD) ~= true then
@@ -2218,11 +2292,12 @@ do
             log("partner: at home")
             return go(ped, true)
         end
-        if h.asleep and (hour >= 23 or hour < 8) then
+        local night, bed = hour >= 23 or hour < 8, place.beds[h.who]
+        if h.asleep and (night or (h.put and not unseen(ped, bed))) then
             return
         end
         h.left -= 1
-        if h.left <= 0 or h.asleep then
+        if h.left <= 0 or h.asleep or (night and bed and ((bed.walk and point(bed) ~= nil) or unseen(ped, bed))) then
             go(ped, false)
         end
     end
@@ -2480,6 +2555,7 @@ end
 
 -- ---------------------------------------------------------------- the menu
 local bridge = MenuBridge.new()
+local own_page = false -- PengVIn's version has these switches on a page of its own, too
 local page = bridge:add_menu("epilogue_vi", "Epilogue VI", "Life after purgatory " .. VERSION)
 local function set(what: "enabled" | "early" | "free" | "all" | "partner" | "cars", on: boolean)
     if settings[what] ~= on then
@@ -2504,9 +2580,9 @@ end)
 page:add_toggle("all", "All safehouses", "On: every safehouse of the story is open and on the map while the epilogue runs. Off: only the home you picked.", settings.all, function(on)
     set("all", on)
 end)
-page:add_toggle("partner", "Partner at home", "On: your partner lives with you at Key Lento, and on PengVIn at the motel and Bayside too. Off: they stay away. The newer homes are the game's own.", settings.partner, function(on)
+page:add_toggle("partner", "Partner at home", "On: your partner lives with you at Key Lento, the motel and Bayside. Off: they stay away. The newer homes are the game's own.", settings.partner, function(on)
     set("partner", on)
-    if by_title and not on then
+    if by_title and own_page and not on then
         GameUI.hint("EPILOGUE VI", "On PengVIn, switch Partner at home off on the mod's own settings page as well.", 8)
     end
 end)
@@ -2546,6 +2622,7 @@ end
 vise.events.on("epilogue_vi:config", function(config)
     if type(config) == "table" and type(config.house) == "boolean" then
         by_title = config.house
+        own_page = config.page == true
     end
     if type(config) == "table" and (config.rev == nil or config.rev ~= revision) then
         revision = config.rev
@@ -2642,7 +2719,10 @@ vise.on_tick(function(dt: number)
     if since >= 1 and vise.native.available() then
         since = 0
         second()
-        Partner.second(settings.enabled and saved.on and near.keylento == true)
+        Partner.second(settings.enabled and saved.on and saved.home ~= nil and near[saved.home] == true)
+        if by_title then -- so the library knows when to work, and rests once this is gone
+            vise.events.emit("epilogue_vi:partner", { on = settings.enabled and settings.partner and saved.on and Partner.title() })
+        end
         cars()
     end
 end)

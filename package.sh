@@ -7,7 +7,7 @@ f=dist/EpilogueVI-$v.zip; rm -f "$f"; mkdir -p dist
 python3 - "$f" "EpilogueVI-$v" <<'P'
 import sys,zipfile
 with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as z:
-    for n in ('mods.json','README.md','CHANGELOG.md','LICENSE','docs/INSTALL.md','docs/COMPATIBILITY.md','docs/HOW-IT-WORKS.md','images/menu.jpg','images/epilogue-vi.jpg','scripts/epilogue_vi.luau'): z.write(n, sys.argv[2]+'/'+n)
+    for n in ('mods.json','README.md','CHANGELOG.md','LICENSE','docs/INSTALL.md','docs/COMPATIBILITY.md','docs/HOW-IT-WORKS.md','images/menu.jpg','images/epilogue-vi.jpg','scripts/epilogue_vi.luau','library/README.md','library/epilogue_vi_home.cpp'): z.write(n, sys.argv[2]+'/'+n)
 P
 cp scripts/epilogue_vi.luau "dist/epilogue_vi-$v.luau" # the single file, for mod sites
 echo "$f"

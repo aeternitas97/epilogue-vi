@@ -25,9 +25,9 @@ No story spoilers on this page. The only mission named is VCIA Takedown.
   Dolores is back in her tank.
 - **Lucia can sleep at Key Lento.** The story only ever lets Jason use that bed. Now she has her own side of it. She can
   sleep until morning, noon, evening or night, and wakes up with the same stamina boost.
-- **Your partner lives with you.** With Key Lento as your home, Jason and Lucia share the house again. Your partner is
-  there from the evening to the morning and sleeps on their side of the bed. On PengVIn the same goes for the motel and
-  Bayside, with everything the game has your partner do there: cooking, watching TV, sitting on the balcony, going to bed.
+- **Your partner lives with you.** At Key Lento, the motel and Bayside, Jason and Lucia share the home again. Your partner is
+  there from the evening to the morning: in the kitchen, on the sofa, at the railing, and at night on their side of the bed.
+  A small [optional library](library/README.md) brings back the game's own, livelier routine for these homes. PengVIn's package has it built in.
 - **Bayside is yours again.** The flat looks as it did when the two lived there: their furniture, and a made bed.
 - **Dolores gets hungry.** Feed her at her tank, once a day, for a small focus boost.
 - **Your cars stay at home.** Park near your home, and the car stands there again after loading, up to three at each home.
@@ -92,7 +92,7 @@ happens within a minute, open the mod's menu page and choose **Start the epilogu
 | **Start after VCIA Takedown** | Holds the story from that mission on, without finishing it. | Off |
 | **Free Key Lento rebuild** | The house costs nothing instead of $75,000. | Off |
 | **All safehouses** | Every safehouse of the story is open and on the map, not just the one you picked. | Off |
-| **Partner at home** | Your partner lives with you at Key Lento, and on PengVIn at the motel and Bayside too. On PengVIn, use the switch on the mod's own settings page. | On |
+| **Partner at home** | Your partner lives with you at Key Lento, the motel and Bayside. With PengVIn's package, use the switch on the mod's own settings page. | On |
 | **Cars at home** | A car you leave near your home stands there again after loading. | On |
 | **Start the epilogue now** | In case the mod didn't notice that your story has ended. Asks first. | |
 | **Choose your home** | Asks again where you want to live. | |
@@ -125,10 +125,12 @@ More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
   Call another car with the app, and the one that goes into a garage stays there.
 - **Cars from the street** you left at your home are rebuilt after loading if the game hasn't kept them, with their parts
   and paint, but without damage or what lies in the trunk.
-- **"Head out" does nothing yet.** Hold the left trigger near your partner and the game shows its own menu. On PengVIn, **Head
+- **"Head out" does nothing yet.** Hold the left trigger near your partner and the game shows its own menu. With the library, **Head
   out** can be picked at Key Lento, the motel and Bayside, but your partner stays at home.
 - **Boobie's things may stay for a while.** If you were in or near the Bayside flat before you picked it, the game holds on to
   what is in there. Load a savegame, or come back from far away, and it is furnished as yours.
+- **Your partner goes to bed while you aren't looking.** With only the script, they get into bed, and out of it, when neither they nor
+  the bed are in view, or while the screen is dark because you go to sleep yourself.
 - **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
 
 ## What has been tested
@@ -143,8 +145,8 @@ through, so a real playthrough is exactly what we would like to hear about.
 | Restarting the game and loading that save | Works: finale still held, home still open, nothing asked again |
 | Key Lento stands again; the motel has no boards or tape on any side | Works, seen from outside |
 | Side by side with Homestead 0.5.3 | Works, with Key Lento not bought in Homestead and nobody set to live in a Homestead home |
-| Your partner at Key Lento, playing either of the two | Works on PengVIn; the simpler version for other launchers is only tested while playing Lucia |
-| Your partner at the motel and at Bayside | Works on PengVIn: up and about by day, in bed at night |
+| Your partner at Key Lento, the motel and Bayside, with only the script | Works, playing either of the two: about the place in the evening, in bed at night, up in the morning |
+| Lucia at Key Lento, the motel and Bayside with the game's own routine | Works, with PengVIn's package and with the [optional library](library/README.md) on Linux. The library has not been run on Windows yet |
 | Your partner at the Y Hotel and the Penthouse | At home there by the game itself. Our test save still counted Chapter 4 as running, so the Y Hotel may differ on yours |
 | Bayside furnished for the two: picked from elsewhere, after a restart, and after loading from the pause menu | Works |
 | Feeding Dolores, with the focus boost | Works |

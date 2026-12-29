@@ -30,12 +30,14 @@ when Jason is the one you play, the screen goes dark, the clock moves on, the st
 to save, and she gets up.
 
 **Your partner at home.** The game has a script for every safehouse that decides what your partner does there. For Key Lento it
-is only allowed to run in Chapter 1, for the motel in Chapter 2 and for Bayside in Chapter 3. The PengVIn library finds that entry in
-the game's memory and writes the present chapter's number into it, as long as that is your open home. Bayside's entry also names
-chapters it must not run in; those are replaced by one that is long over. It writes the old numbers back when you switch the partner or the epilogue off,
-move out, or close the game. Scripts can't write to memory, so on other launchers (and whenever the library doesn't find the
-entry) the script does a simpler version by itself: it takes your partner home in the evening, lets them use the resting places in
-the house, and puts them to bed at night. When you play Lucia, it does this on PengVIn too. This simpler version is for Key Lento only.
+is only allowed to run in Chapter 1, for the motel in Chapter 2 and for Bayside in Chapter 3. The library (PengVIn's, or the
+[optional one](../library/README.md) for other launchers) finds that entry in the game's memory and writes the present chapter's
+number into it, as long as that is your open home and you play Jason. Bayside's entry also names chapters it must not run in; those
+are replaced by one that is long over. It writes the old numbers back when you switch to Lucia, switch the partner or the epilogue
+off, move out, or close the game. Scripts can't write to memory, so without the library (and whenever it doesn't find the
+entry) the script does a simpler version by itself: it takes your partner home in the evening, sends them to the game's own resting
+places there, and puts them to bed at night while you aren't looking. When you play Lucia it always does this, and the library
+rests: the game's routine would hold on to Jason and give him nothing to do in these homes.
 
 **"Head out".** The partner's menu offers it in every home. In the older homes the game's script then follows a pointer that is not
 there, and the game closes. Before a home's script may start, the library looks for that one jump in the script and leads it past the

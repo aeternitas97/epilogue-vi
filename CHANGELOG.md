@@ -4,9 +4,11 @@
 
 New:
 
-- Your partner lives with you at Key Lento. On PengVIn the game's own routine for that house runs again, as in Chapter 1.
-  On other launchers the script brings your partner home in the evening and puts them to bed at night.
-- On PengVIn your partner also lives with you at the motel and at Bayside, by the game's own routines for these homes.
+- Your partner lives with you at Key Lento, the motel and Bayside, on every launcher: home in the evening, about the place, and
+  in bed at night.
+- On PengVIn the game's own routine for these homes runs again when you play Jason, as it did in the story.
+- An optional library, with a guide in `library/README.md`, that brings this routine to Windows and other Linux launchers. You
+  build it yourself from one file.
 - Bayside looks as it did when the two lived there, with their furniture and a made bed, instead of Boobie's things.
 - Lucia has her own side of the bed at Key Lento, so both can lie in it at the same time.
 - Dolores can be fed at her tank, once a day in the game's calendar. It gives a small focus boost, as in Chapter 1.
