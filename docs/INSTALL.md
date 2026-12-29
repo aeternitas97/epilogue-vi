@@ -7,6 +7,7 @@
 - [Linux: Windows runners through Proton or Wine](#linux-windows-runners-through-proton-or-wine)
 - [Check that it works](#check-that-it-works)
 - [Updating](#updating)
+- [Getting a save back to normal](#getting-a-save-back-to-normal)
 - [Removing the mod](#removing-the-mod)
 - [Troubleshooting](#troubleshooting)
 
@@ -173,23 +174,40 @@ Keep only **one** copy in the folder: VISE runs every script it finds there, so 
 keep the numbered name, delete the old file and check the three switches on the mod's page: VISE keeps them under the file's
 name, so they start from their defaults.
 
+## Getting a save back to normal
+
+The mod can be undone, save by save, with its own switch. Do this before you remove it, before you change to another
+safehouse mod, and before you use a story or savegame tool.
+
+1. **Load the save** you want back to normal.
+2. Set **Epilogue** to **Off** on the mod's page.
+3. Wait for the message *"Switched off: the last main missions are back on the map."*
+4. **Save the game** in the same slot.
+5. The epilogue ran in other saves too? Leave the switch off, and do the same with each of them.
+
+A save you never loaded with the mod is not changed by it. If you kept a copy of your save folder, putting that copy back
+undoes everything at once, along with what you played since.
+
+| What the mod changed | After switching off and saving |
+| --- | --- |
+| The last main missions | Back on the map and in the mission list |
+| Homes the mod opened | Closed again |
+| Homes the story had open | Open again |
+| House icons on the map | As the story had them |
+| Key Lento and the motel | Look as the story left them |
+| Deeds of the homes you were given | **Stay** in the inventory. They do no harm, but the game may keep showing those homes on the map |
+| Money paid for Key Lento | **Stays** spent |
+| Which home you had picked | Stays noted. Switch the epilogue on again and you live there again, without paying twice |
+| The way back to the days after VCIA Takedown | **Cannot be undone.** The story really stands there. Only a save from before brings the ending back |
+
 ## Removing the mod
 
-**Switch it off before you delete it.** While the epilogue runs, the game saves that the last missions are off the map.
-Switching it off puts everything back as it should be.
-
-1. Load your save and set **Epilogue** to **Off** on the mod's page.
-2. Wait for the message *"Switched off: the last main missions are back on the map."*
-3. **Save the game.**
-4. The epilogue ran in other saves too? Leave the switch off, load each of them, wait for the message and save.
-5. Close the game and delete `epilogue_vi.luau`.
-
-What stays: money you spent on Key Lento is spent, and the save keeps a small note that the game ignores. Homes that the
-mod opened close again; their deeds stay in the save.
+1. Get every save the epilogue ran in back to normal, as above.
+2. Close the game and delete `epilogue_vi.luau`.
 
 **Already deleted it?** Your save should still load. In our test, the game put the finale back on offer by itself, but its
-entry in the mission list was not complete. To put that right, install the mod again, switch **Epilogue** off, save, and
-then delete it.
+entry in the mission list was not complete, and the homes stayed as they were. To put that right, install the mod again,
+switch **Epilogue** off, save, and then delete it.
 
 Switching the script off under **VISE Menu → Luau Scripts** counts as deleting it. Use the mod's own **Epilogue** switch
 first.

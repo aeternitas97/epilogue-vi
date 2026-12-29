@@ -90,13 +90,13 @@ The switches apply to every save. Whether the epilogue runs, and which home you 
 
 ## Good to know
 
-- **Removing the mod:** switch **Epilogue** off and save *before* you delete the file. See
-  [Removing the mod](docs/INSTALL.md#removing-the-mod).
-- **After switching off:** the deeds of homes you were given stay in your inventory, and the game may keep showing those
-  homes on the map.
+- **Undoing it:** switch **Epilogue** off, wait for the message and save, in each save it ran in. Do that *before* you
+  delete the file. [Getting a save back to normal](docs/INSTALL.md#getting-a-save-back-to-normal) lists what goes back
+  and what stays.
 - **Where you wake up:** loading a save puts you where the game decides, not always at the home you chose. A mod such as
   Load Where Saved changes that.
-- **Homestead and other house mods:** they can run side by side. Rebuild Key Lento in one of them, not in both. See
+- **Other mods:** Homestead can run side by side; rebuild Key Lento in one of the two, not in both. Other mods for the
+  story's safehouses, such as Keys to the Keys, change the same things: use one of them. The full list is in
   [Compatibility](docs/COMPATIBILITY.md).
 - **Lucia's bed at Key Lento:** her REST comes from this mod, Jason's from the game. Hers has no alarm to set.
 - **Your own cars** are kept at Key Lento by the game itself. Cars you don't own are not saved there.
@@ -148,13 +148,20 @@ are done. If you went back to the days after VCIA Takedown, the story goes on fr
 
 ## Credits
 
-Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the work of others:
+Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the work of others, and this is all of them:
 
-- **letilav0** and contributors: [VISE](https://github.com/letilav0/VISE), which runs the script.
-- **Ethan Aldrich**: ViceHook, and working out how the game's story is built.
-- **vake**: Fully Unfucked, and research into the story's missions.
-- **fb6cujo**: [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys), the first to give Lucia the bed at
-  Key Lento. It led the way for much of the work on that house.
-- **Leering**: [PandaMart](https://github.com/Leering/PandaMart), which showed how the game's own lying scenes can be used for sleeping in a bed.
-- The authors of **The World Is Yours** and **Homestead**: how the game marks its endings, and the idea of paying to
-  rebuild Key Lento.
+| Who | Work | What Epilogue VI owes to it |
+| --- | --- | --- |
+| **letilav0** and contributors | [VISE](https://github.com/letilav0/VISE) | Runs the script, and its menu holds the switches |
+| **Ethan Aldrich** | [ViceHook](https://github.com/0x000NULL/vicehook) and its save editor | How the game's story is built, step by step |
+| **vake** | Fully Unfucked | Research into the story's missions and what keeps them on the map |
+| **boink821-ux** | [The World Is Yours](https://github.com/boink821-ux/TheWorldIsYours) | How the game marks its endings |
+| **seven** | [Homestead](https://git.gtahub.st/seven/homestead) | The idea of paying to rebuild Key Lento |
+| **PatchLabs** | [Starlet Motel Safehouse](https://github.com/PatchLabs/starlet-motel-safehouse-pengvin) | Which parts of the motel are boarded up, and which doors are locked |
+| **extralifemike** | [Jason's House](https://github.com/extralifemike/jasons-house-safehouse) | Brought the Key Lento house back as a safehouse before we did |
+| **fb6cujo** | [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys) | The first to give Lucia the bed at Key Lento; led the way for much of the work on that house and on the map icons |
+| **Leering** | [PandaMart](https://github.com/Leering/PandaMart) | How the game's own lying scenes can be used for sleeping in a bed |
+
+Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, and to everyone who tests it.
+
+Did we miss you, or get something wrong? Please open an issue, and it will be put right.

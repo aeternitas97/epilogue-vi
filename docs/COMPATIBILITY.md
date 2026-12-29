@@ -30,16 +30,23 @@ Both mods can bring Key Lento back, so pick one:
 You may see two house icons there. Homestead's guide mentions this too: one is the story's own home, the other is
 Homestead's.
 
-## Other kinds of mods
+## Other mods
 
-| Mod | Notes |
-| --- | --- |
-| Other mods that rebuild Key Lento, such as Home Sweet Home | Use one of them only. |
-| Keys to the Keys | Both change the bed at Key Lento and the story's homes. Use one of them only. |
-| Load Where Saved | Not tested together yet. It changes where you wake up after loading, which Epilogue VI doesn't touch. |
-| Mods that skip, replay or unlock story missions | Can undo what the epilogue does, or the other way round. Switch **Epilogue** off before you use them. |
-| Savegame editors | Switch **Epilogue** off and save before you edit the story of that save. |
-| Police, traffic, weapon, graphics and sound mods | They don't touch the same things. |
+| Mod | Together? | What to know |
+| --- | --- | --- |
+| Homestead 0.5.3 | Yes, tested | Rebuild Key Lento in one of the two, see above |
+| Keys to the Keys | **No** | Both rebuild Key Lento, make it your home and change its bed. Use one of them |
+| Home Sweet Home, Jason's House and others that rebuild Key Lento | **No** | Same house, same changes. Use one of them |
+| Bayside Safehouse, Y Hotel Safehouse, Starlet Motel Safehouse, Checking Out | **No** | Epilogue VI opens and closes the same homes. Let one mod do it |
+| The World Is Yours | **No** | Both change what comes after the ending |
+| Mods that skip, replay or unlock story missions | Not at the same time | Switch **Epilogue** off and save before you use them |
+| Savegame editors | Not at the same time | Switch **Epilogue** off and save before you edit the story or the homes of that save |
+| Load Where Saved | Should work, not tested | It changes where you wake up after loading, which Epilogue VI doesn't touch |
+| Police, traffic, weapon, graphics and sound mods | Should work | They don't touch the same things |
+
+"No" means: not made for each other. We have not tried every pair, and a save can end up with homes that neither mod
+closes again. Changing from one to the other? Get the save back to normal with the first one before you install the next:
+[Getting a save back to normal](INSTALL.md#getting-a-save-back-to-normal).
 
 ## For mod authors
 
