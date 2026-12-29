@@ -168,7 +168,7 @@ Your settings and savegames stay as they are. There's no need to switch the mod 
 
 Keep only **one** copy in the folder: VISE runs every script it finds there, so two versions would run at the same time.
 
-**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.4.1.luau`. Rename it to
+**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.4.2.luau`. Rename it to
 `epilogue_vi.luau` when you put it in the folder. It then replaces the old version, and your switches stay as they were. If you
 keep the numbered name, delete the old file and check the three switches on the mod's page: VISE keeps them under the file's
 name, so they start from their defaults.

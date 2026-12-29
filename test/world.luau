@@ -27,7 +27,7 @@ N["PAD::IS_CONTROL_PRESSED"] = function(_, what) return W.stick == what end
 N["HUD::_SET_ENTITY_LIST_MENU_HIGHLIGHT"] = function(row) W.lit = row end
 N["PLAYER::PLAYER_PED_ID"] = function() return "player" end
 N["PED::GET_VEHICLE_PED_IS_USING"] = function() return nil end
-N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return W.props ~= nil and W.props[h] ~= nil end
+N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return h == "player" or W.props ~= nil and W.props[h] ~= nil end
 N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) W.props[h].frozen = on end
 N["OBJECT::DELETE_OBJECT"] = function(b) W.props[buffer.tostring(b)] = nil end
 N["VISE::_CREATE_OBJECT_TRACKED"] = function(model, x, y, z) W.asked_for = (W.asked_for or 0) + 1 if W.noprops then return 0 end W.coming = { model = model, x = x, y = y, z = z, wait = 2 } return 5 end
@@ -35,8 +35,8 @@ N["VISE::_CREATE_RESULT"] = function() local c = W.coming if c == nil then retur
 N["VISE::_CREATE_RELEASE"] = function() W.coming = nil end
 N["ENTITY::GET_ENTITY_COORDS"] = function() W.steps = (W.steps or 0) + 1 return W.x + (if W.still then 0 else W.steps % 7), W.y, W.z or 0 end -- the player walks up and down
 N["VISE::_BANK_DEBIT"] = function(n) if W.busybank then return -1 end if W.bank < n then return 0 end W.bank -= n return n end
-N["VISE::_ADD_CASH"] = function(bucket, add) W.cash[bucket] = (W.cash[bucket] or 0) + add return W.cash[bucket] end
-N["VISE::_BANK_CREDIT"] = function(n) W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
+N["VISE::_ADD_CASH"] = function(bucket, add) if add ~= 0 and W.nocash then return -1 end W.cash[bucket] = (W.cash[bucket] or 0) + add return W.cash[bucket] end
+N["VISE::_BANK_CREDIT"] = function(n) if W.nocredit then return -1 end W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
 W.cash = {}
 W.ipl = { lo_int1_01_boarded_windows = true, lo_int1_01_const_closed = true } W.door = true
 N["STREAMING::IS_IPL_ACTIVE_HASH"] = function(n) return W.ipl[n] == true end
@@ -76,7 +76,7 @@ N["TASK::_GET_PED_USING_SCENARIO_POINT"] = function() return W.taken end
 N["TASK::TASK_USE_SCENARIO_POINT"] = function(_, p, _, _, walk, warp) assert(walk ~= warp) if not W.nolie then W.lies = PLACE[p] end end
 N["PED::IS_PED_USING_ANY_SCENARIO"] = function() return W.lies ~= nil end
 N["PED::SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT"] = function() end
-N["TASK::CLEAR_PED_TASKS"] = function() W.lies = nil end
+N["TASK::CLEAR_PED_TASKS"] = function() W.lies = nil W.rose = (W.rose or 0) + 1 end
 N["CLOCK::GET_CLOCK_HOURS"] = function() return W.clock end
 N["CLOCK::ADVANCE_CLOCK_TIME_TO"] = function(h) assert(W.black, "the clock jumps in plain sight") W.clock = h end
 N["PLAYER::_SET_PLAYER_STAMINA_BOOST_ACTIVE"] = function(_, on) assert(on) W.boost += 1 end
@@ -95,7 +95,7 @@ vise = { joaat = joaat, memory = { read = function(at, size) if at >= 0x20000 an
   storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
   gameui = { save_get = function() if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(_, g, t) if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
   story = { run_flow = function(node) if W.busy then return false, "cooldown" end W.jumped = node W.flow = "running" return true end, flow_status = function() return W.flow or "idle", 0 end, is_mission_active = function() return W.mission end },
-  events = { on = function(_, f) W.config = f end }, on_tick = function(f) W.tick = f end }
+  on_unload = function(f) W.unload = f end, events = { on = function(_, f) W.config = f end }, on_tick = function(f) W.tick = f end }
 local page = { add_toggle = function() end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }
 local bridge = { add_menu = function() return page end, sync = function() end, poll = function() end, is_dirty = function() return false end }
 require = function(n)

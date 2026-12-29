@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.2 (2026-12-29)
+
+Fixed:
+
+- Switching the epilogue off and on again opens the home you had picked. Before, it stayed closed and no home was on the
+  map. Key Lento isn't paid for twice.
+- The way back after the ending: your money stays noted until the game has really paid it back, also when the game
+  refuses to go back.
+- Switching the epilogue off before the way back has begun cancels it. It no longer starts by itself later.
+- Switching the epilogue off, or reloading the script, while Lucia is in the bed at Key Lento gets her up again.
+- If the list of times at the bed closes without an answer, Lucia gets up.
+- Leaving Key Lento just as Dolores' tank appears no longer leaves a tank behind.
+
 ## 0.4.1 (2026-12-29)
 
 New:

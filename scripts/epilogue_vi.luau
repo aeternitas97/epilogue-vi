@@ -8,7 +8,7 @@ local GameUI = require("game_ui")
 local MenuBridge = require("menu_bridge")
 local ListMenu = require("list_menu_helpers")
 
-local VERSION = "0.4.1"
+local VERSION = "0.4.2"
 local SAVE_NAME = "Epilogue VI"
 
 -- ---------------------------------------------------------------- the title's own calls
@@ -538,6 +538,27 @@ local WALLET, BANK = 0x96F2DE61, 0x545AA73A
 local function money(bucket: number, add: number): number
     return call("VISE::_ADD_CASH", "u32,i64->i64", bucket, add) or -1
 end
+-- What the way back took is put back. False while the money can't be read: then it stays noted.
+local function money_back(): boolean
+    local wallet, bank = money(WALLET, 0), money(BANK, 0)
+    if wallet < 0 or bank < 0 then
+        return false
+    end
+    if saved.wallet == 0 and saved.bank == 0 then
+        return true
+    end
+    log(string.format("wallet %d of %d, bank %d of %d", wallet, saved.wallet, bank, saved.bank))
+    -- Each is struck off only once the title has taken it, so nothing is lost and nothing paid twice.
+    if wallet >= saved.wallet or money(WALLET, saved.wallet - wallet) >= 0 then
+        saved.wallet = 0
+    end
+    if bank >= saved.bank or (call("VISE::_BANK_CREDIT", "i64->i64", saved.bank - bank) or -1) >= 0 then
+        saved.bank = 0
+    end
+    remember()
+    return saved.wallet == 0 and saved.bank == 0
+end
+
 local function go_back()
     local wallet, bank = money(WALLET, 0), money(BANK, 0)
     if wallet < 0 or bank < 0 then
@@ -551,30 +572,13 @@ local function go_back()
         saved.back = "wanted"
         tries += 1
         tell("going back", "not yet: " .. tostring(why))
-        if tries > 60 then
+        if tries > 60 and money_back() then
             saved.back = "stay"
             GameUI.hint("EPILOGUE VI", "The game would not go back just now. You stay where the story ended.", 10)
         end
         return remember()
     end
     tell("going back", "asked for")
-end
-
--- What the way back took is put back. False while the money can't be read: then it stays noted.
-local function money_back(): boolean
-    local wallet, bank = money(WALLET, 0), money(BANK, 0)
-    if wallet < 0 or bank < 0 then
-        return false
-    end
-    if wallet < saved.wallet then
-        money(WALLET, saved.wallet - wallet)
-    end
-    if bank < saved.bank then
-        call("VISE::_BANK_CREDIT", "i64->i64", saved.bank - bank)
-    end
-    log(string.format("wallet %d of %d, bank %d of %d", wallet, saved.wallet, bank, saved.bank))
-    saved.wallet, saved.bank = 0, 0
-    return true
 end
 
 -- Whether it is still under way. The title may take minutes over it: while it is at work nothing is
@@ -721,25 +725,35 @@ do
     local function there(): boolean
         return handle ~= nil and vise.native.handle_valid(handle) and call("ENTITY::DOES_ENTITY_EXIST", "h->b", handle) == true
     end
+    -- What became of the one asked for. False while it is still on its way.
+    local function arrived(): boolean
+        if request == nil then
+            return true
+        end
+        local ok, state, entity = pcall(vise.native.call, "VISE::_CREATE_RESULT", "u32->i32,h", request)
+        if ok and state == 1 then
+            return false
+        end
+        call("VISE::_CREATE_RELEASE", "u32->", request)
+        request = nil
+        if ok and state == 2 then
+            handle, tries = entity, 0
+        end
+        return true
+    end
     -- Asked for once, then waited for.
     local function put()
         if there() then
             return
         end
         handle = nil
-        if request then
-            local ok, state, entity = pcall(vise.native.call, "VISE::_CREATE_RESULT", "u32->i32,h", request)
-            if ok and state == 1 then
-                return
-            end
-            call("VISE::_CREATE_RELEASE", "u32->", request)
-            request = nil
-            if ok and state == 2 then
-                handle, tries = entity, 0
-                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", entity, true)
-                log("Dolores has her tank")
-                return
-            end
+        if not arrived() then
+            return
+        end
+        if there() then
+            call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", handle, true)
+            log("Dolores has her tank")
+            return
         end
         tries += 1
         if tries <= 5 then
@@ -748,16 +762,13 @@ do
         end
     end
     local function take()
-        if request then
-            put() -- it may just have come
+        if not arrived() then
+            return -- still on its way: taken once it is there, or it would be left standing
         end
         if there() then
             call("OBJECT::DELETE_OBJECT", "buf->", buffer.fromstring(handle))
         end
-        if request then
-            call("VISE::_CREATE_RELEASE", "u32->", request)
-        end
-        request, handle, tries = nil, nil, 0
+        handle, tries = nil, 0
     end
 
     -- Once a second: at = whether the house stands by our doing and the player is near it.
@@ -818,6 +829,7 @@ do
     local spent, since, hour = 0, 0, 0
     local prompt: any = nil
     local dark = false
+    local lying: string? = nil -- who was sent to lie down by us
 
     local function drop()
         if prompt then
@@ -864,6 +876,7 @@ do
             return false
         end
         call("TASK::TASK_USE_SCENARIO_POINT", "h,h,u32,i32,b,b,u32,b,f32,b,b->", ped, point, 0, -1, not at_once, at_once, 0, false, -1, false, false)
+        lying = ped
         return true
     end
     -- Free to lie down: nobody after her, and the partner not in the bed.
@@ -882,10 +895,14 @@ do
     local function lies(ped: string): boolean
         return call("PED::IS_PED_USING_ANY_SCENARIO", "h,b->b", ped, true) == true
     end
+    local function rise(ped: string)
+        call("PED::SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT", "h->", ped)
+        call("TASK::CLEAR_PED_TASKS", "h,b,b->", ped, false, false)
+        lying = nil
+    end
     local function get_up(ped: string?)
         if ped then
-            call("PED::SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT", "h->", ped)
-            call("TASK::CLEAR_PED_TASKS", "h,b,b->", ped, false, false)
+            rise(ped)
         end
         to("waking")
     end
@@ -912,6 +929,17 @@ do
     function Bed.stop()
         drop()
         light()
+        if stage == "choosing" and asking then -- the list of the bed, no other question
+            GameUI.close_menu()
+            asking = false
+        end
+        local ped = lying
+        lying = nil
+        if ped and vise.native.handle_valid(ped) and call("ENTITY::DOES_ENTITY_EXIST", "h->b", ped) == true
+            and (lies(ped) or stage == "lying") then
+            rise(ped)
+            log("bed: up again, " .. stage)
+        end
         if stage ~= "away" then
             to("away")
         end
@@ -958,13 +986,15 @@ do
                     if lie(ped, REST, false) then
                         log("bed: Lucia lies down")
                         to("lying")
+                    else
+                        to("away") -- offered again in a moment
                     end
                 end)
                 prompt = made
                 if made == nil then
                     log("bed: no prompt: " .. tostring(why))
                 end
-                to("offer")
+                to(if made == nil then "away" else "offer")
             end
         elseif stage == "offer" then
             if asking or not free(ped) then
@@ -975,6 +1005,10 @@ do
                 choose()
             elseif spent > 8 then
                 log("bed: she did not lie down")
+                get_up(ped)
+            end
+        elseif stage == "choosing" then
+            if not asking then -- the list is gone without an answer
                 get_up(ped)
             end
         elseif stage == "dark" then
@@ -1052,7 +1086,8 @@ end
 local FIRST = vise.joaat("FlowChapter1Complete")
 local new_for = 0
 local function new_story(): boolean
-    if not (saved.on or saved.over or saved.asked) or saved.back == "going" or tag(FIRST) then
+    -- Only a clear no counts, not a call that failed.
+    if not (saved.on or saved.over or saved.asked) or saved.back == "going" or call(N.has_tag, "u32->b", FIRST) ~= false then
         new_for = 0
         return false
     end
@@ -1134,6 +1169,10 @@ local function second()
             asking = false
         end
         want_home, want_ask, want_back, want_start = nil, false, false, nil
+        if saved.back == "wanted" and money_back() then -- not gone yet: it is not left for a later day
+            saved.back = "stay"
+            remember()
+        end
         rest("Switched off: the last main missions are back on the map.")
         return looks()
     end
@@ -1205,8 +1244,18 @@ local function second()
         new = hold(STEPS[2]) or new
     end
     if new or (over and not saved.on) then
+        local again = not saved.on
         saved.on = true
+        saved.over = saved.over or over -- a load in the next seconds still knows it
         remember()
+        -- Switched on again: the home picked before, which switching off closed. Key Lento is not paid twice.
+        for _, home in HOMES do
+            if again and saved.home == home.key and not move_in(home) then
+                saved.home, saved.asked = nil, false -- asked anew
+                remember()
+                break
+            end
+        end
         GameUI.hint("EPILOGUE VI", "The story rests. The last main missions are off the map; the mod menu brings them back.", 10)
     end
     if saved.on and not saved.asked and not asking and free and not new then

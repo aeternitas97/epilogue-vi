@@ -147,5 +147,27 @@ W.seconds(8) check("bed: light again and up", not W.black and W.lies == nil and 
 W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(2) W.who = 0x072B3FF4 W.seconds(1) check("bed: a switch in the dark brings the light back", not W.black and W.prompt == nil) W.who = 0xD058819F W.lies = nil W.seconds(4)
 W.nolie = true W.prompt.press() W.seconds(12) check("bed: she cannot lie down: given up", W.ask == nil) W.nolie = nil W.x = -2340 W.seconds(1) check("bed: gone when away from it", W.prompt == nil) W.x = -2353
 W.config({ enabled = false }) W.seconds(3) check("bed: gone when switched off", W.prompt == nil) W.config({ enabled = true }) W.who = 0x072B3FF4 W.seconds(3) W.still = nil
+-- 0.4.2: switched off and on again, the picked home is there again.
+local KEYLENTO, STARLET, PEGASSI = 0x4FDF20E8, 0x25DAB739, 0xE8E19F36
+W.still, W.x, W.y, W.z, W.who = nil, 0, 0, 0, 0x072B3FF4 W.config({ enabled = true, early = false, free = false })
+W.gen, W.blob, W.ask, W.tags, W.places, W.deeds, W.bank = 300, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=stay;open.keylento=1", nil, {}, {}, {}, 90000 W.homes, W.seen = { [KEYLENTO] = true }, { [KEYLENTO] = true } W.on, W.flags = {}, {} W.seconds(4)
+W.config({ enabled = false }) W.seconds(4) check("off: the home closes", not W.homes[KEYLENTO])
+W.config({ enabled = true }) W.seconds(16) check("on again: the picked home is open and on the map, nothing paid", W.homes[KEYLENTO] == true and W.seen[KEYLENTO] == true and W.bank == 90000 and W.ask == nil and string.find(W.blob, "home=keylento") ~= nil)
+W.gen, W.blob, W.homes, W.seen = 301, "v1;on=1;asked=1;over=1;rebuilt=0;home=motel;back=stay;shut.tower=1;open.motel=1", { [STARLET] = true }, {} W.seconds(4)
+W.config({ enabled = false }) W.seconds(4) check("off: the story's own home is back", W.homes[PEGASSI] == true and not W.homes[STARLET])
+W.config({ enabled = true }) W.seconds(16) check("on again: the motel, and only it", W.homes[STARLET] == true and not W.homes[PEGASSI] and string.find(W.blob, "shut.tower=1") ~= nil)
+-- 0.4.2: the money of the way back.
+W.gen, W.blob, W.cash, W.nocredit, W.flow = 302, "v1;on=1;asked=1;over=1;rebuilt=0;back=wanted;wallet=700;bank=90000", {}, true, "idle" W.config({ enabled = false }) W.seconds(5)
+check("a credit that fails: still noted, the wallet paid once", string.find(W.blob, "bank=90000") ~= nil and W.cash[0x96F2DE61] == 700)
+W.nocredit = nil W.seconds(5) check("then it comes, once", W.cash[0x545AA73A] == 90000 and W.cash[0x96F2DE61] == 700 and string.find(W.blob, "bank=") == nil)
+W.jumped = nil W.config({ enabled = true }) W.seconds(20) check("switched off while going back was wanted: no going back later", W.jumped == nil and string.find(W.blob, "back=stay") ~= nil)
+W.gen, W.blob, W.cash, W.busy = 303, "v1;on=1;asked=1;over=1;rebuilt=0;back=wanted;wallet=70;bank=80", { [0x96F2DE61] = 0, [0x545AA73A] = 0 }, true W.seconds(80) check("refused for good: it stays, the money back", string.find(W.blob, "back=stay") ~= nil and W.cash[0x96F2DE61] == 70 and W.cash[0x545AA73A] == 80) W.busy = nil
+-- 0.4.2: nobody is left lying in the bed.
+W.gen, W.blob, W.homes = 304, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=stay;open.keylento=1", { [KEYLENTO] = true } W.who, W.still, W.x, W.y, W.z = 0xD058819F, true, -2353, -5534.3, 6.9 W.seconds(8)
+W.prompt.press() W.seconds(5) check("bed: she lies, the list is there", W.lies ~= nil and W.ask ~= nil)
+W.config({ enabled = false }) W.seconds(1) check("bed: switched off with the list open: she is up, the list gone", W.lies == nil and W.ask == nil and W.prompt == nil) W.config({ enabled = true }) W.seconds(16)
+W.prompt.press() W.seconds(1) W.unload() check("bed: the script goes while she lies down: she is up", W.lies == nil) W.seconds(5)
+W.prompt.press() W.seconds(5) W.ask = nil W.config({ enabled = true }) W.seconds(1)
+local rose = W.rose W.x = -2300 W.seconds(3) check("bed: away from it, nothing is done to her twice", W.rose - rose <= 1) W.lies = nil W.x, W.y, W.z, W.still, W.who = 0, 0, 0, nil, 0x072B3FF4 W.seconds(3)
 check("no unknown calls", next(W.unknown) == nil) for k in W.unknown do print(k) end
 print(if bad == 0 then "ALL OK" else bad .. " WRONG")
