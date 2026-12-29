@@ -17,8 +17,9 @@ Let only **one** mod change the same thing. That goes above all for Key Lento an
 
 ## Homestead
 
-Tested together with version 0.5.3: both run, and Key Lento stands again when it is rebuilt through Epilogue VI.
-Not tested yet: Key Lento **bought in Homestead** while the epilogue runs.
+Tested together: Homestead 0.5.3 and Epilogue VI 0.5.0, on PengVIn. Both run, and Key Lento stands again when it is rebuilt
+through Epilogue VI, with its bed, your partner and Dolores. Not tested yet: Key Lento **bought in Homestead** while the
+epilogue runs, and **Lives here** in Homestead together with **Partner at home**. Use one of those two.
 
 Both mods can bring Key Lento back, so pick one:
 
@@ -51,6 +52,6 @@ closes again. Changing from one to the other? Get the save back to normal with t
 ## For mod authors
 
 - The mod's own changes to Key Lento are ordered under the name `epiloguevi`, so they can be told apart from yours.
-- It emits nothing, and it listens to one VISE event, `epilogue_vi:config`, with a table: `enabled`, `early` and `free`
-  (true or false) and `home` (a home's key).
+- It emits nothing, and it listens to one VISE event, `epilogue_vi:config`, with a table: `enabled`, `early`, `free`,
+  `all` and `partner` (true or false) and `home` (a home's key).
 - Its notes are in the savegame under a name of their own, through `vise.gameui.save_set`.

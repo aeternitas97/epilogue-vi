@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 (not released yet)
+
+New:
+
+- Your partner lives with you at Key Lento. On PengVIn the game's own routine for that house runs again, as in Chapter 1.
+  On other launchers the script brings your partner home in the evening and puts them to bed at night.
+- Lucia has her own side of the bed at Key Lento, so both can lie in it at the same time.
+- Dolores can be fed at her tank, once a day in the game's calendar. It gives a small focus boost, as in Chapter 1.
+- A switch for all safehouses: every safehouse of the story is open and on the map. Off by default. Key Lento joins them
+  once it is rebuilt, or when the rebuild is set to free.
+- A switch for the partner at home. On by default.
+
+Changed:
+
+- On PengVIn the mod changes one number in the game's memory again: the chapter in which the house at Key Lento has its
+  home life. It is put back when you switch it off or close the game. The savegame is not touched by it.
+- Stairs, boards and the punching bag at Key Lento are repaired too, should the story have left them broken.
+- The readme credits everyone whose work the mod builds on, the compatibility page lists the mods we know of, and the
+  installation guide explains how to get a save back to normal.
+
 ## 0.4.2 (2026-12-29)
 
 Fixed:

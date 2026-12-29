@@ -1,6 +1,8 @@
 # How it works
 
-For the curious, and for anyone who wants to build on it. All of this version is in `scripts/epilogue_vi.luau`.
+For the curious, and for anyone who wants to build on it. Almost all of it is in
+`scripts/epilogue_vi.luau`, which is the same for every launcher. The PengVIn version adds a small library for the home life
+at Key Lento.
 
 **Holding a mission back.** The game keeps a list of content that is switched on, and a main mission is on offer while its
 content is. The mod switches that off with the function the game itself uses, and clears two flags of the mission's entry
@@ -23,15 +25,24 @@ that brings nothing, so theirs is put beside the others directly.
 tank is an object the mod sets over her on its table.
 
 **Lucia's bed** at Key Lento is Jason's alone in the game: its REST prompt asks for him. For Lucia the script puts up a prompt of
-its own, in the game's style, and then uses the game's own functions: she lies down at the bed's own resting place, the
-screen goes dark, the clock moves on, the stamina boost is switched on, the game is asked to save, and she gets up. Nothing in
-the game's memory is changed.
+its own, in the game's style, and then uses the game's own functions: she lies down on the side of the bed the game gives her
+when Jason is the one you play, the screen goes dark, the clock moves on, the stamina boost is switched on, the game is asked
+to save, and she gets up.
+
+**Your partner at home.** The game has a script for every safehouse that decides what your partner does there. For Key Lento it
+is only allowed to run in Chapter 1. The PengVIn library finds that entry in the game's memory and writes the present chapter's number
+into it, as long as Key Lento is your open home. It writes the old number back when you switch the partner or the epilogue off,
+move out, or close the game. Scripts can't write to memory, so on other launchers (and whenever the library doesn't find the
+entry) the script does a simpler version by itself: it takes your partner home in the evening, lets them use the resting places in
+the house, and puts them to bed at night. When you play Lucia, it does this on PengVIn too.
+
+**Dolores' mouse** is an object that is there for a few seconds. The day she was last fed is noted in the savegame.
 
 **What is stored where**
 
 | Where | What |
 | --- | --- |
-| VISE's storage, for all saves | The three switches |
-| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for |
+| VISE's storage, for all saves | The switches |
+| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, the day Dolores was last fed |
 
 **Game version.** The numbers in the script belong to game version 1.0.2.1. Another version needs new ones.

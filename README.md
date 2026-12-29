@@ -23,8 +23,12 @@ No story spoilers on this page. The only mission named is VCIA Takedown.
   and only the home you picked is on the map.
 - **Rebuilds Key Lento.** The house stands again, for $75,000 from your bank account, or for free if you prefer.
   Dolores is back in her tank.
-- **Lucia can sleep at Key Lento.** The story only ever lets Jason use that bed. Now she can rest there too, sleep until
-  morning, noon, evening or night, and wake up with the same stamina boost.
+- **Lucia can sleep at Key Lento.** The story only ever lets Jason use that bed. Now she has her own side of it. She can
+  sleep until morning, noon, evening or night, and wakes up with the same stamina boost.
+- **Your partner lives with you.** With Key Lento as your home, Jason and Lucia share the house again. Your partner is
+  there from the evening to the morning and sleeps on their side of the bed.
+- **Dolores gets hungry.** Feed her at her tank, once a day, for a small focus boost.
+- **All safehouses at once, if you like.** One switch opens every safehouse of the story and puts them all on the map.
 - **Tidies up the Chapter 2 motel.** Choose it as your home, and the boards and police tape are gone from the whole motel.
 - **Works on finished saves.** Load a save whose story ended before you installed the mod, and it starts there too.
 - **Can start early.** Many players like the time right after VCIA Takedown best. One switch holds the story there.
@@ -83,10 +87,23 @@ happens within a minute, open the mod's menu page and choose **Start the epilogu
 | **Epilogue** | Holds the last missions back once the story is over. Off: they come back. | On |
 | **Start after VCIA Takedown** | Holds the story from that mission on, without finishing it. | Off |
 | **Free Key Lento rebuild** | The house costs nothing instead of $75,000. | Off |
+| **All safehouses** | Every safehouse of the story is open and on the map, not just the one you picked. | Off |
+| **Partner at home** | Your partner lives at Key Lento with you. On PengVIn, use the switch on the mod's own settings page. | On |
 | **Start the epilogue now** | In case the mod didn't notice that your story has ended. Asks first. | |
 | **Choose your home** | Asks again where you want to live. | |
 
 The switches apply to every save. Whether the epilogue runs, and which home you chose, is kept in each savegame.
+
+## Works with Homestead
+
+You can run **[Homestead](https://git.gtahub.st/seven/homestead)** next to Epilogue VI. Tested with Homestead 0.5.3 and Epilogue VI
+0.5.0 on PengVIn: both run, and Key Lento, its bed, your partner and Dolores work as they should.
+
+- **Rebuild Key Lento in one of the two, not in both.** Homestead keeps listing it for sale; ignore that if you rebuilt it here.
+- **Your partner can only live in one place.** If you use **Lives here** in Homestead for Jason or Lucia, switch **Partner at
+  home** off here. The two have not been tested against each other.
+
+More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
 
 ## Good to know
 
@@ -95,11 +112,11 @@ The switches apply to every save. Whether the epilogue runs, and which home you 
   and what stays.
 - **Where you wake up:** loading a save puts you where the game decides, not always at the home you chose. A mod such as
   Load Where Saved changes that.
-- **Other mods:** Homestead can run side by side; rebuild Key Lento in one of the two, not in both. Other mods for the
-  story's safehouses, such as Keys to the Keys, change the same things: use one of them. The full list is in
-  [Compatibility](docs/COMPATIBILITY.md).
+- **Other safehouse mods**, such as Keys to the Keys, change the same things as this one: use one of them. The full list is
+  in [Compatibility](docs/COMPATIBILITY.md).
 - **Lucia's bed at Key Lento:** her REST comes from this mod, Jason's from the game. Hers has no alarm to set.
-- **Your own cars** are kept at Key Lento by the game itself. Cars you don't own are not saved there.
+- **Your own cars** still have their place at the home the story gave you last. You can park at the home you picked, but
+  don't count on the car being there after loading.
 - **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
 
 ## What has been tested
@@ -113,7 +130,11 @@ through, so a real playthrough is exactly what we would like to hear about.
 | "Story complete", Continue, the finale leaves the map, both questions | Works |
 | Restarting the game and loading that save | Works: finale still held, home still open, nothing asked again |
 | Key Lento stands again; the motel has no boards or tape on any side | Works, seen from outside |
-| Side by side with Homestead 0.5.3 | Works, with Key Lento not bought in Homestead |
+| Side by side with Homestead 0.5.3 | Works, with Key Lento not bought in Homestead and nobody set to live in a Homestead home |
+| Your partner at Key Lento, playing either of the two | Works on PengVIn; the simpler version for other launchers is only tested while playing Lucia |
+| Feeding Dolores, with the focus boost | Works |
+| All safehouses open and on the map at once | Works, and switching it off leaves only your home |
+| Your own cars at the home you picked | They don't stay there after loading |
 | A save that finished the story before the mod was installed | Works: noticed by itself |
 | Rebuilding Key Lento for free | Works: nothing is charged |
 | Going back to the days after VCIA Takedown | Works: the money stays, and switching off brings back only the story's next step. |

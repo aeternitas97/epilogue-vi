@@ -195,6 +195,7 @@ undoes everything at once, along with what you played since.
 | Homes the story had open | Open again |
 | House icons on the map | As the story had them |
 | Key Lento and the motel | Look as the story left them |
+| Your partner living at Key Lento | Lives as the story has it again |
 | Deeds of the homes you were given | **Stay** in the inventory. They do no harm, but the game may keep showing those homes on the map |
 | Money paid for Key Lento | **Stays** spent |
 | Which home you had picked | Stays noted. Switch the epilogue on again and you live there again, without paying twice |
