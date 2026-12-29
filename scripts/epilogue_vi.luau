@@ -1190,6 +1190,8 @@ do
     local BY_HOME, SAME, MAX = 45, 2.5, 3 -- metres, metres, cars per home
     local CLOSE, VIEW, GONE = 12, 150, 250 -- a car comes back between the first two and is let go beyond the last
     local ROUND, WAIT = 800, 9 -- metres: the title may put its car on a road nearby; seconds a street car is looked for
+    -- Right after a load the owned cars are awake wherever the title has put them, for some 12 seconds; then only near the player.
+    local FRESH, WORLD, AWAKE = 20, 20000, 500 -- seconds, metres, metres
     local CALM = 3 -- seconds after a load before anything is touched
     local DOUBLE_S, DOUBLE_M = 90, 4 -- how long and how close the title's own copy of the last vehicle is looked for
 
@@ -1202,6 +1204,8 @@ do
     local gen = -1
     local books: { [string]: boolean } = {} -- the homes whose note is read; false = to be written
     local now, calm = 0, 0 -- in calls, one a second
+    local early = 0 -- seconds since a savegame's note was first read
+    local off_in = -1 -- the savegame in which this was switched off: what happened meanwhile is not undone
     local driving: string?, left: string?, left_for = nil, nil, 0
     local job: Job? = nil
     local out = buffer.create(64)
@@ -1431,7 +1435,7 @@ do
             local nx, ny, nz, nh = tonumber(x), tonumber(y), tonumber(z), tonumber(h)
             if nx and ny and nz and nh then
                 table.insert(cars, { home = home, model = model, x = nx, y = ny, z = nz, h = nh, items = unpack_items(parts),
-                    number = tonumber(no, 16), own = whose == "own", back = if no ~= "" then 0 else nil,
+                    number = tonumber(no, 16), own = whose == "own", back = if no ~= "" and not (whose == "own" and off_in == gen) then 0 else nil,
                     ours = false, used = false, made = 0, again = 0, beside = {} })
             end
         end
@@ -1476,7 +1480,7 @@ do
         for _, car in cars do
             release(car)
         end
-        cars, books, driving, left, calm, gen = {}, {}, nil, nil, CALM, -1
+        cars, books, driving, left, calm, gen, early = {}, {}, nil, nil, CALM, -1, 0
     end
     -- False until the home's note is read. A note that could not be read is never written over.
     local function recall(home: string): boolean
@@ -1720,21 +1724,14 @@ do
             end
         end
     end
-    -- After a load: the title's own car, somewhere around, goes to its spot. True while the title is still given time.
+    -- After a load: a street car the title has kept, somewhere around, goes to its spot. True while it is still given time.
     local function bring(car: Car, x: number, y: number): boolean
-        if car.back == nil then
-            return car.own
+        if car.own or car.back == nil then
+            return car.own -- see fetch
         end
         car.back += 1
         if car.back % 3 ~= 1 then
             return true
-        end
-        if car.own then
-            local _, active = own(car.number)
-            if not active then -- put into a garage, or another one was sent for
-                car.back = nil
-                return true
-            end
         end
         for _, h in around(car.x, car.y, car.z, ROUND) or {} do
             if number_of(h) == car.number and alive(h) then
@@ -1758,11 +1755,45 @@ do
                 return true
             end
         end
-        if car.own or car.back < WAIT then
+        if car.back < WAIT then
             return true
         end
         car.back = nil -- the title has not kept this one
         return false
+    end
+    -- After a load: an owned car goes back to its spot from wherever the title has put it. True: done with it.
+    local function put_back(car: Car, h: string, px: number, py: number): boolean
+        local x, y, z = where(h)
+        if x == nil then
+            return false
+        elseif h == driving or driver(h) ~= nil or not standing(h) then
+            car.handle, car.used = h, true -- somebody has it: it is out
+            return true
+        elseif far(x, y, car.x, car.y) < 1.5 and math.abs(z - car.z) < 1.5 then
+            car.handle, car.used = h, false
+            log("parking: " .. car.model .. " stands in its place")
+            return true
+        end
+        local fresh = early <= FRESH
+        if not fresh then -- moved only from where the title parks: elsewhere, somebody has sent for it
+            local parked = false
+            for home, place in PLACES do
+                parked = parked or (home ~= car.home and far(x, y, place.x, place.y) <= BY_HOME)
+            end
+            if not parked then
+                car.handle, car.used = h, true
+                return true
+            end
+        end
+        local away = far(px, py, car.x, car.y)
+        local seen = not fresh and (in_sight(car, away) or (far(px, py, x, y) < 60 and call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", x, y, z + 0.7, 3.0) ~= false))
+        local free = spot(car)
+        if away >= 2 and not seen and (free == true or free == h) then
+            car.used = false
+            settle(car, h)
+            log(string.format("parking: %s brought to its place from %.0f m away", car.model, far(x, y, car.x, car.y)))
+        end
+        return false -- looked at once more: the title may still be at it
     end
     -- The title builds its own copy of the player's last vehicle every 30 s, also where one stands.
     -- Then its copy stays and ours, which nobody has used, goes.
@@ -1802,6 +1833,39 @@ do
             end
         end
         return best
+    end
+    -- The owned cars of the homes lived in, also while the screen is still black.
+    function Parking.fetch(homes: { string }, x: number, y: number)
+        local waiting: { Car } = {}
+        for _, home in homes do
+            if PLACES[home] ~= nil and recall(home) then
+                for _, car in cars do
+                    if car.home == home and car.own and car.back ~= nil then
+                        table.insert(waiting, car)
+                    end
+                end
+            end
+        end
+        early += 1
+        if #waiting == 0 or (early > FRESH and early % 3 ~= 1) or vise.story.is_mission_active() == true then
+            return
+        end
+        local by_number: { [number]: string } = {}
+        for _, h in around(x, y, 0, if early <= FRESH then WORLD else AWAKE) or {} do
+            local number = number_of(h)
+            if number and alive(h) then
+                by_number[number] = h
+            end
+        end
+        for _, car in waiting do
+            local h = by_number[car.number or 0]
+            local _, active = own(car.number)
+            if not active then -- put into a garage, or another one was sent for; at the very first the list may not be there yet
+                car.back = if early > 5 then nil else car.back
+            elseif h and put_back(car, h, x, y) then
+                car.back = nil
+            end
+        end
     end
     function Parking.second(home: string?, active: boolean, x: number, y: number, z: number)
         now += 1
@@ -1863,8 +1927,12 @@ do
     function Parking.reset()
         clear()
     end
-    -- Switched off: our cars are the title's to clear away, none is deleted.
-    function Parking.leave()
+    -- Not at work: our cars are the title's to clear away, none is deleted. off: by the player's switch.
+    function Parking.leave(off: boolean?)
+        if off then
+            local g = vise.gameui.save_get(NOTE .. "keylento")
+            off_in = if type(g) == "number" then g else off_in
+        end
         clear()
     end
 end
@@ -2409,22 +2477,27 @@ end
 
 local function cars()
     if not (settings.enabled and settings.cars and saved.on) then
-        return Parking.leave()
+        return Parking.leave(generation >= 0 and not (settings.enabled and settings.cars))
     end
     local ped = call("PLAYER::PLAYER_PED_ID", "->h")
     local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
-    if generation < 0 or call(N.faded_in, "->b") ~= true or not ok or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+    if generation < 0 or not ok or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+        return
+    end
+    local open: { string } = {}
+    for _, one in HOMES do
+        if one.key == saved.home or (settings.all and estate_on(one.estate)) then
+            table.insert(open, one.key)
+        end
+    end
+    Parking.fetch(open, x, y)
+    if call(N.faded_in, "->b") ~= true then
         return
     end
     local home = saved.home
     if settings.all then
         home = Parking.nearest(x, y, function(key)
-            for _, one in HOMES do
-                if one.key == key then
-                    return estate_on(one.estate)
-                end
-            end
-            return false
+            return table.find(open, key) ~= nil
         end)
     end
     Parking.second(home, true, x, y, z)

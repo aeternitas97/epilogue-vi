@@ -40,13 +40,10 @@ the house, and puts them to bed at night. When you play Lucia, it does this on P
 number the game gives to every car it keeps, in the savegame, one list for each home.
 
 - *Cars the characters own.* The game has a list of them: which garage each one is in, and which one each character has out in the
-  world. For those two it keeps a note: the car's number, where it stands and where its home is. After loading a save it takes
-  the played character's car back to the story's last home. The PengVIn library writes into the savegame where the two cars
-  stand by your home, and after a load it puts the game's own car back there. If the car is not in the world at that moment,
-  that happens as soon as the game brings it in by the story's home. The script alone can't reach a car that far away, so on other
-  launchers the script only looks for the car by its number near your home, and moves it the last bit when the game or
-  another mod has brought it close. An owned car is never made, deleted or changed, and one that has gone into a garage
-  stays there.
+  world. After loading a save it takes the played character's car back to the story's last home. For some ten seconds after a
+  load these cars are awake wherever they are, so the script finds them by their number across the whole map and puts them back in
+  their spot. It looks once more a second later, in case the game has moved one again. A car it missed is moved when the game wakes it at a home of the story. An owned car is never made, deleted or changed, and one
+  that has gone into a garage, or that you have sent for, is left alone.
 - *Cars from the street.* No garage knows them. For these the script also notes the model and the parts. If the game has not
   kept the car, it asks for the same model, puts the parts on and sets it down once you are near but not watching.
 

@@ -119,9 +119,8 @@ More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
   in [Compatibility](docs/COMPATIBILITY.md).
 - **Lucia's bed at Key Lento:** her REST comes from this mod, Jason's from the game. Hers has no alarm to set.
 - **Your own cars:** Jason's and Lucia's own cars are never copied. The game's own car is put back in its spot, so your garages
-  and the Scooter Bros app stay right. On PengVIn this works for the car each of them has out in the world. On other
-  launchers the game still takes the played character's car to the story's last home after a load, and a script can't change
-  that. Load Where Saved is made for it.
+  and the Scooter Bros app stay right. This works for the car each of them has out in the world, the same on every launcher.
+  Call another car with the app, and the one that goes into a garage stays there.
 - **Cars from the street** you left at your home are rebuilt after loading if the game hasn't kept them, with their parts
   and paint, but without damage or what lies in the trunk.
 - **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
@@ -142,7 +141,9 @@ through, so a real playthrough is exactly what we would like to hear about.
 | Feeding Dolores, with the focus boost | Works |
 | All safehouses open and on the map at once | Works, and switching it off leaves only your home |
 | A street car left at the motel, after restarting the game | Works: same car, same spot, same paint |
-| Jason's and Lucia's own cars left at Key Lento, after restarting the game | Works on PengVIn: the game's real cars, same spots, none left at the Penthouse |
+| Jason's and Lucia's own cars left at Key Lento, after restarting the game | Works, also with nothing but the script: the game's real cars, same spots, none left at the Penthouse |
+| Calling a car with the Scooter Bros app while another one stands at home | Works: each car is there once, and the one sent to a garage stays there after a restart |
+| Together with ViceGarage, a car noted at home and then sent to one of its lots | Works: the car stays in ViceGarage's lot |
 | Cars left at the other three homes | Should work the same, not tested |
 | A save that finished the story before the mod was installed | Works: noticed by itself |
 | Rebuilding Key Lento for free | Works: nothing is charged |

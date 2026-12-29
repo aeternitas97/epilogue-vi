@@ -12,8 +12,7 @@ New:
   once it is rebuilt, or when the rebuild is set to free.
 - Cars at home. A car you leave within about 45 metres of your home stands there again after loading, up to three at each
   home. Jason's and Lucia's own cars are always the game's real ones, never copies, so garages and the Scooter Bros app stay
-  right. This needs PengVIn; see the readme for other launchers. A car from the street is rebuilt if the game hasn't kept
-  it. On by default, with a switch of its own.
+  right, on every launcher. A car from the street is rebuilt if the game hasn't kept it. On by default, with a switch of its own.
 - A switch for the partner at home. On by default.
 
 Changed:
