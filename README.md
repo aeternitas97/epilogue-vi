@@ -26,7 +26,9 @@ No story spoilers on this page. The only mission named is VCIA Takedown.
 - **Lucia can sleep at Key Lento.** The story only ever lets Jason use that bed. Now she has her own side of it. She can
   sleep until morning, noon, evening or night, and wakes up with the same stamina boost.
 - **Your partner lives with you.** With Key Lento as your home, Jason and Lucia share the house again. Your partner is
-  there from the evening to the morning and sleeps on their side of the bed.
+  there from the evening to the morning and sleeps on their side of the bed. On PengVIn the same goes for the motel and
+  Bayside, with everything the game has your partner do there: cooking, watching TV, sitting on the balcony, going to bed.
+- **Bayside is yours again.** The flat looks as it did when the two lived there: their furniture, and a made bed.
 - **Dolores gets hungry.** Feed her at her tank, once a day, for a small focus boost.
 - **Your cars stay at home.** Park near your home, and the car stands there again after loading, up to three at each home.
   Jason's and Lucia's own cars are the real ones, never copies.
@@ -90,7 +92,7 @@ happens within a minute, open the mod's menu page and choose **Start the epilogu
 | **Start after VCIA Takedown** | Holds the story from that mission on, without finishing it. | Off |
 | **Free Key Lento rebuild** | The house costs nothing instead of $75,000. | Off |
 | **All safehouses** | Every safehouse of the story is open and on the map, not just the one you picked. | Off |
-| **Partner at home** | Your partner lives at Key Lento with you. On PengVIn, use the switch on the mod's own settings page. | On |
+| **Partner at home** | Your partner lives with you at Key Lento, and on PengVIn at the motel and Bayside too. On PengVIn, use the switch on the mod's own settings page. | On |
 | **Cars at home** | A car you leave near your home stands there again after loading. | On |
 | **Start the epilogue now** | In case the mod didn't notice that your story has ended. Asks first. | |
 | **Choose your home** | Asks again where you want to live. | |
@@ -123,6 +125,10 @@ More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
   Call another car with the app, and the one that goes into a garage stays there.
 - **Cars from the street** you left at your home are rebuilt after loading if the game hasn't kept them, with their parts
   and paint, but without damage or what lies in the trunk.
+- **"Head out" does nothing yet.** Hold the left trigger near your partner and the game shows its own menu. On PengVIn, **Head
+  out** can be picked at Key Lento, the motel and Bayside, but your partner stays at home.
+- **Boobie's things may stay for a while.** If you were in or near the Bayside flat before you picked it, the game holds on to
+  what is in there. Load a savegame, or come back from far away, and it is furnished as yours.
 - **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
 
 ## What has been tested
@@ -138,13 +144,16 @@ through, so a real playthrough is exactly what we would like to hear about.
 | Key Lento stands again; the motel has no boards or tape on any side | Works, seen from outside |
 | Side by side with Homestead 0.5.3 | Works, with Key Lento not bought in Homestead and nobody set to live in a Homestead home |
 | Your partner at Key Lento, playing either of the two | Works on PengVIn; the simpler version for other launchers is only tested while playing Lucia |
+| Your partner at the motel and at Bayside | Works on PengVIn: up and about by day, in bed at night |
+| Your partner at the Y Hotel and the Penthouse | At home there by the game itself. Our test save still counted Chapter 4 as running, so the Y Hotel may differ on yours |
+| Bayside furnished for the two: picked from elsewhere, after a restart, and after loading from the pause menu | Works |
 | Feeding Dolores, with the focus boost | Works |
 | All safehouses open and on the map at once | Works, and switching it off leaves only your home |
 | A street car left at the motel, after restarting the game | Works: same car, same spot, same paint |
 | Jason's and Lucia's own cars left at Key Lento, after restarting the game | Works, also with nothing but the script: the game's real cars, same spots, none left at the Penthouse |
 | Calling a car with the Scooter Bros app while another one stands at home | Works: each car is there once, and the one sent to a garage stays there after a restart |
 | Together with ViceGarage, a car noted at home and then sent to one of its lots | Works: the car stays in ViceGarage's lot |
-| Cars left at the other three homes | Should work the same, not tested |
+| Lucia's own car left at Bayside, Jason's at the Y Hotel and a street car in the Penthouse garage, after restarting the game | Works, with nothing but the script: all three in their spots, none twice |
 | A save that finished the story before the mod was installed | Works: noticed by itself |
 | Rebuilding Key Lento for free | Works: nothing is charged |
 | Going back to the days after VCIA Takedown | Works: the money stays, and switching off brings back only the story's next step. |
@@ -153,7 +162,8 @@ through, so a real playthrough is exactly what we would like to hear about.
 | Dolores' tank at Key Lento | Works |
 | Jason's bed at Key Lento: the prompt and lying down | Works |
 | Lucia's bed at Key Lento | Works: she lies down, the time passes, she gets up again with the stamina boost, and the game saves |
-| Wardrobes, and the beds in the other reopened homes | Not tested yet |
+| The beds at the motel, Bayside, the Y Hotel and the Penthouse, for Jason and for Lucia | Work: each has their own side, and the time passes |
+| The wardrobe in all five homes | Works for Jason; not tried with Lucia |
 | Windows, and every launcher other than PengVIn | Not tested yet |
 
 ## Help us test
@@ -190,8 +200,8 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **seven** | [Homestead](https://git.gtahub.st/seven/homestead) | The idea of paying to rebuild Key Lento |
 | **PatchLabs** | [Starlet Motel Safehouse](https://github.com/PatchLabs/starlet-motel-safehouse-pengvin) | Which parts of the motel are boarded up, and which doors are locked |
 | **extralifemike** | [Jason's House](https://github.com/extralifemike/jasons-house-safehouse) | Brought the Key Lento house back as a safehouse before we did |
-| **fb6cujo** | [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys) | The first to give Lucia the bed at Key Lento; led the way for much of the work on that house, its life, the map icons and the characters' own cars |
-| **sjackp** | [Bayside Safehouse](https://github.com/sjackp/bayside-safehouse) | How to let a home's own routine run after its chapter: your partner's life at Key Lento |
+| **fb6cujo** | [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys) | The first to give Lucia the bed at Key Lento; led the way for much of the work on that house, its life, the map icons and the characters' own cars. Also the way past the crash behind "Head out" |
+| **sjackp** | [Bayside Safehouse](https://github.com/sjackp/bayside-safehouse) | How to let a home's own routine run after its chapter: your partner's life at Key Lento, the motel and Bayside. Also which furniture belongs to the two at Bayside |
 | **OHHIM**, **AR.Levis** | Better Crims and its PengVIn port | How the game puts the partner away and brings them back |
 | **Leering** | [PandaMart](https://github.com/Leering/PandaMart) | How the game's own lying scenes can be used for sleeping in a bed |
 | **keiranross** | [Help Me! – Call 911](https://github.com/keiranross/HelpMe) | How to list the cars near a place |

@@ -204,5 +204,16 @@ W.config({ enabled = false }) W.seconds(1) check("bed: switched off with the lis
 W.prompt.press() W.seconds(1) W.unload() check("bed: the script goes while she lies down: she is up", W.lies == nil) W.seconds(5)
 W.prompt.press() W.seconds(5) W.ask = nil W.config({ enabled = true }) W.seconds(1)
 local rose = W.rose W.x = -2300 W.seconds(3) check("bed: away from it, nothing is done to her twice", W.rose - rose <= 1) W.lies = nil W.x, W.y, W.z, W.still, W.who = 0, 0, 0, nil, 0x072B3FF4 W.seconds(3)
+local function flat() local t = {} for name, id in { his = 0xC309302B, bare = 0xAE090E6E, lived = 0x18C98709, bed = 0x3237D563, bed2 = 0x95E49CC3 } do if W.sets[id] then table.insert(t, name) end end table.sort(t) return table.concat(t, " ") end
+W.gen, W.blob, W.ask, W.tags, W.places, W.deeds = 195, "v1;on=1;asked=1;over=1;rebuilt=0;home=bayside;back=done;open.bayside=1", nil, {}, {}, {} W.homes, W.seen = { [BAY] = true }, { [BAY] = true }
+W.x, W.y, W.door, W.inside = 0, 0, true, 0 W.config({ enabled = true, free = false, all = false }) W.seconds(4) check("Bayside: furnished from afar, the doors left", flat() == "bed lived" and W.door)
+W.x, W.y, W.inside = -475, 1200, 77 W.seconds(3) check("Bayside: the doors open once near", W.door == false)
+W.seconds(25) W.sets = { [0xC309302B] = true, [0xAE090E6E] = true } W.seconds(4) check("Bayside: with the player in there only a bed comes", flat() == "bare bed his")
+W.inside = 0 W.seconds(4) check("Bayside: as the two lived in it, with a made bed", flat() == "bed lived")
+W.sets[0x3237D563], W.sets[0x95E49CC3] = nil, true W.seconds(3) check("Bayside: a bed that is made already stays", flat() == "bed2 lived")
+W.gen, W.inside, W.sets = 196, 77, { [0xC309302B] = true, [0xAE090E6E] = true } W.seconds(4) check("Bayside: a savegame made in there is furnished right after the load", flat() == "bed lived")
+W.inside, W.held, W.sets = 0, 0xC309302B, { [0xC309302B] = true, [0xAE090E6E] = true } W.seconds(4) check("Bayside: held by the title: a bed at least, nothing doubled", flat() == "bed his" and string.find(W.hints[#W.hints] or "", "Boobie") ~= nil)
+W.held = nil W.seconds(4) check("Bayside: let go again: as the two lived in it", flat() == "bed lived")
+W.config({ enabled = false }) W.seconds(3) check("Bayside: switched off, Boobie has it back", flat() == "bare his") W.config({ enabled = true }) W.x, W.y = 0, 0 W.seconds(2)
 check("no unknown calls", next(W.unknown) == nil) for k in W.unknown do print(k) end
 print(if bad == 0 then "ALL OK" else bad .. " WRONG")

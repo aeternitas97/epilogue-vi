@@ -710,6 +710,86 @@ for _, detail in { "", "_lod", "_slod" } do
 end
 local MOTEL_DOORS = { "room 06", "reception adjacent door" }
 
+-- The flat in Bayside, after Chapter 3: Boobie has it back, his things are in it and the bed is a bare frame.
+-- Its doors, and the sets of furniture for how the two lived in it, are from Bayside Safehouse by sjackp.
+local BAYSIDE_DOORS = { "0xB8C1F5FF1560638C", "0xC9AA803793A5E682", "0x2D99B0B940E953BA", "0x6812AB5A722AB8AD", "0x61A00594BE24B6DF" }
+local LIVED_IN, HIS = 0x18C98709, { 0xC309302B, 0xAE090E6E } -- tidy and lived in; Boobie's things, the bare bed
+local BEDS = { 0x3237D563, 0x95E49CC3, 0x1423A900, 0x49409B05 } -- the same bed made up in four ways
+local function unlock(home: string, doors: { string })
+    for _, id in doors do
+        local door = call("OBJECT::_GET_DOOR_FROM_HASH", "u64->h", id)
+        if door ~= nil and vise.native.handle_valid(door) and call("OBJECT::_IS_LOCKED_DOOR", "h->b", door) == true then
+            call("OBJECT::_REQUEST_SET_DOOR_FLAGS", "u64,b,i32,i32,i32->", id, true, 1, 0, 0)
+            log(home .. ": unlocked " .. id)
+        end
+    end
+end
+-- Changed only while nobody is in there to see it. True once it is as asked.
+local his_again = false -- the flat is still to be Boobie's again
+local ours_now = false -- it was furnished for the two and is not given back yet
+local told_held = -1 -- in which savegame the player was told that Boobie's things stay for now
+local flat_in, flat_for = -1, 0 -- the savegame, and for how many seconds it has been loaded
+local function furnish(ours: boolean): boolean
+    local flat = call("INTERIOR::GET_INTERIOR_AT_COORDS", "v3->i32", -475.0, 1235.3, 8.1)
+    if type(flat) ~= "number" or flat == 0 or call("INTERIOR::IS_VALID_INTERIOR", "i32->b", flat) ~= true then
+        return false
+    end
+    local function has(id: number): boolean
+        return call("INTERIOR::IS_INTERIOR_ENTITY_SET_ACTIVE", "i32,u32->b", flat, id) == true
+    end
+    local function made(): boolean
+        return has(BEDS[1]) or has(BEDS[2]) or has(BEDS[3]) or has(BEDS[4])
+    end
+    -- Not before somebody's eyes, except right after a load. Only a bed is always welcome.
+    local ped = call("PLAYER::PLAYER_PED_ID", "->h")
+    if ped == nil or flat_for > 20 and call("INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", ped) == flat then
+        if ours and ped ~= nil and not made() then
+            call("INTERIOR::ACTIVATE_INTERIOR_ENTITY_SET", "i32,u32,b->", flat, BEDS[1], true)
+        end
+        tell("the flat", "somebody is in")
+        return false
+    end
+    local out, come = if ours then HIS else { LIVED_IN, table.unpack(BEDS) }, if ours then { LIVED_IN } else HIS
+    if ours and not made() then
+        table.insert(come, BEDS[1])
+    end
+    -- What is not wanted goes first; the rest comes once it is gone.
+    local left, held = false, false
+    for _, id in out do
+        if has(id) then
+            call("INTERIOR::DEACTIVATE_INTERIOR_ENTITY_SET", "i32,u32,b->", flat, id, true)
+            left, held = true, held or has(id)
+        end
+    end
+    if held then
+        -- The title keeps a set of which one of its scripts holds a thing, but only once the flat is loaded.
+        tell("the flat", "the title holds on to something in it")
+        if ours and told_held ~= generation and call("INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", ped) ~= flat then
+            local ok, x, y = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+            if ok and type(x) == "number" and type(y) == "number" and math.sqrt((x + 475) ^ 2 + (y - 1235) ^ 2) < 60 then
+                told_held = generation
+                GameUI.hint("EPILOGUE VI", "Boobie's things are still in the flat. They are gone once you load a savegame, or come back from far away.", 10)
+            end
+        end
+        if ours and not made() then
+            call("INTERIOR::ACTIVATE_INTERIOR_ENTITY_SET", "i32,u32,b->", flat, BEDS[1], true)
+        end
+    end
+    if left then
+        return false
+    end
+    for _, id in come do
+        if not has(id) then
+            call("INTERIOR::ACTIVATE_INTERIOR_ENTITY_SET", "i32,u32,b->", flat, id, true)
+            left = true
+        end
+    end
+    if not left then
+        tell("the flat", if ours then "as the two lived in it" else "as Boobie has it")
+    end
+    return not left
+end
+
 local LOOKS = {
     keylento = {
         x = -2350.01, y = -5536.57,
@@ -761,6 +841,13 @@ local LOOKS = {
             pieces(OPEN, false)
             pieces(BOARDED, true)
         end,
+    },
+    bayside = {
+        x = -475.0, y = 1232.1,
+        wanted = function() return estate_on(0x33D5374F) end,
+        come = function() told["the flat"] = nil end,
+        stay = function() unlock("bayside", BAYSIDE_DOORS) end,
+        go = function() end, -- not by walking away: see looks()
     },
 }
 -- ---------------------------------------------------------------- Dolores' tank at Key Lento
@@ -909,7 +996,33 @@ local function looks()
             look.stay()
         end
     end
+    -- Also from afar: before it is loaded the flat can always be changed.
+    if flat_in ~= generation then
+        flat_in, flat_for = generation, 0
+    end
+    flat_for += 1
+    if settings.enabled and saved.on and LOOKS.bayside.wanted() then
+        his_again, ours_now = false, true
+        furnish(true)
+    elseif ours_now then
+        his_again, ours_now = true, false
+    end
+    if his_again and furnish(false) then
+        his_again = false
+    end
     Tank.second(near.keylento == true)
+end
+
+-- A savegame made at Bayside starts at its door. Soon after the picture comes the title holds what is in
+-- the flat and nothing can be taken out any more until the player leaves: so it is done in the dark.
+local function flat_first()
+    if flat_in ~= generation then
+        flat_in, flat_for = generation, 0
+    end
+    if flat_for == 0 and settings.enabled and saved.on and LOOKS.bayside.wanted() and not vise.story.is_mission_active() then
+        his_again, ours_now = false, true
+        furnish(true)
+    end
 end
 
 -- ---------------------------------------------------------------- Lucia's bed at Key Lento
@@ -2391,7 +2504,7 @@ end)
 page:add_toggle("all", "All safehouses", "On: every safehouse of the story is open and on the map while the epilogue runs. Off: only the home you picked.", settings.all, function(on)
     set("all", on)
 end)
-page:add_toggle("partner", "Partner at home", "On: with Key Lento as your home, you live there together: your partner is at home from the evening to the morning. Off: they stay away.", settings.partner, function(on)
+page:add_toggle("partner", "Partner at home", "On: your partner lives with you at Key Lento, and on PengVIn at the motel and Bayside too. Off: they stay away. The newer homes are the game's own.", settings.partner, function(on)
     set("partner", on)
     if by_title and not on then
         GameUI.hint("EPILOGUE VI", "On PengVIn, switch Partner at home off on the mod's own settings page as well.", 8)
@@ -2503,7 +2616,7 @@ local function cars()
     Parking.second(home, true, x, y, z)
 end
 
-local since, synced = 0, 0
+local since, synced, dark_for = 0, 0, 0
 vise.on_tick(function(dt: number)
     local step = if dt > 0 and dt < 0.25 then dt else 1 / 60
     clock += step
@@ -2518,6 +2631,13 @@ vise.on_tick(function(dt: number)
     if bridge:is_dirty() and synced >= 0.25 then
         synced = 0
         bridge:sync(false)
+    end
+    dark_for += step
+    if dark_for >= 0.1 and vise.native.available() then
+        dark_for = 0
+        if call(N.faded_in, "->b") ~= true and recall() then
+            flat_first()
+        end
     end
     if since >= 1 and vise.native.available() then
         since = 0

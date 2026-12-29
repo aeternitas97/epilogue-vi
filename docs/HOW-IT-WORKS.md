@@ -30,11 +30,20 @@ when Jason is the one you play, the screen goes dark, the clock moves on, the st
 to save, and she gets up.
 
 **Your partner at home.** The game has a script for every safehouse that decides what your partner does there. For Key Lento it
-is only allowed to run in Chapter 1. The PengVIn library finds that entry in the game's memory and writes the present chapter's number
-into it, as long as Key Lento is your open home. It writes the old number back when you switch the partner or the epilogue off,
+is only allowed to run in Chapter 1, for the motel in Chapter 2 and for Bayside in Chapter 3. The PengVIn library finds that entry in
+the game's memory and writes the present chapter's number into it, as long as that is your open home. Bayside's entry also names
+chapters it must not run in; those are replaced by one that is long over. It writes the old numbers back when you switch the partner or the epilogue off,
 move out, or close the game. Scripts can't write to memory, so on other launchers (and whenever the library doesn't find the
 entry) the script does a simpler version by itself: it takes your partner home in the evening, lets them use the resting places in
-the house, and puts them to bed at night. When you play Lucia, it does this on PengVIn too.
+the house, and puts them to bed at night. When you play Lucia, it does this on PengVIn too. This simpler version is for Key Lento only.
+
+**"Head out".** The partner's menu offers it in every home. In the older homes the game's script then follows a pointer that is not
+there, and the game closes. Before a home's script may start, the library looks for that one jump in the script and leads it past the
+crash. If it cannot find it for certain, the home life stays off.
+
+**Bayside.** After the story moves on, the flat is Boobie's: other furniture and a bare bed. The script asks the game to take that
+furniture out and put the couple's own in, with the game's own functions. The game refuses this while it is holding on to something in
+the loaded flat. So after loading a savegame it is done while the screen is still dark, and otherwise tried again every second.
 
 **Cars at home.** When you get out of a car within about 45 metres of your home, the script notes its place, heading and the
 number the game gives to every car it keeps, in the savegame, one list for each home.

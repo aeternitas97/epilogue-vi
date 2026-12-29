@@ -45,6 +45,16 @@ N["STREAMING::REMOVE_IPL_HASH"] = function(n) W.ipl[n] = nil end
 N["OBJECT::_GET_DOOR_FROM_HASH"] = function(n) return n end
 N["OBJECT::_IS_LOCKED_DOOR"] = function() return W.door end
 N["OBJECT::_SET_DOOR_LOCK_STATE"] = function(_, on) W.door = on end
+N["OBJECT::_REQUEST_SET_DOOR_FLAGS"] = function(id, on, bits, want, x) assert(string.len(id) == 18 and on == true and bits == 1 and want == 0 and x == 0) W.door = false end
+-- The flat in Bayside: Boobie's things and the bare bed are in it; things only come when nothing goes in the same second.
+W.sets, W.inside = { [0xC309302B] = true, [0xAE090E6E] = true }, 0
+N["INTERIOR::GET_INTERIOR_AT_COORDS"] = function(x, y) return if W.noflat then 0 else 77 end
+N["INTERIOR::IS_VALID_INTERIOR"] = function(i) return i == 77 end
+N["INTERIOR::IS_INTERIOR_READY"] = function() return true end
+N["INTERIOR::GET_INTERIOR_FROM_ENTITY"] = function() return W.inside end
+N["INTERIOR::IS_INTERIOR_ENTITY_SET_ACTIVE"] = function(i, s) assert(i == 77) return W.sets[s] == true end
+N["INTERIOR::DEACTIVATE_INTERIOR_ENTITY_SET"] = function(i, s) assert(i == 77) W.cleared = W.ticks if s ~= W.held then W.sets[s] = nil end end
+N["INTERIOR::ACTIVATE_INTERIOR_ENTITY_SET"] = function(i, s) assert(i == 77 and (W.cleared ~= W.ticks or W.held ~= nil)) W.sets[s] = true end
 W.deeds = {}
 local THINGS = -1073741822 -- 0xC0000002: where the savegames keep the deeds; the title knows no other inventory with them
 local AWARDS = { [0xF4A0B45A] = 0x85E736E9, [0x199D5C74] = 0x2BFC1C7D, [0xBB891B76] = 0x3BBF01DD } -- the awards of the Y Hotel and the Penthouse bring nothing
