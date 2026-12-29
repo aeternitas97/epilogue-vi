@@ -8,7 +8,7 @@ local GameUI = require("game_ui")
 local MenuBridge = require("menu_bridge")
 local ListMenu = require("list_menu_helpers")
 
-local VERSION = "0.3.0"
+local VERSION = "0.4.0"
 local SAVE_NAME = "Epilogue VI"
 
 -- ---------------------------------------------------------------- the title's own calls
@@ -18,6 +18,7 @@ local N = {
     faded_in = "0x0430B50DC8065BD9", has_tag = "0xD0D3FDB70A5FEE95",
     home_is = "0x8E1A2837A38068D9", home_on = "0x3A5FF20611E0852E", home_off = "0x95B2FC8B4221753B",
     mark_on = "0xDB9375109C264048", mark_off = "0x622C67FF3C2BDB16",
+    on_map = "0xABB2FEE2751F2952", map_set = "0x480014E54CD33903",
     place_is = "0xD27A19DCD53DA5DB", place_order = "0xEB259A73699446F5", place_leave = "0xE52EA7D1124F58AF",
 }
 local ON_OFFER, LISTED = 6, 8
@@ -92,7 +93,7 @@ local HOMES: { Home } = {
 -- Key Lento burns down in the story; these places of the title bring back how it was
 -- (as The World Is Yours has them). Ordered only while the player is near.
 local LENTO = {
-    { vise.joaat("jasonsafehousekeys"), 0xE453D511 }, { vise.joaat("jasonsafehousekeysambient"), 0x44E21C90 },
+    { vise.joaat("jasonsafehousekeys"), 0xE453D511 }, { vise.joaat("jasonsafehousekeysambient"), vise.joaat("luciamovedin") }, -- with her things, not the "base" of the first days
     { vise.joaat("jasonsafehouseroof"), 0xE4DF46D5 }, { vise.joaat("jasonsafehousekeysvehicles"), 0x5B12990F },
     { vise.joaat("jasonsafehouseflowers"), 0x994EDFE1 },
 }
@@ -181,11 +182,12 @@ local settings = {
     free = vise.storage.get("free") == true, -- Key Lento is rebuilt for nothing
 }
 -- In the savegame: on (the epilogue runs), held (steps held back, with their old flags), homes
--- (opened by us), rebuilt (Key Lento paid for), home (the one picked), back (the way back after the
--- ending: "stay", "going", "done"), wallet and bank (the money from before going back).
-type Saved = { on: boolean, asked: boolean, over: boolean, home: string?, rebuilt: boolean, back: string?, wallet: number, bank: number, held: { [string]: number }, homes: { [string]: boolean }, marks: { [string]: boolean } }
+-- (opened by us), closed (the story's, closed by us), rebuilt (Key Lento paid for), home (the one picked), icons
+-- (homes put on or off the map by us, as they were), back (the way back after the ending: "stay",
+-- "going", "done"), wallet and bank (the money from before going back).
+type Saved = { on: boolean, asked: boolean, over: boolean, home: string?, rebuilt: boolean, back: string?, wallet: number, bank: number, held: { [string]: number }, homes: { [string]: boolean }, closed: { [string]: boolean }, marks: { [string]: boolean }, icons: { [string]: string } }
 local function fresh(): Saved
-    return { on = false, asked = false, over = false, home = nil, rebuilt = false, back = nil, wallet = 0, bank = 0, held = {}, homes = {}, marks = {} }
+    return { on = false, asked = false, over = false, home = nil, rebuilt = false, back = nil, wallet = 0, bank = 0, held = {}, homes = {}, closed = {}, marks = {}, icons = {} }
 end
 local generation = -1
 local saved = fresh()
@@ -211,8 +213,14 @@ local function encode(s: Saved): string
     for key in s.homes do
         table.insert(out, "open." .. key .. "=1")
     end
+    for key in s.closed do
+        table.insert(out, "shut." .. key .. "=1")
+    end
     for key in s.marks do
         table.insert(out, "mark." .. key .. "=1")
+    end
+    for key, was in s.icons do
+        table.insert(out, "icon." .. key .. "=" .. was)
     end
     return table.concat(out, ";")
 end
@@ -224,8 +232,12 @@ local function decode(text: string): Saved
             s.held[held] = tonumber(value) or 0
         elseif open then
             s.homes[open] = true
+        elseif string.match(key, "^shut%.(%w+)$") then
+            s.closed[string.match(key, "^shut%.(%w+)$") :: string] = true
         elseif string.match(key, "^mark%.(%w+)$") then
             s.marks[string.match(key, "^mark%.(%w+)$") :: string] = true
+        elseif string.match(key, "^icon%.(%w+)$") then
+            s.icons[string.match(key, "^icon%.(%w+)$") :: string] = value
         elseif key == "home" or key == "back" then
             (s :: any)[key] = value
         elseif key == "wallet" or key == "bank" then
@@ -236,16 +248,22 @@ local function decode(text: string): Saved
     end
     return s
 end
-local function remember()
+local function remember(): boolean
     local ok, why = vise.gameui.save_set(SAVE_NAME, generation, encode(saved))
     if ok == false then
         log("not noted in the savegame: " .. tostring(why))
     end
+    return ok ~= false
 end
+local near: { [string]: boolean } = {} -- the homes the player is close to, whose look is ours
 -- False until the savegame's own notes are read.
 local function recall(): boolean
-    local gen, text = vise.gameui.save_get(SAVE_NAME)
+    local gen, text, why = vise.gameui.save_get(SAVE_NAME)
     if type(gen) ~= "number" then
+        return false
+    end
+    if why == "not_read" then -- not the same as a savegame without notes
+        tell("the savegame's notes", "could not be read")
         return false
     end
     if gen ~= generation then
@@ -255,6 +273,7 @@ local function recall(): boolean
             GameUI.close_menu()
         end
         asking, tries, seen = false, 0, {}
+        table.clear(near) -- the world is new: what is wanted there is asked for again, nothing taken back
         saved = if type(text) == "string" then decode(text) else fresh()
         log("savegame " .. gen .. ": " .. encode(saved))
     end
@@ -273,6 +292,14 @@ local function hold(step): boolean
         return false
     end
     local flags = call(N.flags, "u32->u32", step.name) or 0
+    local new = saved.held[step.key] == nil
+    if new then -- noted first: what isn't noted could not be given back after a load
+        saved.held[step.key] = flags
+        if not remember() then
+            saved.held[step.key] = nil
+            return false
+        end
+    end
     call(N.offer, "u64,u64,b->", step.lo, step.hi, false)
     for _, flag in { ON_OFFER, LISTED } do
         if bit32.btest(flags, bit32.lshift(1, flag)) then
@@ -280,11 +307,6 @@ local function hold(step): boolean
         end
     end
     seen[step.key] = 0
-    local new = saved.held[step.key] == nil
-    if new then
-        saved.held[step.key] = flags
-        remember()
-    end
     log(string.format("%s held, its entry was 0x%X", step.key, flags))
     return new
 end
@@ -315,19 +337,88 @@ local function lento_by_other(): boolean
     return not saved.marks.standing and call(N.place_is, "u32->u32", LENTO[3][1]) == LENTO[3][2]
 end
 
-local function pay(price: number): boolean
+local function pay(price: number): "paid" | "short" | "busy"
     if price == 0 then
-        return true
+        return "paid"
     end
     local paid = call("VISE::_BANK_DEBIT", "i64->i64", price)
-    return paid == price
+    return if paid == price then "paid" elseif type(paid) == "number" and paid >= 0 then "short" else "busy"
+end
+
+local function unmark(home: Home)
+    if home.mark and saved.marks[home.key] then
+        call(N.mark_off, "u32->", home.mark)
+        saved.marks[home.key] = nil
+    end
+end
+
+-- A home is on the map while the title has it as "discovered"; closing one does not change that. So the
+-- picked home is, whichever it is, and the others are not. What was changed is noted: it is the story's again
+-- once the mod is off.
+local function icons()
+    local picked = settings.enabled and saved.on and saved.home ~= nil
+    for _, home in HOMES do
+        local is = call(N.on_map, "u32->b", home.estate)
+        if type(is) ~= "boolean" then
+            continue
+        end
+        local was = saved.icons[home.key] -- as the story had it, "on" or "off"; nil: not changed
+        local want = is
+        if picked then
+            want = saved.home == home.key
+        elseif was ~= nil then
+            want = was == "on"
+        end
+        local before = was
+        if not picked or (was ~= nil and (was == "on") == want) then
+            was = nil
+        elseif was == nil and want ~= is then
+            was = if is then "on" else "off"
+        end
+        if was ~= before then -- noted first
+            saved.icons[home.key] = was
+            if not remember() then
+                saved.icons[home.key] = before
+                continue
+            end
+        end
+        if want ~= is then
+            call(N.map_set, "u32,b->", home.estate, want)
+            log(string.format("home %s: %s the map", home.key, if want then "on" else "off"))
+        end
+    end
+end
+
+-- One home at a time, as in the story: the others leave the map. Those the story had open are
+-- noted, and open again when the mod is switched off; their deeds and the marks of the story stay.
+local function close_others(home: Home)
+    local before = encode(saved)
+    for _, other in HOMES do
+        if other.key ~= home.key and estate_on(other.estate) then
+            estate_set(other.estate, false)
+            if saved.homes[other.key] then
+                saved.homes[other.key] = nil
+                unmark(other)
+            else
+                saved.closed[other.key] = true
+            end
+            log(string.format("home %s closed: on %s", other.key, tostring(estate_on(other.estate))))
+        end
+    end
+    if encode(saved) ~= before then
+        remember()
+    end
 end
 
 local function move_in(home: Home): boolean
     if home.key == "keylento" and not saved.rebuilt and lento_by_other() then
         log("Key Lento stands already, by another mod: nothing to pay")
     elseif home.key == "keylento" and not saved.rebuilt then
-        if not pay(if settings.free then 0 else home.price) then
+        local paid = pay(if settings.free then 0 else home.price)
+        if paid == "busy" then
+            GameUI.hint("EPILOGUE VI", "The bank does not answer just now, and nothing was paid. Pick again from the mod menu in a moment.", 10)
+            return false
+        elseif paid == "short" then
             GameUI.hint("EPILOGUE VI", "Rebuilding Key Lento costs $75,000, and your bank account does not hold that much. Pick again from the mod menu, or switch on the free rebuild there.", 10)
             return false
         end
@@ -336,8 +427,13 @@ local function move_in(home: Home): boolean
     end
     if not estate_on(home.estate) then
         estate_set(home.estate, true)
-        saved.homes[home.key] = true
+        if saved.closed[home.key] then
+            saved.closed[home.key] = nil -- the story's own, only closed by us
+        else
+            saved.homes[home.key] = true
+        end
     end
+    close_others(home)
     hand_deed(home)
     if home.mark and not tag(home.mark) then
         local block = buffer.create(64)
@@ -356,13 +452,13 @@ local function move_out()
         if saved.homes[home.key] then
             estate_set(home.estate, false)
             saved.homes[home.key] = nil
-            if home.mark and saved.marks[home.key] then
-                local block = buffer.create(64)
-                buffer.writeu32(block, 0, home.mark)
-                call(N.mark_off, "buf->", block)
-                saved.marks[home.key] = nil
-            end
+            unmark(home)
             log(string.format("home %s closed again: on %s", home.key, tostring(estate_on(home.estate))))
+        end
+        if saved.closed[home.key] then
+            estate_set(home.estate, true)
+            saved.closed[home.key] = nil
+            log(string.format("home %s open again: on %s", home.key, tostring(estate_on(home.estate))))
         end
     end
     remember()
@@ -447,7 +543,8 @@ local function go_back()
     if wallet < 0 or bank < 0 then
         return tell("going back", "the money can't be read yet")
     end
-    saved.back, saved.wallet, saved.bank = "going", wallet, bank
+    -- Asked for again after it failed: what was there the first time still counts.
+    saved.back, saved.wallet, saved.bank = "going", math.max(wallet, saved.wallet), math.max(bank, saved.bank)
     remember()
     local ok, why = vise.story.run_flow(STEPS[1].node)
     if not ok then
@@ -463,38 +560,11 @@ local function go_back()
     tell("going back", "asked for")
 end
 
--- Whether it is still under way.
-local going_for = 0
-local function going(): boolean
-    going_for += 1
-    if going_for > 180 then -- three minutes: it will not come any more
-        going_for = 0
-        saved.back, saved.wallet, saved.bank = "stay", 0, 0
-        remember()
-        log("the way back did not finish; staying")
-        GameUI.hint("EPILOGUE VI", "The game would not go back. Load your last save; you stay where the story ended.", 10)
-        return false
-    end
-    local state = vise.story.flow_status()
-    tell("going back", tostring(state))
-    if state == "queued" or state == "running" then
-        return true
-    end
-    if state == "blocked" or state == "faulted" or state == "unavailable" then
-        saved.back = "wanted"
-        tries += 1
-        if tries > 5 then
-            saved.back = "stay"
-        end
-        remember()
-        return true
-    end
-    if not offered(STEPS[1]) then
-        return true -- arrived, but the step is not open yet
-    end
+-- What the way back took is put back. False while the money can't be read: then it stays noted.
+local function money_back(): boolean
     local wallet, bank = money(WALLET, 0), money(BANK, 0)
     if wallet < 0 or bank < 0 then
-        return true
+        return false
     end
     if wallet < saved.wallet then
         money(WALLET, saved.wallet - wallet)
@@ -502,12 +572,54 @@ local function going(): boolean
     if bank < saved.bank then
         call("VISE::_BANK_CREDIT", "i64->i64", saved.bank - bank)
     end
+    log(string.format("wallet %d of %d, bank %d of %d", wallet, saved.wallet, bank, saved.bank))
+    saved.wallet, saved.bank = 0, 0
+    return true
+end
+
+-- Whether it is still under way. The title may take minutes over it: while it is at work nothing is
+-- given up, and the money stays noted until it is back.
+local going_for = 0
+local function going(): boolean
+    local state = vise.story.flow_status()
+    tell("going back", tostring(state))
+    if state == "queued" or state == "running" then
+        going_for = 0
+        return true
+    end
+    if state == "blocked" or state == "faulted" or state == "unavailable" then
+        tries += 1
+        if tries <= 5 then
+            saved.back = "wanted"
+            remember()
+        elseif money_back() then
+            saved.back = "stay"
+            remember()
+            GameUI.hint("EPILOGUE VI", "The game would not go back just now. You stay where the story ended.", 10)
+        end
+        return true
+    end
+    if not offered(STEPS[1]) then
+        going_for += 1
+        if going_for > 180 and money_back() then -- three minutes after the title was done: it will not come
+            going_for = 0
+            saved.back = "stay"
+            remember()
+            log("the way back did not finish; staying")
+            GameUI.hint("EPILOGUE VI", "The game would not go back. Load your last save; you stay where the story ended.", 10)
+            return false
+        end
+        return true -- arrived, but the step is not open yet
+    end
+    if not money_back() then
+        return true
+    end
     going_for = 0
     -- The story no longer waits at its finale, so there is nothing of it to give back: switching off
     -- would put it on the map together with the story's real next step.
     saved.held.last = nil
-    log(string.format("back after VCIA Takedown; wallet %d of %d, bank %d of %d", wallet, saved.wallet, bank, saved.bank))
-    saved.back, saved.wallet, saved.bank = "done", 0, 0
+    log("back after VCIA Takedown")
+    saved.back = "done"
     remember()
     return false
 end
@@ -517,9 +629,9 @@ local function ask_back()
         saved.back = what
         remember()
     end
-    question("The story is told. Where should life go on? Your money stays yours.", {
+    question("The story is told. Where should life go on? Going back is experimental: save the game first. Your money stays yours.", {
         { label = "Here, where the story ended" },
-        { label = "Back in the days after VCIA Takedown", act = function() choose("wanted") end },
+        { label = "Back in the days after VCIA Takedown (experimental)", act = function() choose("wanted") end },
     }, function() choose("stay") end)
 end
 
@@ -557,7 +669,7 @@ local MOTEL_DOORS = { "room 06", "reception adjacent door" }
 local LOOKS = {
     keylento = {
         x = -2350.01, y = -5536.57,
-        wanted = function() return saved.rebuilt and (saved.homes.keylento or saved.home == "keylento") and not lento_by_other() end,
+        wanted = function() return saved.rebuilt and not lento_by_other() end,
         come = function()
             saved.marks.standing = true
             remember()
@@ -597,9 +709,72 @@ local LOOKS = {
         end,
     },
 }
+-- ---------------------------------------------------------------- Dolores' tank at Key Lento
+-- She is back on her table with the house, her glass tank with the blue lid is not: it is put over her.
+local Tank = {}
+do
+    local MODEL, X, Y, Z = vise.mm3_64("prop_am_tank_reptile_01b"), -2349.62, -5529.63, 6.72
+    local request: number? = nil
+    local handle: any = nil
+    local tries = 0
+
+    local function there(): boolean
+        return handle ~= nil and vise.native.handle_valid(handle) and call("ENTITY::DOES_ENTITY_EXIST", "h->b", handle) == true
+    end
+    -- Asked for once, then waited for.
+    local function put()
+        if there() then
+            return
+        end
+        handle = nil
+        if request then
+            local ok, state, entity = pcall(vise.native.call, "VISE::_CREATE_RESULT", "u32->i32,h", request)
+            if ok and state == 1 then
+                return
+            end
+            call("VISE::_CREATE_RELEASE", "u32->", request)
+            request = nil
+            if ok and state == 2 then
+                handle, tries = entity, 0
+                call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", entity, true)
+                log("Dolores has her tank")
+                return
+            end
+        end
+        tries += 1
+        if tries <= 5 then
+            local got = call("VISE::_CREATE_OBJECT_TRACKED", "u64,v3,b->u32", MODEL, X, Y, Z, false)
+            request = if type(got) == "number" and got ~= 0 then got else nil
+        end
+    end
+    local function take()
+        if request then
+            put() -- it may just have come
+        end
+        if there() then
+            call("OBJECT::DELETE_OBJECT", "buf->", buffer.fromstring(handle))
+        end
+        if request then
+            call("VISE::_CREATE_RELEASE", "u32->", request)
+        end
+        request, handle, tries = nil, nil, 0
+    end
+
+    -- Once a second: at = whether the house stands by our doing and the player is near it.
+    function Tank.second(at: boolean)
+        if not at then
+            return take()
+        end
+        local ok, x, y = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", call("PLAYER::PLAYER_PED_ID", "->h"), true)
+        if ok and type(x) == "number" and math.sqrt((x - X) ^ 2 + (y - Y) ^ 2) < 40 then
+            put()
+        end
+    end
+end
+
 local NEAR, FAR = 250, 290
-local near: { [string]: boolean } = {}
 local function looks()
+    icons()
     local ped = call("PLAYER::PLAYER_PED_ID", "->h")
     if ped == nil then
         return
@@ -623,6 +798,7 @@ local function looks()
             look.stay()
         end
     end
+    Tank.second(near.keylento == true)
 end
 
 -- ---------------------------------------------------------------- once a second
@@ -699,6 +875,9 @@ local function keep_homes()
             estate_set(home.estate, true)
             log("home " .. home.key .. " opened again")
         end
+        if saved.home == home.key and estate_on(home.estate) then
+            close_others(home) -- also in a savegame from before this rule
+        end
         -- Going back empties the deeds; without this the home would be on, but not the player's.
         -- The request takes a moment: every ten seconds, five times at most.
         if (saved.homes[home.key] or saved.back == "done") and estate_on(home.estate) and owns(home) == false then
@@ -711,6 +890,20 @@ local function keep_homes()
             deed_wait[home.key] = nil
         end
     end
+end
+
+-- All of ours is taken back: the missions are on offer again, the homes as the story has them.
+local function rest(why: string)
+    if not saved.on and next(saved.held) == nil then
+        return
+    end
+    for _, step in STEPS do
+        give_back(step)
+    end
+    move_out()
+    saved.on = false
+    remember()
+    GameUI.hint("EPILOGUE VI", why, 8)
 end
 
 local function second()
@@ -738,15 +931,12 @@ local function second()
         return
     end
     if not settings.enabled then
-        if saved.on or next(saved.held) ~= nil then
-            for _, step in STEPS do
-                give_back(step)
-            end
-            move_out()
-            saved.on = false
-            remember()
-            GameUI.hint("EPILOGUE VI", "Switched off: the last main missions are back on the map.", 8)
+        if asking then -- its answer would still be acted on
+            GameUI.close_menu()
+            asking = false
         end
+        want_home, want_ask, want_back, want_start = nil, false, false, nil
+        rest("Switched off: the last main missions are back on the map.")
         return looks()
     end
     if new_story() then
@@ -799,6 +989,15 @@ local function second()
     want_back = false
     if saved.back == "wanted" then
         return go_back()
+    end
+    -- Only the early start held the story, and it is off again.
+    if not (settings.early or over or saved.back == "done") and (saved.on or next(saved.held) ~= nil) then
+        if asking then
+            GameUI.close_menu()
+            asking = false
+        end
+        rest("The story goes on: its missions are back on the map.")
+        return looks()
     end
     local new = false
     if settings.early or saved.back == "done" then

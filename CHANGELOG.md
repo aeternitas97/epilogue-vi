@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 (2026-12-29)
+
+New:
+
+- Only the home you picked is on the map. The others leave it, and come back when you switch the epilogue off.
+- One home at a time, as in the story.
+- Dolores is back in her tank at Key Lento.
+- PengVIn version only: Lucia can use the bed at Key Lento. The way comes from Keys to the Keys by fb6cujo.
+
+Fixed:
+
+- Switching off "Start after VCIA Takedown" gives the story back at once.
+- Switching the mod off closes a question that is still open.
+- If the bank doesn't answer, the mod says so, and nothing is paid.
+- Nothing is held back unless it could be noted in the savegame first, and notes that can't be read are left alone.
+- The map mark of a home the mod opened is now really taken away again.
+
 ## 0.3.0 (2026-12-29)
 
 First public version.

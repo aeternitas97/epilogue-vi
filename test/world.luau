@@ -19,12 +19,22 @@ N["0xDB9375109C264048"] = function(b) W.tags[buffer.readu32(b, 0)] = true end
 N["0xEB259A73699446F5"] = function(_, place, way) W.places[place] = way end
 N["0xE52EA7D1124F58AF"] = function(_, place) W.places[place] = nil end
 N["0xD27A19DCD53DA5DB"] = function(place) return W.places[place] or 0 end
-N["0x622C67FF3C2BDB16"] = function(b) W.tags[buffer.readu32(b, 0)] = nil end
+N["0x622C67FF3C2BDB16"] = function(n) assert(type(n) == "number") W.tags[n] = nil end -- the number itself; the title does nothing with a block
+W.seen = {}
+N["0xABB2FEE2751F2952"] = function(id) return W.seen[id] == true end
+N["0x480014E54CD33903"] = function(id, on) assert(type(on) == "boolean") W.seen[id] = on end
 N["PAD::IS_CONTROL_PRESSED"] = function(_, what) return W.stick == what end
 N["HUD::_SET_ENTITY_LIST_MENU_HIGHLIGHT"] = function(row) W.lit = row end
 N["PLAYER::PLAYER_PED_ID"] = function() return "player" end
+N["PED::GET_VEHICLE_PED_IS_USING"] = function() return nil end
+N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return W.props ~= nil and W.props[h] ~= nil end
+N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) W.props[h].frozen = on end
+N["OBJECT::DELETE_OBJECT"] = function(b) W.props[buffer.tostring(b)] = nil end
+N["VISE::_CREATE_OBJECT_TRACKED"] = function(model, x, y, z) W.asked_for = (W.asked_for or 0) + 1 if W.noprops then return 0 end W.coming = { model = model, x = x, y = y, z = z, wait = 2 } return 5 end
+N["VISE::_CREATE_RESULT"] = function() local c = W.coming if c == nil then return 0, nil end c.wait -= 1 if c.wait > 0 then return 1, nil end local h = string.format("prop%012d", W.asked_for) W.props = W.props or {} W.props[h] = c return 2, h end
+N["VISE::_CREATE_RELEASE"] = function() W.coming = nil end
 N["ENTITY::GET_ENTITY_COORDS"] = function() W.steps = (W.steps or 0) + 1 return W.x + (if W.still then 0 else W.steps % 7), W.y, 0 end -- the player walks up and down
-N["VISE::_BANK_DEBIT"] = function(n) if W.bank < n then return 0 end W.bank -= n return n end
+N["VISE::_BANK_DEBIT"] = function(n) if W.busybank then return -1 end if W.bank < n then return 0 end W.bank -= n return n end
 N["VISE::_ADD_CASH"] = function(bucket, add) W.cash[bucket] = (W.cash[bucket] or 0) + add return W.cash[bucket] end
 N["VISE::_BANK_CREDIT"] = function(n) W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
 W.cash = {}
@@ -56,7 +66,7 @@ local KINDS = { [0x143EABFF1] = { 0x9322BA5B, 0xC2C57075 }, [0x143EAE9ED] = { 0x
 vise = { joaat = joaat, memory = { read = function(at) local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m end,
   native = { available = function() return true end, handle_valid = function(h) return h ~= nil end, call = function(id, sig, ...) local f = N[id] if f == nil then W.unknown[id] = true error("unknown native " .. id) end return f(...) end },
   storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
-  gameui = { save_get = function() return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(_, g, t) if g ~= W.gen then return false, "not_found" end W.blob = t return true end },
+  gameui = { save_get = function() if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(_, g, t) if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
   story = { run_flow = function(node) if W.busy then return false, "cooldown" end W.jumped = node W.flow = "running" return true end, flow_status = function() return W.flow or "idle", 0 end, is_mission_active = function() return W.mission end },
   events = { on = function(_, f) W.config = f end }, on_tick = function(f) W.tick = f end }
 local page = { add_toggle = function() end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }

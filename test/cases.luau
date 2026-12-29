@@ -18,7 +18,7 @@ W.x, W.y = -2350, -5500 W.seconds(2) check("the house stands while near", W.plac
 W.x = 0 W.seconds(2) check("and is left to the story away from it", next(W.places) == nil)
 for i, id in { 0x25DAB739, 0x33D5374F, 0x23901020, 0xE8E19F36 } do W.home_action() W.seconds(3) W.ask.on_select(i + 2) check("home " .. i + 1, W.homes[id]) end
 check("deeds of the Y Hotel and the Penthouse, once each", W.deeds[0x5C9C70E7] and W.deeds[0x01C675FB] and W.adds == 2)
-W.x, W.y = -5385, 3492 W.seconds(3) check("the motel is open while near", W.ipl.lo_int1_01_intact_windows and not W.ipl.lo_int1_01_boarded_windows and not W.door)
+W.home_action() W.seconds(3) W.ask.on_select(3) check("one home at a time", W.homes[0x25DAB739] and W.homes[0xE8E19F36] == false and W.homes[0x33D5374F] == false) W.x, W.y = -5385, 3492 W.seconds(3) check("the motel is open while near", W.ipl.lo_int1_01_intact_windows and not W.ipl.lo_int1_01_boarded_windows and not W.door)
 W.x = 0 W.seconds(2) check("and the story's own away from it", W.ipl.lo_int1_01_boarded_windows and not W.ipl.lo_int1_01_intact_windows)
 check("nothing more paid", W.bank == 5000)
 local blob = W.blob W.gen = 1 W.on[VCIA], W.flags[rob] = false, 0x1 W.seconds(2) check("the notes come with the save", W.blob == blob)
@@ -86,7 +86,31 @@ W.gen, W.blob, W.homes, W.bank = 16, nil, {}, 1000 W.on, W.flags = { [VCIA] = tr
 W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(1) check("and too little money refuses", W.bank == 1000 and not W.homes[0x4FDF20E8])
 -- A way back that never arrives.
 W.gen, W.blob, W.ask, W.jumped = 17, "v1;on=1;asked=1;over=1;rebuilt=0;back=going;wallet=5;bank=5", nil, nil W.flow = "running" W.on, W.flags = { [LAST] = true }, { [preci] = 0x141 } W.config({ early = false })
-W.seconds(100) check("on the way back: nothing is touched", W.on[LAST]) W.seconds(130) check("after three minutes it stays where it is, the finale held", not W.on[LAST] and string.find(W.blob, "back=stay") ~= nil) W.flow = "idle"
+W.cash = {} W.seconds(100) check("on the way back: nothing is touched", W.on[LAST]) W.seconds(200) check("five minutes at work: still nothing given up, the money noted", W.on[LAST] and string.find(W.blob, "back=going") ~= nil and string.find(W.blob, "bank=5") ~= nil and W.cash[0x545AA73A] == nil)
+W.flow = "completed" W.seconds(220) check("done, but never there: it stays where it is, the finale held, the money back", not W.on[LAST] and string.find(W.blob, "back=stay") ~= nil and W.cash[0x545AA73A] == 5 and W.cash[0x96F2DE61] == 5) W.flow = "idle"
+-- It fails each time: the money of the first time counts, and comes back at the end.
+W.gen, W.blob, W.ask, W.cash = 170, "v1;on=1;asked=1;over=1;rebuilt=0;back=going;wallet=7;bank=9", nil, {} W.on, W.flags = { [LAST] = true }, { [preci] = 0x141 }
+for _ = 1, 40 do W.flow = "faulted" W.seconds(1) end check("failing for good: it stays, the money back", string.find(W.blob, "back=stay") ~= nil and W.cash[0x545AA73A] == 9 and W.cash[0x96F2DE61] == 7) W.flow = "idle"
+-- The early start switched off while the epilogue stays on.
+W.gen, W.blob, W.ask, W.tags, W.homes, W.deeds = 171, nil, nil, {}, { [0x23901020] = true }, {} W.on, W.flags = { [VCIA] = true }, { [rob] = 0x141 } W.config({ enabled = true, early = true }) W.seconds(16)
+check("early: held, the home asked for", not W.on[VCIA] and W.ask ~= nil) W.ask.on_select(3) W.ask = nil W.seconds(2)
+check("one home at a time: the motel on, the story's hotel closed", W.homes[0x25DAB739] == true and W.homes[0x23901020] == false)
+W.config({ early = false }) W.seconds(3) check("early off: the mission is back, the homes as before", W.on[VCIA] and W.flags[rob] == 0x141 and W.homes[0x25DAB739] == false and W.homes[0x23901020] == true and not string.find(W.blob, "held"))
+W.seconds(30) check("and it stays so", W.on[VCIA] and W.ask == nil)
+W.config({ early = true }) W.seconds(16) check("on again: held again", not W.on[VCIA])
+-- A savegame from before the rule: the picked home and the story's one both open.
+W.gen, W.blob, W.ask, W.tags, W.places = 172, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil, {}, {} W.homes = { [0x4FDF20E8] = true, [0xE8E19F36] = true, [0x23901020] = true } W.on, W.flags = {}, {} W.seconds(4)
+check("an older savegame: only the picked home is left", W.homes[0x4FDF20E8] and W.homes[0xE8E19F36] == false and W.homes[0x23901020] == false and string.find(W.blob, "shut.tower=1") ~= nil)
+W.gen, W.homes = 173, { [0x4FDF20E8] = true, [0xE8E19F36] = true } W.seconds(3) check("after a load as well", W.homes[0xE8E19F36] == false)
+W.x, W.y = -2350, -5536 W.seconds(3) W.home_action() W.seconds(2) W.ask.on_select(6) W.ask = nil W.seconds(2) check("moved to the Penthouse: Key Lento off the map, the house still stands", W.homes[0xE8E19F36] == true and W.homes[0x4FDF20E8] == false and W.places[vise.joaat("jasonsafehouseroof")] ~= nil)
+W.config({ enabled = false }) W.seconds(3) check("switched off: the story's homes are open", W.homes[0xE8E19F36] == true and W.homes[0x23901020] == true and W.homes[0x4FDF20E8] == false and W.places[vise.joaat("jasonsafehouseroof")] == nil) W.config({ enabled = true })
+-- A question open while it is switched off, the bank that does not answer, notes that can't be read or written.
+W.gen, W.blob, W.ask, W.tags, W.homes = 174, nil, nil, {}, {} W.on, W.flags = { [VCIA] = true }, { [rob] = 0x141 } W.config({ early = true, free = false }) W.seconds(16) local open = W.ask
+W.config({ enabled = false }) W.seconds(2) check("switched off with a question open: it closes", open ~= nil and W.ask == nil and W.on[VCIA]) W.config({ enabled = true }) W.seconds(16)
+W.hints, W.busybank = {}, true W.home_action() W.seconds(2) W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(1) check("the bank does not answer: said so, nothing paid", not W.homes[0x4FDF20E8] and string.find(table.concat(W.hints), "does not answer") ~= nil) W.busybank = nil
+W.gen, W.blob, W.ask, W.on, W.flags = 175, nil, nil, { [VCIA] = true }, { [rob] = 0x141 } W.nowrite = true W.seconds(20) check("what can't be noted is not held", W.on[VCIA] and W.flags[rob] == 0x141) W.nowrite = nil
+W.gen, W.blob, W.notread = 176, "v1;on=1;asked=1;over=0;rebuilt=0;held.vcia=321", true W.seconds(10) check("notes that can't be read are left alone", string.find(W.blob, "held.vcia=321") ~= nil) W.notread = nil
+W.config({ early = false }) W.on, W.flags = {}, {}
 -- Switched off while still on the way.
 W.gen, W.blob, W.ask, W.tags = 19, "v1;on=1;asked=1;over=1;rebuilt=0;back=going;wallet=5;bank=5;held.last=321", nil, { [0x1438F539] = true } W.on, W.flags = {}, { [rob] = 0 } W.flow = "running" W.seconds(3)
 W.config({ enabled = false }) W.seconds(3) check("off on the way: waits for the arrival", not W.on[LAST])
@@ -94,5 +118,23 @@ W.flow = "completed" W.on[VCIA], W.flags[rob] = true, 0x141 W.seconds(4) check("
 W.flow = "idle" W.config({ page = true, enabled = true, early = false, free = false }) W.config({ enabled = true, early = true, free = true })
 W.config({ page = true, enabled = true, early = false, free = false }) check("a launcher's page sent again leaves this menu alone", W.store.early == true and W.store.free == true)
 W.config({ page = true, enabled = true, early = true, free = false }) W.config({ page = true, enabled = true, early = false, free = false }) check("changed there: it counts, that switch only", W.store.early == false and W.store.free == true)
+-- Dolores' tank: over her on the table once the house stands and the player is there, gone with the house.
+local function tanks() local n = 0 for _, c in W.props or {} do if c.frozen and math.abs(c.x + 2349.62) < 0.1 then n += 1 end end return n end
+W.gen, W.blob, W.ask, W.tags, W.places, W.props, W.asked_for = 180, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil, {}, {}, {}, 0 W.homes = { [0x4FDF20E8] = true } W.on, W.flags = {}, {}
+W.x, W.y = 0, 0 W.seconds(5) check("away from Key Lento: no tank asked for", W.asked_for == 0)
+W.x, W.y = -2350, -5536 W.seconds(8) check("at Key Lento: her tank stands, one", tanks() == 1 and W.asked_for == 1)
+W.seconds(20) check("and only that one", tanks() == 1 and W.asked_for == 1)
+W.props = {} W.seconds(6) check("taken away by a load: it is put back", tanks() == 1 and W.asked_for == 2)
+W.config({ enabled = false }) W.seconds(4) check("switched off: the tank goes", tanks() == 0) W.config({ enabled = true })
+W.noprops, W.asked_for = true, 0 W.seconds(30) check("it does not come: asked for five times at most", W.asked_for <= 5) W.noprops = nil W.x, W.y = 0, 0 W.seconds(3)
+-- The homes on the map: the picked one only, whichever it is; as the story had them once the mod is off.
+local KEYS, MOTEL, BAY, HOTEL, TOWER = 0x4FDF20E8, 0x25DAB739, 0x33D5374F, 0x23901020, 0xE8E19F36
+local function map() local out = {} for name, id in { keys = KEYS, motel = MOTEL, bay = BAY, hotel = HOTEL, tower = TOWER } do if W.seen[id] then table.insert(out, name) end end table.sort(out) return table.concat(out, " ") end
+W.gen, W.blob, W.ask, W.tags, W.places = 181, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil, {}, {} W.homes = { [KEYS] = true, [TOWER] = true, [HOTEL] = true }
+W.seen = { [KEYS] = true, [TOWER] = true, [HOTEL] = true } W.seconds(4) check("map: only the picked home", map() == "keys" and string.find(W.blob, "icon.tower=on") ~= nil and string.find(W.blob, "icon.hotel=on") ~= nil)
+W.seen[TOWER] = true W.seconds(2) check("found again by walking past: off again", map() == "keys")
+W.gen = 182 W.seconds(4) check("after a load: the same", map() == "keys")
+for pick, name in { [3] = "motel", [4] = "bay", [5] = "hotel", [6] = "tower" } do W.home_action() W.seconds(2) W.ask.on_select(pick) W.ask = nil W.seconds(3) check("moved: the map shows the " .. name .. " only", map() == name) end
+W.config({ enabled = false }) W.seconds(3) check("switched off: the map as the story had it", map() == "hotel keys tower" and not string.find(W.blob, "icon")) W.config({ enabled = true }) W.seen = {}
 check("no unknown calls", next(W.unknown) == nil) for k in W.unknown do print(k) end
 print(if bad == 0 then "ALL OK" else bad .. " WRONG")

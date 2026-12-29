@@ -2,8 +2,9 @@
 
 ## The short version
 
-Epilogue VI is careful with what other mods do. It closes only homes that it opened, takes away only map icons that it
-added, and leaves Key Lento alone if another mod has already rebuilt it.
+Epilogue VI is careful with what other mods do. While the epilogue runs, only the story home you picked is open and
+on the map; the story's other homes come back when you switch the epilogue off. It leaves Key Lento alone if another mod
+has already rebuilt it.
 
 Let only **one** mod change the same thing. That goes above all for Key Lento and for the story itself.
 
@@ -34,6 +35,7 @@ Homestead's.
 | Mod | Notes |
 | --- | --- |
 | Other mods that rebuild Key Lento, such as Home Sweet Home | Use one of them only. |
+| Keys to the Keys | Both change the bed at Key Lento and the story's homes. Use one of them only. |
 | Load Where Saved | Not tested together yet. It changes where you wake up after loading, which Epilogue VI doesn't touch. |
 | Mods that skip, replay or unlock story missions | Can undo what the epilogue does, or the other way round. Switch **Epilogue** off before you use them. |
 | Savegame editors | Switch **Epilogue** off and save before you edit the story of that save. |
