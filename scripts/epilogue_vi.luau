@@ -8,7 +8,7 @@ local GameUI = require("game_ui")
 local MenuBridge = require("menu_bridge")
 local ListMenu = require("list_menu_helpers")
 
-local VERSION = "0.4.0"
+local VERSION = "0.4.1"
 local SAVE_NAME = "Epilogue VI"
 
 -- ---------------------------------------------------------------- the title's own calls
@@ -469,7 +469,7 @@ end
 -- answer is always the one that changes nothing.
 local clock = 0
 type Answer = { label: string, act: (() -> ())? }
-local function question(body: string, answers: { Answer }, later: () -> (), early: number?)
+local function question(body: string, answers: { Answer }, later: () -> (), early: number?, bare: boolean?)
     local opened, labels = clock, {}
     for i, answer in answers do
         labels[i] = answer.label
@@ -480,7 +480,7 @@ local function question(body: string, answers: { Answer }, later: () -> (), earl
         if after < 1 then
             local count = (early or 0) + 1
             if count < 3 then
-                return question(body, answers, later, count)
+                return question(body, answers, later, count, bare)
             end
             index = nil
         end
@@ -494,7 +494,7 @@ local function question(body: string, answers: { Answer }, later: () -> (), earl
     end
     asking = true
     local ok, why = GameUI.ask({
-        title = "EPILOGUE VI", body = body, options = labels,
+        title = if bare then nil else "EPILOGUE VI", body = if bare then nil else body, options = labels,
         on_select = function(index: number) given(index) end,
         on_cancel = function() given(nil) end,
     })
@@ -799,6 +799,204 @@ local function looks()
         end
     end
     Tank.second(near.keylento == true)
+end
+
+-- ---------------------------------------------------------------- Lucia's bed at Key Lento
+-- The title offers REST at this bed to Jason alone. For Lucia the same is done with the title's own
+-- functions: she lies down at the bed's own two places (rest and sleep), the clock moves on, and she
+-- wakes rested. The motel and the others have a bed for her, so this one is all there is to do.
+local Bed = {}
+do
+    local LUCIA = 0xD058819F
+    local REST, SLEEP = 0xB83C2322, 0xA5EF17D5 -- the kinds of the bed's two places
+    local X, Y, Z = -2352.46, -5534.38, 6.92
+    local REACH = 1.9
+    local FADE = vise.joaat("epiloguevi_bed")
+    local TIMES = { { 6, "morning" }, { 12, "noon" }, { 18, "evening" }, { 0, "night" } }
+
+    local stage: "away" | "offer" | "lying" | "choosing" | "dark" | "asleep" | "waking" = "away"
+    local spent, since, hour = 0, 0, 0
+    local prompt: any = nil
+    local dark = false
+
+    local function drop()
+        if prompt then
+            pcall(function() prompt:remove() end)
+            prompt = nil
+        end
+    end
+    local function to(next_stage)
+        stage, spent = next_stage, 0
+    end
+    local function player(): string?
+        local ped = call("PLAYER::PLAYER_PED_ID", "->h")
+        return if ped ~= nil and vise.native.handle_valid(ped) then ped else nil
+    end
+    local function light()
+        if dark then
+            dark = false
+            call("CAMERA::_REVOKE_SCREEN_FADE_OUT", "u32,i32,i32->", FADE, 800, 0)
+        end
+    end
+    -- The bed's place of this kind; asked for anew each time, it is gone when the house is.
+    local function place(kind: number): string?
+        local out = buffer.create(512)
+        call("TASK::GET_SCENARIO_POINTS_IN_AREA", "v3,f32,buf->i32", X, Y, Z, 2.0, out)
+        local list = buffer.readu32(out, 0) + buffer.readu32(out, 4) * 0x100000000
+        local head = if list > 0x10000 then vise.memory.read(list, 0x28) else nil
+        if head == nil or buffer.readu32(head, 16) ~= 16 then
+            return nil
+        end
+        for i = 0, math.min(buffer.readu32(head, 8), 16) - 1 do
+            local one = vise.memory.read(list + 0x28 + i * 16, 16)
+            local point = one and buffer.readstring(one, 0, 16)
+            if point and call("TASK::DOES_SCENARIO_POINT_EXIST", "h->b", point) == true
+                and call("TASK::_GET_SCENARIO_TYPE_OF_POINT", "h->u32", point) == kind then
+                return point
+            end
+        end
+        return nil
+    end
+    local function lie(ped: string, kind: number, at_once: boolean): boolean
+        local point = place(kind)
+        if point == nil then
+            log("bed: no place there")
+            return false
+        end
+        call("TASK::TASK_USE_SCENARIO_POINT", "h,h,u32,i32,b,b,u32,b,f32,b,b->", ped, point, 0, -1, not at_once, at_once, 0, false, -1, false, false)
+        return true
+    end
+    -- Free to lie down: nobody after her, and the partner not in the bed.
+    local function free(ped: string): boolean
+        local point = place(REST)
+        local other = if point then call("TASK::_GET_PED_USING_SCENARIO_POINT", "h->h", point) else nil
+        local why = if point == nil then "there is no place"
+            elseif vise.story.is_mission_active() then "a mission runs"
+            elseif call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", ped) ~= 0 then "she is wanted"
+            elseif call("PED::IS_PED_ON_FOOT", "h->b", ped) ~= true then "not on foot"
+            elseif other ~= nil and vise.native.handle_valid(other) and other ~= ped then "somebody lies there"
+            else "free"
+        tell("bed", why)
+        return why == "free"
+    end
+    local function lies(ped: string): boolean
+        return call("PED::IS_PED_USING_ANY_SCENARIO", "h,b->b", ped, true) == true
+    end
+    local function get_up(ped: string?)
+        if ped then
+            call("PED::SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT", "h->", ped)
+            call("TASK::CLEAR_PED_TASKS", "h,b,b->", ped, false, false)
+        end
+        to("waking")
+    end
+
+    local function choose()
+        local now = call("CLOCK::GET_CLOCK_HOURS", "->i32") or 0
+        local answers: { Answer } = { { label = "Get up", act = function() get_up(player()) end } }
+        table.sort(TIMES, function(a, b) return (a[1] - now - 1) % 24 < (b[1] - now - 1) % 24 end)
+        for _, t in TIMES do
+            table.insert(answers, { label = "Sleep until " .. t[2], act = function()
+                hour, dark = t[1], true
+                call("CAMERA::_INITIATE_SCREEN_FADE_OUT", "u32,i32,i32,i32,i32,b,i32,i32->", FADE, 800, 0, 0, 0, false, 0, 0)
+                to("dark")
+            end })
+        end
+        to("choosing")
+        question("Sleep", answers, function() get_up(player()) end, nil, true) -- the list alone, so she stays in view
+        if not asking then
+            get_up(player())
+        end
+    end
+
+    -- A load, a switch or anything else that ends it: nothing of it stays.
+    function Bed.stop()
+        drop()
+        light()
+        if stage ~= "away" then
+            to("away")
+        end
+    end
+
+    local function here(): (string?, boolean)
+        if not (settings.enabled and saved.on and saved.home == "keylento" and near.keylento) then
+            return nil, false
+        end
+        local ped = player()
+        if ped == nil or call("PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0) ~= LUCIA then
+            return nil, false
+        end
+        local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+        if not ok or type(x) ~= "number" or type(z) ~= "number" then
+            return nil, false
+        end
+        return ped, (x - X) ^ 2 + (y - Y) ^ 2 < REACH ^ 2 and math.abs(z - Z) < 1.2
+    end
+
+    function Bed.update(step: number)
+        spent += step
+        since += step
+        if since < 0.2 then
+            return
+        end
+        since = 0
+        if stage == "away" and not near.keylento then
+            return
+        end
+        local ped, close = here()
+        if ped == nil or not close then
+            return Bed.stop()
+        end
+        if stage == "away" then
+            if not asking and spent > 1 and free(ped) then
+                -- On the bed itself, so it is in the picture wherever she stands.
+                local ok, x, y, z = pcall(vise.native.call, "TASK::_SCENARIO_POINT_GET_COORDS", "h,b->v3", place(REST), false)
+                if not ok or type(x) ~= "number" or type(z) ~= "number" then
+                    x, y, z = X, Y, Z
+                end
+                local made, why = GameUI.prompt_at(x, y, z + 0.2, "REST", function()
+                    drop()
+                    if lie(ped, REST, false) then
+                        log("bed: Lucia lies down")
+                        to("lying")
+                    end
+                end)
+                prompt = made
+                if made == nil then
+                    log("bed: no prompt: " .. tostring(why))
+                end
+                to("offer")
+            end
+        elseif stage == "offer" then
+            if asking or not free(ped) then
+                Bed.stop()
+            end
+        elseif stage == "lying" then
+            if spent > 2.5 and lies(ped) then
+                choose()
+            elseif spent > 8 then
+                log("bed: she did not lie down")
+                get_up(ped)
+            end
+        elseif stage == "dark" then
+            if spent > 1.2 and (call("CAMERA::IS_SCREEN_FADED_OUT", "->b") == true or spent > 4) then
+                call("CLOCK::ADVANCE_CLOCK_TIME_TO", "i32,i32,i32->", hour, 0, 0)
+                call("PLAYER::_SET_PLAYER_STAMINA_BOOST_ACTIVE", "h,b,b->", ped, true, false)
+                call("MISC::_REQUEST_AUTO_SAVE", "->u32")
+                log(string.format("bed: slept until %d:00", hour))
+                lie(ped, SLEEP, true)
+                to("asleep")
+            end
+        elseif stage == "asleep" then
+            if spent > 1.5 then
+                light()
+                get_up(ped)
+            end
+        elseif stage == "waking" then
+            if spent > 3 and not lies(ped) or spent > 8 then
+                to("away")
+            end
+        end
+    end
 end
 
 -- ---------------------------------------------------------------- once a second
@@ -1120,6 +1318,9 @@ vise.on_tick(function(dt: number)
     clock += step
     GameUI.update()
     in_step(step)
+    if vise.native.available() then
+        Bed.update(step)
+    end
     bridge:poll()
     since += step
     synced += step
@@ -1132,4 +1333,7 @@ vise.on_tick(function(dt: number)
         second()
     end
 end)
+if vise.on_unload then
+    vise.on_unload(Bed.stop)
+end
 log("ready, " .. VERSION)

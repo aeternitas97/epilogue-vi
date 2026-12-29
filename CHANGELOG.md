@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 (2026-12-29)
+
+New:
+
+- Lucia can sleep at Key Lento in every version, not just on PengVIn. She lies down in the bed, picks a time, and wakes up
+  with the same stamina boost Jason gets.
+
+Changed:
+
+- The PengVIn version no longer changes anything in the game's memory for this. All versions now run the same script.
+
 ## 0.4.0 (2026-12-29)
 
 New:

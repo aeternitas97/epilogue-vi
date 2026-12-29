@@ -22,9 +22,10 @@ that brings nothing, so theirs is put beside the others directly.
 **Key Lento and the motel** get their looks back only while you are near, and are left to the story again when you go. Dolores'
 tank is an object the mod sets over her on its table.
 
-**Lucia's bed** is only in the PengVIn version, in a small library beside the script. The bed's prompt at Key Lento asks for
-Jason. The library finds that prompt in the game's memory, lets it ask for Lucia while she is played, and puts it back
-for Jason. The idea comes from Keys to the Keys by fb6cujo.
+**Lucia's bed** at Key Lento is Jason's alone in the game: its REST prompt asks for him. For Lucia the script puts up a prompt of
+its own, in the game's style, and then uses the game's own functions: she lies down at the bed's own resting place, the
+screen goes dark, the clock moves on, the stamina boost is switched on, the game is asked to save, and she gets up. Nothing in
+the game's memory is changed.
 
 **What is stored where**
 

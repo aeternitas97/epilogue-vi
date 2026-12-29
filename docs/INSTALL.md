@@ -10,7 +10,7 @@
 - [Removing the mod](#removing-the-mod)
 - [Troubleshooting](#troubleshooting)
 
-Epilogue VI is a single file, `epilogue_vi.luau`. It runs inside **VISE**, so VISE has to be installed first. Only PengVIn
+Epilogue VI is a single file, `epilogue_vi.luau` (on mod sites with the version in its name). It runs inside **VISE**, so VISE has to be installed first. Only PengVIn
 has been tested so far. The steps for the other launchers follow VISE's own guide; if something differs on yours, please
 open an issue.
 
@@ -20,7 +20,7 @@ open an issue.
 2. **Back up your saves.** Close the game and copy your whole save folder somewhere safe. Launchers keep it in different
    places; look in your launcher's settings if you don't know where.
 3. **Download Epilogue VI.** Get `EpilogueVI-x.y.z.zip` from this repository's **Releases** page, not the
-   "Source code" archive. Unzip it. You need `scripts/epilogue_vi.luau` from it.
+   "Source code" archive. Unzip it. You need `scripts/epilogue_vi.luau` from the folder inside.
 
 ## Windows
 
@@ -166,8 +166,12 @@ What happens next depends on your save:
 
 Your settings and savegames stay as they are. There's no need to switch the mod off first.
 
-Keep only **one** copy in the folder. A mod site may name the file differently, such as `epilogue-vi.luau`. Delete the
-old file then, and check the three switches on the mod's page: they go back to their defaults when the name changes.
+Keep only **one** copy in the folder: VISE runs every script it finds there, so two versions would run at the same time.
+
+**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.4.1.luau`. Rename it to
+`epilogue_vi.luau` when you put it in the folder. It then replaces the old version, and your switches stay as they were. If you
+keep the numbered name, delete the old file and check the three switches on the mod's page: VISE keeps them under the file's
+name, so they start from their defaults.
 
 ## Removing the mod
 

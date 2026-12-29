@@ -23,8 +23,8 @@ No story spoilers on this page. The only mission named is VCIA Takedown.
   and only the home you picked is on the map.
 - **Rebuilds Key Lento.** The house stands again, for $75,000 from your bank account, or for free if you prefer.
   Dolores is back in her tank.
-- **Lucia can sleep at Key Lento (PengVIn version only, for now).** The story only ever lets Jason use that bed. This part
-  can't be done in a script, so it is not in the download on this page. See [Good to know](#good-to-know).
+- **Lucia can sleep at Key Lento.** The story only ever lets Jason use that bed. Now she can rest there too, sleep until
+  morning, noon, evening or night, and wake up with the same stamina boost.
 - **Tidies up the Chapter 2 motel.** Choose it as your home, and the boards and police tape are gone from the whole motel.
 - **Works on finished saves.** Load a save whose story ended before you installed the mod, and it starts there too.
 - **Can start early.** Many players like the time right after VCIA Takedown best. One switch holds the story there.
@@ -98,8 +98,7 @@ The switches apply to every save. Whether the epilogue runs, and which home you 
   Load Where Saved changes that.
 - **Homestead and other house mods:** they can run side by side. Rebuild Key Lento in one of them, not in both. See
   [Compatibility](docs/COMPATIBILITY.md).
-- **Lucia's bed at Key Lento:** with the download on this page only Jason can use it. The PengVIn version of the mod opens
-  it to her too; there she stands beside the bed while she sleeps, as she has no scene of her own yet.
+- **Lucia's bed at Key Lento:** her REST comes from this mod, Jason's from the game. Hers has no alarm to set.
 - **Your own cars** are kept at Key Lento by the game itself. Cars you don't own are not saved there.
 - **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
 
@@ -122,7 +121,7 @@ through, so a real playthrough is exactly what we would like to hear about.
 | The map shows only the home you picked, also after moving, and after a restart | Works |
 | Dolores' tank at Key Lento | Works |
 | Jason's bed at Key Lento: the prompt and lying down | Works |
-| Lucia's bed at Key Lento (PengVIn version) | Works: she sleeps, the time passes and she wakes up in the room |
+| Lucia's bed at Key Lento | Works: she lies down, the time passes, she gets up again with the stamina boost, and the game saves |
 | Wardrobes, and the beds in the other reopened homes | Not tested yet |
 | Windows, and every launcher other than PengVIn | Not tested yet |
 
@@ -154,7 +153,8 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 - **letilav0** and contributors: [VISE](https://github.com/letilav0/VISE), which runs the script.
 - **Ethan Aldrich**: ViceHook, and working out how the game's story is built.
 - **vake**: Fully Unfucked, and research into the story's missions.
-- **fb6cujo**: [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys), which showed how the game's own bed at
-  Key Lento can be opened to Lucia. The PengVIn version does it the same way.
+- **fb6cujo**: [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys), the first to give Lucia the bed at
+  Key Lento. It led the way for much of the work on that house.
+- **Leering**: [PandaMart](https://github.com/Leering/PandaMart), which showed how the game's own lying scenes can be used for sleeping in a bed.
 - The authors of **The World Is Yours** and **Homestead**: how the game marks its endings, and the idea of paying to
   rebuild Key Lento.

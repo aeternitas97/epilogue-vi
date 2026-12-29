@@ -136,5 +136,16 @@ W.seen[TOWER] = true W.seconds(2) check("found again by walking past: off again"
 W.gen = 182 W.seconds(4) check("after a load: the same", map() == "keys")
 for pick, name in { [3] = "motel", [4] = "bay", [5] = "hotel", [6] = "tower" } do W.home_action() W.seconds(2) W.ask.on_select(pick) W.ask = nil W.seconds(3) check("moved: the map shows the " .. name .. " only", map() == name) end
 W.config({ enabled = false }) W.seconds(3) check("switched off: the map as the story had it", map() == "hotel keys tower" and not string.find(W.blob, "icon")) W.config({ enabled = true }) W.seen = {}
+W.home_action() W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(2) W.still = true W.z = 6.9 W.x, W.y = -2353, -5534.3
+check("lives at Key Lento again", W.homes[0x4FDF20E8]) W.who = 0x072B3FF4 W.seconds(5) check("bed: nothing of ours for Jason", W.prompt == nil)
+W.who = 0xD058819F W.seconds(3) check("bed: Lucia may rest", W.prompt ~= nil and W.prompt.text == "REST")
+W.wanted = 1 W.seconds(1) check("bed: not while wanted", W.prompt == nil) W.wanted = 0 W.seconds(3) W.taken = "jason" W.seconds(1) check("bed: not while Jason lies there", W.prompt == nil) W.taken = nil W.seconds(3)
+W.prompt.press() W.seconds(4) check("bed: she lies and is asked", W.lies == 0xB83C2322 and #W.ask.options == 5 and W.ask.options[2] == "Sleep until evening" and W.prompt == nil and W.ask.body == nil)
+W.seconds(1) local c = W.ask W.ask = nil c.on_cancel() W.seconds(6) check("bed: up again, nothing slept", W.lies == nil and W.clock == 16 and W.boost == 0 and W.prompt ~= nil)
+W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(4) W.seconds(2) check("bed: dark, the clock at morning", W.black and W.clock == 6 and W.boost == 1 and W.saves == 1)
+W.seconds(8) check("bed: light again and up", not W.black and W.lies == nil and W.prompt ~= nil)
+W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(2) W.who = 0x072B3FF4 W.seconds(1) check("bed: a switch in the dark brings the light back", not W.black and W.prompt == nil) W.who = 0xD058819F W.lies = nil W.seconds(4)
+W.nolie = true W.prompt.press() W.seconds(12) check("bed: she cannot lie down: given up", W.ask == nil) W.nolie = nil W.x = -2340 W.seconds(1) check("bed: gone when away from it", W.prompt == nil) W.x = -2353
+W.config({ enabled = false }) W.seconds(3) check("bed: gone when switched off", W.prompt == nil) W.config({ enabled = true }) W.who = 0x072B3FF4 W.seconds(3) W.still = nil
 check("no unknown calls", next(W.unknown) == nil) for k in W.unknown do print(k) end
 print(if bad == 0 then "ALL OK" else bad .. " WRONG")

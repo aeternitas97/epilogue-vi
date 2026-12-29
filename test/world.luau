@@ -33,7 +33,7 @@ N["OBJECT::DELETE_OBJECT"] = function(b) W.props[buffer.tostring(b)] = nil end
 N["VISE::_CREATE_OBJECT_TRACKED"] = function(model, x, y, z) W.asked_for = (W.asked_for or 0) + 1 if W.noprops then return 0 end W.coming = { model = model, x = x, y = y, z = z, wait = 2 } return 5 end
 N["VISE::_CREATE_RESULT"] = function() local c = W.coming if c == nil then return 0, nil end c.wait -= 1 if c.wait > 0 then return 1, nil end local h = string.format("prop%012d", W.asked_for) W.props = W.props or {} W.props[h] = c return 2, h end
 N["VISE::_CREATE_RELEASE"] = function() W.coming = nil end
-N["ENTITY::GET_ENTITY_COORDS"] = function() W.steps = (W.steps or 0) + 1 return W.x + (if W.still then 0 else W.steps % 7), W.y, 0 end -- the player walks up and down
+N["ENTITY::GET_ENTITY_COORDS"] = function() W.steps = (W.steps or 0) + 1 return W.x + (if W.still then 0 else W.steps % 7), W.y, W.z or 0 end -- the player walks up and down
 N["VISE::_BANK_DEBIT"] = function(n) if W.busybank then return -1 end if W.bank < n then return 0 end W.bank -= n return n end
 N["VISE::_ADD_CASH"] = function(bucket, add) W.cash[bucket] = (W.cash[bucket] or 0) + add return W.cash[bucket] end
 N["VISE::_BANK_CREDIT"] = function(n) W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
@@ -62,8 +62,35 @@ N["INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID"] = function(inv, b)
   assert(inv == THINGS and buffer.readu32(b, 0) == 0x43EAE9DD and buffer.readu32(b, 4) == 1 and buffer.readu32(b, 8) == 0x43B7248B)
   assert(buffer.readi32(b, 0x28) == 1 and buffer.readu32(b, 0x2C) == 0x80000000 and buffer.readu32(b, 0x38) == LIST and buffer.readu32(b, 0x3C) == 0xE99F1E83)
   W.adds = (W.adds or 0) + 1 W.deeds[buffer.readu32(b, 0x24)] = true return 1 end
+-- Lucia's bed: two places (rest 1, sleep 2), who lies there, the clock and the fade.
+W.who, W.clock, W.lies, W.boost, W.saves = 0x072B3FF4, 16, nil, 0, 0
+local PLACE = { ["bedplace00000001"] = 0xB83C2322, ["bedplace00000002"] = 0xA5EF17D5 }
+N["PLAYER::_GET_PLAYER_CHARACTER_HASH"] = function() return W.who end
+N["PLAYER::GET_PLAYER_WANTED_LEVEL"] = function() return W.wanted or 0 end
+N["PED::IS_PED_ON_FOOT"] = function() return true end
+N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(_, _, _, _, out) if not W.nobed then buffer.writeu32(out, 0, 0x20000) end return 2 end
+N["TASK::DOES_SCENARIO_POINT_EXIST"] = function(p) return PLACE[p] ~= nil end
+N["TASK::_GET_SCENARIO_TYPE_OF_POINT"] = function(p) return PLACE[p] end
+N["TASK::_SCENARIO_POINT_GET_COORDS"] = function() return -2353.2, -5535.1, 6.6 end
+N["TASK::_GET_PED_USING_SCENARIO_POINT"] = function() return W.taken end
+N["TASK::TASK_USE_SCENARIO_POINT"] = function(_, p, _, _, walk, warp) assert(walk ~= warp) if not W.nolie then W.lies = PLACE[p] end end
+N["PED::IS_PED_USING_ANY_SCENARIO"] = function() return W.lies ~= nil end
+N["PED::SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT"] = function() end
+N["TASK::CLEAR_PED_TASKS"] = function() W.lies = nil end
+N["CLOCK::GET_CLOCK_HOURS"] = function() return W.clock end
+N["CLOCK::ADVANCE_CLOCK_TIME_TO"] = function(h) assert(W.black, "the clock jumps in plain sight") W.clock = h end
+N["PLAYER::_SET_PLAYER_STAMINA_BOOST_ACTIVE"] = function(_, on) assert(on) W.boost += 1 end
+N["MISC::_REQUEST_AUTO_SAVE"] = function() W.saves += 1 return 1 end
+N["CAMERA::_INITIATE_SCREEN_FADE_OUT"] = function() W.black = true end
+N["CAMERA::_REVOKE_SCREEN_FADE_OUT"] = function() W.black = false end
+N["CAMERA::IS_SCREEN_FADED_OUT"] = function() return W.black == true end
+local function bed_list(at, size)
+  local b = buffer.create(size)
+  if at == 0x20000 then buffer.writeu32(b, 8, 2) buffer.writeu32(b, 16, 16) return b end
+  buffer.writestring(b, 0, if at == 0x20028 then "bedplace00000001" else "bedplace00000002") return b
+end
 local KINDS = { [0x143EABFF1] = { 0x9322BA5B, 0xC2C57075 }, [0x143EAE9ED] = { 0xDF027728, 0xD21B3990 } }
-vise = { joaat = joaat, memory = { read = function(at) local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m end,
+vise = { joaat = joaat, memory = { read = function(at, size) if at >= 0x20000 and at < 0x20100 then return bed_list(at, size) end local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m end,
   native = { available = function() return true end, handle_valid = function(h) return h ~= nil end, call = function(id, sig, ...) local f = N[id] if f == nil then W.unknown[id] = true error("unknown native " .. id) end return f(...) end },
   storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
   gameui = { save_get = function() if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(_, g, t) if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
@@ -75,6 +102,6 @@ require = function(n)
   if n == "menu_bridge" then return { new = function() return bridge end } end
   if n == "list_menu_helpers" then return { is_open = function() return W.ask ~= nil end, highlighted = function() return W.row or 1 end } end
   assert(n == "game_ui", n)
-  return { update = function() end, hint = function(_, text) table.insert(W.hints, text) end, close_menu = function() W.ask = nil end, ask = function(o) W.ask = o return true end }
+  return { prompt_at = function(_, _, _, text, press) W.prompt = { text = text, press = press, remove = function() W.prompt = nil end } return W.prompt end, update = function() end, hint = function(_, text) table.insert(W.hints, text) end, close_menu = function() W.ask = nil end, ask = function(o) W.ask = o return true end }
 end
 function W.seconds(n) for _ = 1, n * 10 do W.tick(0.1) end end
