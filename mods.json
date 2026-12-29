@@ -1,0 +1,14 @@
+{
+  "schema": "vise.mod_package.v1",
+  "id": "epilogue-vi",
+  "name": "Epilogue VI",
+  "version": "0.3.0",
+  "author": "aeternitas97",
+  "description": "Life after purgatory: once the story is over, the last main missions leave the map, and you choose the safehouse you live in.",
+  "type": "luau",
+  "target_build": "1.0.2.1",
+  "vise_abi": "1.11",
+  "files": ["scripts/epilogue_vi.luau"],
+  "requires_libs": ["game_ui", "menu_bridge", "list_menu_helpers"],
+  "hotkeys": {}
+}

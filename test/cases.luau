@@ -1,0 +1,98 @@
+local W, bad = World, 0
+local function check(what, ok) if not ok then bad += 1 end print((if ok then "ok    " else "WRONG ") .. what) end
+local VCIA, LAST = "0x614F35181DC93968" .. "0x44D18DD94E6196B4", "0x4D0E3FF1A1FCBC11" .. "0x468A8EEBA39C6198"
+local rob, preci = vise.joaat("rob_death"), vise.joaat("bil_preci")
+W.on[VCIA], W.flags[rob] = true, 0x141
+W.seconds(8) check("the story goes on by itself", W.on[VCIA] and W.flags[rob] == 0x141 and W.ask == nil)
+W.config({ early = true }) W.seconds(2) check("two seconds are not enough", W.on[VCIA])
+W.seconds(4) check("held after VCIA", not W.on[VCIA] and W.flags[rob] == 0x1)
+check("no question before the player has gone a few steps", W.ask == nil) W.seconds(6) check("a home is asked for", W.ask ~= nil and #W.ask.options == 6)
+W.on[VCIA] = true W.flags[rob] = 0x145 W.seconds(1.2) check("offered again: held at once", not W.on[VCIA] and W.flags[rob] == 0x5)
+W.ask.on_select(1) W.ask = nil W.home_action() for _ = 1, 50 do if W.ask == nil then W.seconds(0.1) end end W.ask.on_select(2) check("an answer at once counts as none", not W.homes[0x4FDF20E8] and #W.ask.options == 6)
+W.seconds(2) W.ask.on_select(2) check("rebuilding is asked for once more", #W.ask.options == 2 and not W.homes[0x4FDF20E8] and W.bank ~= 5000)
+W.seconds(2) W.bank = 80000 W.ask.on_select(1) W.seconds(1) check("not now: nothing paid", W.bank == 80000 and not W.homes[0x4FDF20E8])
+local function key_lento() W.home_action() W.seconds(3) W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.seconds(1) end
+W.bank = 10 key_lento() check("no money, no house", not W.homes[0x4FDF20E8] and W.bank == 10)
+W.bank = 80000 key_lento() check("Key Lento rebuilt and paid once", W.deeds[0x85E736E9] and W.homes[0x4FDF20E8] and W.bank == 5000)
+W.x, W.y = -2350, -5500 W.seconds(2) check("the house stands while near", W.places[vise.joaat("jasonsafehouseroof")] == 0xE4DF46D5)
+W.x = 0 W.seconds(2) check("and is left to the story away from it", next(W.places) == nil)
+for i, id in { 0x25DAB739, 0x33D5374F, 0x23901020, 0xE8E19F36 } do W.home_action() W.seconds(3) W.ask.on_select(i + 2) check("home " .. i + 1, W.homes[id]) end
+check("deeds of the Y Hotel and the Penthouse, once each", W.deeds[0x5C9C70E7] and W.deeds[0x01C675FB] and W.adds == 2)
+W.x, W.y = -5385, 3492 W.seconds(3) check("the motel is open while near", W.ipl.lo_int1_01_intact_windows and not W.ipl.lo_int1_01_boarded_windows and not W.door)
+W.x = 0 W.seconds(2) check("and the story's own away from it", W.ipl.lo_int1_01_boarded_windows and not W.ipl.lo_int1_01_intact_windows)
+check("nothing more paid", W.bank == 5000)
+local blob = W.blob W.gen = 1 W.on[VCIA], W.flags[rob] = false, 0x1 W.seconds(2) check("the notes come with the save", W.blob == blob)
+W.config({ enabled = false }) W.seconds(2) check("switched off: the mission is back", W.on[VCIA] and W.flags[rob] == 0x141)
+check("and the homes are closed", not W.homes[0x4FDF20E8] and not W.homes[0x33D5374F])
+W.gen, W.blob, W.ask = 2, nil, nil W.config({ enabled = true, early = false }) W.on = { [LAST] = true } W.flags = { [preci] = 0x141 } W.seconds(6)
+check("before the ending nothing is held", W.on[LAST] and W.ask == nil)
+W.tags[0x1438F539] = true W.on["0x4542E01A8B5493FC0x9A512F8C0DD73292"] = true W.seconds(6) check("nor while the ending runs", W.on[LAST])
+W.tags[vise.joaat("FlowChapter5Complete")] = true W.seconds(6) check("nor with the chapter complete and a part to come", W.on[LAST] and W.ask == nil)
+W.on["0x4542E01A8B5493FC0x9A512F8C0DD73292"] = false W.seconds(5) check("not in the gap between two last parts", W.on[LAST] and W.ask == nil)
+W.seconds(12) check("after it, by itself", W.ask ~= nil and #W.ask.options == 2 and not W.on[LAST] and W.flags[preci] == 0x1)
+W.seconds(2) W.ask.on_select(1) W.ask = nil W.seconds(2) check("staying: only the home is asked for", W.jumped == nil and W.ask ~= nil and #W.ask.options == 6)
+W.mission = true W.config({ enabled = false }) W.seconds(5) check("in a mission nothing is touched", not W.on[LAST])
+W.mission = false W.seconds(2) check("then given back", W.on[LAST])
+W.gen, W.blob, W.ask = 3, nil, nil W.on = { [LAST] = true } W.config({ enabled = true }) W.cash = { [0x96F2DE61] = 700, [0x545AA73A] = 90000 }
+W.seconds(16) W.busy = true W.ask.on_select(2) W.seconds(3) check("going back waits for a free moment", W.jumped == nil)
+W.busy = false W.seconds(2) check("then the story goes back", W.jumped == 0x905FCFFC)
+W.ask = nil W.on, W.flags, W.tags = {}, { [rob] = 0 }, {} W.cash = { [0x96F2DE61] = 5, [0x545AA73A] = 100 } W.seconds(5) check("nothing happens under way", W.ask == nil)
+W.flow = "completed" W.seconds(3) check("nor before its step is open", W.ask == nil and W.cash[0x96F2DE61] == 5)
+W.on[VCIA], W.flags[rob] = true, 0x141 W.seconds(6) check("the money is back", W.cash[0x96F2DE61] == 700 and W.cash[0x545AA73A] == 90000)
+check("the next mission is held, a home asked for", not W.on[VCIA] and W.ask ~= nil and #W.ask.options == 6)
+W.config({ enabled = false }) W.seconds(3) check("off: the last chapters can be played again", W.on[VCIA] and W.flags[rob] == 0x141)
+check("the finale stays off the map: the story is not there", not W.on[LAST] and not W.flags[preci])
+W.config({ enabled = true }) W.ask = nil W.seconds(14) check("on again: held again, and not asked again where to go on", not W.on[VCIA] and (W.ask == nil or #W.ask.options == 6))
+-- The title's "Story complete": the signs are there, Continue loads a state from before the finale without them.
+W.gen, W.blob, W.ask, W.jumped, W.flow = 4, nil, nil, nil, "idle" W.tags, W.on, W.flags = { [0x1438F539] = true }, {}, { [preci] = 0x80 } W.still = true W.config({ enabled = true })
+W.seconds(16) check("no question on the page after the ending", W.ask == nil)
+W.gen, W.blob = 5, nil W.seconds(4) check("back before the finale, nothing on offer yet: no question", W.ask == nil)
+W.on[LAST], W.flags[preci] = true, 0x141 W.seconds(14) check("the final mission comes up again: held", not W.on[LAST] and W.ask == nil)
+W.still = false W.seconds(4) check("and asked once the player walks", W.ask ~= nil and #W.ask.options == 2)
+W.seconds(2) W.ask.on_select(1) W.ask = nil W.seconds(4) check("then for a home", W.ask ~= nil and #W.ask.options == 6)
+local after = W.blob W.gen, W.blob, W.ask, W.tags = 6, nil, nil, {} W.on, W.flags = { [LAST] = true }, { [preci] = 0x141 } W.seconds(14) check("another game before its finale is left alone", W.on[LAST] and W.ask == nil)
+W.gen, W.blob = 7, after W.seconds(6) check("the finished game stays finished after a load", not W.on[LAST])
+W.config({ enabled = false }) W.seconds(3) check("off: the final mission can be played again", W.on[LAST])
+-- A savegame from after the ending, older than the mod: its signs are still there (seen in the game).
+W.gen, W.blob, W.ask, W.tags, W.still = 18, nil, nil, { [0x1438F539] = true }, false W.on, W.flags = { [LAST] = true }, { [preci] = 0x141 } W.config({ enabled = true }) W.seconds(18) check("a story that ended before the mod is known by itself", not W.on[LAST] and W.ask ~= nil and #W.ask.options == 2)
+-- Without the signs: nothing by itself, only by hand.
+W.gen, W.blob, W.ask, W.tags = 8, nil, nil, {} W.on, W.flags = { [VCIA] = true }, { [rob] = 0x141 } W.still = true W.config({ enabled = true })
+W.start_action() W.seconds(3) check("by hand too early in the story: refused", W.ask == nil and W.on[VCIA])
+W.gen, W.blob = 9, nil W.on, W.flags = { [LAST] = true }, { [preci] = 0x141 } W.seconds(14) check("before the finale, without signs of an ending: left alone", W.on[LAST] and W.ask == nil)
+W.start_action() W.seconds(3) check("by hand: asked first", W.ask ~= nil and W.on[LAST]) W.ask.on_select(1) W.ask = nil W.seconds(3) check("not now: nothing", W.on[LAST] and W.ask == nil)
+W.mission = true W.start_action() W.seconds(2) W.mission = false W.seconds(3) check("not during a mission, nor after it", W.on[LAST] and W.ask == nil)
+W.config({ enabled = false }) W.start_action() W.seconds(3) W.ask.on_select(2) W.seconds(3) check("yes: held, and the questions come at once", not W.on[LAST] and #W.ask.options == 2)
+W.seconds(2) W.ask.on_select(1) W.ask = nil W.seconds(3) check("the home as well", W.ask ~= nil and #W.ask.options == 6)
+after = W.blob W.gen, W.blob = 10, nil W.seconds(2) W.gen, W.blob, W.on = 11, after, { [LAST] = true } W.seconds(4) check("and it stays so after a load", not W.on[LAST])
+-- Loaded again while living elsewhere.
+W.gen, W.blob, W.ask, W.tags, W.jumped, W.flow = 12, nil, nil, {}, nil, "idle" W.still = false W.homes, W.on, W.flags = {}, { [VCIA] = true }, { [rob] = 0x141 } W.config({ enabled = true, early = true }) W.seconds(8)
+W.ask.on_select(3) W.ask = nil W.seconds(1) check("living at the motel", W.homes[0x25DAB739])
+after = W.blob W.gen, W.blob, W.homes = 13, after, {} W.on, W.flags, W.hints = { [VCIA] = true }, { [rob] = 0x141 }, {} W.seconds(5)
+check("after a load: still held, the motel open, nothing asked", not W.on[VCIA] and W.homes[0x25DAB739] and W.ask == nil)
+W.config({ early = false }) W.new = true W.homes, W.on = {}, {} W.seconds(14) check("New Game: the old notes are gone", W.blob == nil and not W.homes[0x25DAB739] and W.ask == nil) W.new = false
+-- A held stick: once let go, the lit row is VISE's row. Another mod's Key Lento: free, and left to it.
+local roof = joaat and joaat("jasonsafehouseroof") or vise.joaat("jasonsafehouseroof")
+W.gen, W.blob, W.ask, W.tags, W.places, W.bank, W.deeds = 14, nil, nil, {}, { [roof] = 0xE4DF46D5 }, 100000, {} W.x, W.y = 0, 0 W.homes, W.on, W.flags = {}, { [VCIA] = true }, { [rob] = 0x141 } W.config({ enabled = true, early = true }) W.seconds(16)
+W.row = 2 W.stick = vise.joaat("INPUT_GAME_MENU_UP") W.seconds(2) check("the light is left alone while the stick is held", W.lit == nil) W.stick = nil W.seconds(1) check("and put right after it", W.lit == 1)
+check("repaired by another mod: no price", not string.find(W.ask.options[2], "75,000")) W.ask.on_select(2) W.ask = nil W.seconds(1) check("moved in for free", W.homes[0x4FDF20E8] and W.bank == 100000)
+W.x, W.y = -2350, -5500 W.seconds(3) W.x, W.y = 0, 0 W.seconds(3) check("its order is not touched", W.places[roof] == 0xE4DF46D5)
+W.config({ enabled = false }) W.seconds(3) check("switched off: our home, its mark gone; the other mod's house stands", not W.homes[0x4FDF20E8] and not W.tags[vise.joaat("FlowSafehouseKeys")] and W.places[roof] == 0xE4DF46D5 and W.on[VCIA])
+-- The free rebuild.
+W.gen, W.blob, W.ask, W.places, W.deeds = 15, nil, nil, {}, {} W.homes, W.on, W.flags = {}, { [VCIA] = true }, { [rob] = 0x141 } W.config({ enabled = true, early = true, free = true }) W.seconds(16)
+check("free: the row says so", string.find(W.ask.options[2], "free") ~= nil) W.ask.on_select(2) W.ask = nil W.seconds(1)
+check("rebuilt without paying or a second question", W.homes[0x4FDF20E8] and W.bank == 100000 and W.ask == nil and W.store.free == true)
+W.x, W.y = -2350, -5500 W.seconds(3) check("and it stands", W.places[roof] == 0xE4DF46D5) W.x, W.y = 0, 0 W.seconds(2)
+W.gen, W.blob, W.homes, W.bank = 16, nil, {}, 1000 W.on, W.flags = { [VCIA] = true }, { [rob] = 0x141 } W.config({ free = false }) W.seconds(16) check("off again: the price is back", string.find(W.ask.options[2], "75,000") ~= nil)
+W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(1) check("and too little money refuses", W.bank == 1000 and not W.homes[0x4FDF20E8])
+-- A way back that never arrives.
+W.gen, W.blob, W.ask, W.jumped = 17, "v1;on=1;asked=1;over=1;rebuilt=0;back=going;wallet=5;bank=5", nil, nil W.flow = "running" W.on, W.flags = { [LAST] = true }, { [preci] = 0x141 } W.config({ early = false })
+W.seconds(100) check("on the way back: nothing is touched", W.on[LAST]) W.seconds(130) check("after three minutes it stays where it is, the finale held", not W.on[LAST] and string.find(W.blob, "back=stay") ~= nil) W.flow = "idle"
+-- Switched off while still on the way.
+W.gen, W.blob, W.ask, W.tags = 19, "v1;on=1;asked=1;over=1;rebuilt=0;back=going;wallet=5;bank=5;held.last=321", nil, { [0x1438F539] = true } W.on, W.flags = {}, { [rob] = 0 } W.flow = "running" W.seconds(3)
+W.config({ enabled = false }) W.seconds(3) check("off on the way: waits for the arrival", not W.on[LAST])
+W.flow = "completed" W.on[VCIA], W.flags[rob] = true, 0x141 W.seconds(4) check("then only the real next step is there", W.on[VCIA] and not W.on[LAST] and not W.flags[preci]) W.flow = "idle" W.config({ enabled = true })
+W.flow = "idle" W.config({ page = true, enabled = true, early = false, free = false }) W.config({ enabled = true, early = true, free = true })
+W.config({ page = true, enabled = true, early = false, free = false }) check("a launcher's page sent again leaves this menu alone", W.store.early == true and W.store.free == true)
+W.config({ page = true, enabled = true, early = true, free = false }) W.config({ page = true, enabled = true, early = false, free = false }) check("changed there: it counts, that switch only", W.store.early == false and W.store.free == true)
+check("no unknown calls", next(W.unknown) == nil) for k in W.unknown do print(k) end
+print(if bad == 0 then "ALL OK" else bad .. " WRONG")

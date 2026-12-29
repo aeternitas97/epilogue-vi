@@ -1,0 +1,70 @@
+-- A pretend title for scripts/epilogue_vi.luau. Run first, then the script, then cases.luau.
+World = { faded = true, mission = false, tags = {}, on = {}, flags = {}, homes = {}, places = {}, bank = 100000, x = 0, y = 0, blob = nil, gen = 0, store = {}, hints = {}, unknown = {} }
+local W = World
+local function joaat(s) local h = 0
+  for i = 1, #s do h = bit32.band(h + string.byte(string.lower(s), i), 0xFFFFFFFF) h = bit32.band(h + bit32.lshift(h, 10), 0xFFFFFFFF) h = bit32.bxor(h, bit32.rshift(h, 6)) end
+  h = bit32.band(h + bit32.lshift(h, 3), 0xFFFFFFFF) h = bit32.bxor(h, bit32.rshift(h, 11)) return bit32.band(h + bit32.lshift(h, 15), 0xFFFFFFFF) end
+local N = {}
+N["0x4EF42D5028285F5F"] = function(lo, hi) return W.on[lo .. hi] == true end
+N["0x7467DC6EF5A16C74"] = function(lo, hi, on) W.on[lo .. hi] = on end
+N["0x9F423A432B425A7F"] = function(n) return W.flags[n] or 0 end
+N["0xF7049FB4CE6EA969"] = function(n, f) W.flags[n] = bit32.bor(W.flags[n] or 0, bit32.lshift(1, f)) end
+N["0xC663AE0D5D968A80"] = function(n, f) W.flags[n] = bit32.band(W.flags[n] or 0, bit32.bnot(bit32.lshift(1, f))) end
+N["0x0430B50DC8065BD9"] = function() return W.faded end
+N["0xD0D3FDB70A5FEE95"] = function(t) return W.tags[t] == true or (t == joaat("FlowChapter1Complete") and not W.new) end
+N["0x8E1A2837A38068D9"] = function(id) return W.homes[id] == true end
+N["0x3A5FF20611E0852E"] = function(b, n) assert(n == 1) W.homes[buffer.readu32(b, 0)] = true end
+N["0x95B2FC8B4221753B"] = function(b, n) assert(n == 1) W.homes[buffer.readu32(b, 0)] = false end
+N["0xDB9375109C264048"] = function(b) W.tags[buffer.readu32(b, 0)] = true end
+N["0xEB259A73699446F5"] = function(_, place, way) W.places[place] = way end
+N["0xE52EA7D1124F58AF"] = function(_, place) W.places[place] = nil end
+N["0xD27A19DCD53DA5DB"] = function(place) return W.places[place] or 0 end
+N["0x622C67FF3C2BDB16"] = function(b) W.tags[buffer.readu32(b, 0)] = nil end
+N["PAD::IS_CONTROL_PRESSED"] = function(_, what) return W.stick == what end
+N["HUD::_SET_ENTITY_LIST_MENU_HIGHLIGHT"] = function(row) W.lit = row end
+N["PLAYER::PLAYER_PED_ID"] = function() return "player" end
+N["ENTITY::GET_ENTITY_COORDS"] = function() W.steps = (W.steps or 0) + 1 return W.x + (if W.still then 0 else W.steps % 7), W.y, 0 end -- the player walks up and down
+N["VISE::_BANK_DEBIT"] = function(n) if W.bank < n then return 0 end W.bank -= n return n end
+N["VISE::_ADD_CASH"] = function(bucket, add) W.cash[bucket] = (W.cash[bucket] or 0) + add return W.cash[bucket] end
+N["VISE::_BANK_CREDIT"] = function(n) W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
+W.cash = {}
+W.ipl = { lo_int1_01_boarded_windows = true, lo_int1_01_const_closed = true } W.door = true
+N["STREAMING::IS_IPL_ACTIVE_HASH"] = function(n) return W.ipl[n] == true end
+N["STREAMING::REQUEST_IPL_HASH"] = function(n) W.ipl[n] = true end
+N["STREAMING::REMOVE_IPL_HASH"] = function(n) W.ipl[n] = nil end
+N["OBJECT::_GET_DOOR_FROM_HASH"] = function(n) return n end
+N["OBJECT::_IS_LOCKED_DOOR"] = function() return W.door end
+N["OBJECT::_SET_DOOR_LOCK_STATE"] = function(_, on) W.door = on end
+W.deeds = {}
+local THINGS = -1073741822 -- 0xC0000002: where the savegames keep the deeds; the title knows no other inventory with them
+local AWARDS = { [0xF4A0B45A] = 0x85E736E9, [0x199D5C74] = 0x2BFC1C7D, [0xBB891B76] = 0x3BBF01DD } -- the awards of the Y Hotel and the Penthouse bring nothing
+N["INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID"] = function(inv, id) return if inv == THINGS and W.deeds[id] then 1 else 0 end
+N["INVENTORY::_INVENTORY_CONSUME_ITEM_REQUEST"] = function(inv, b) assert(buffer.readu32(b, 8) == 0x43B7248B and buffer.readu32(b, 0) == 0x43EABFE1 and buffer.readu32(b, 4) == 1)
+  local deed = AWARDS[buffer.readu32(b, 0x14)] if inv ~= THINGS or not deed then return 0 end W.deeds[deed] = true return 1 end
+local TOP, LIST = 0x93247565, 0x9324756C
+N["INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID"] = function(inv, parent, item, slot, out)
+  local under, found = buffer.readu32(parent, 12), nil
+  if inv == THINGS and under == 0 and item == 0x48C58E62 and slot == 0xA1212100 then found = TOP
+  elseif inv == THINGS and under == TOP and item == 0xBAD2E902 and slot == 0x7802A00F and not W.nolist then found = LIST end
+  if not found then return false end
+  buffer.writeu32(out, 0, 0x80000000) buffer.writeu32(out, 8, 0x0ED1E5AA) buffer.writeu32(out, 12, found) return true end
+N["INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID"] = function(inv, b)
+  assert(inv == THINGS and buffer.readu32(b, 0) == 0x43EAE9DD and buffer.readu32(b, 4) == 1 and buffer.readu32(b, 8) == 0x43B7248B)
+  assert(buffer.readi32(b, 0x28) == 1 and buffer.readu32(b, 0x2C) == 0x80000000 and buffer.readu32(b, 0x38) == LIST and buffer.readu32(b, 0x3C) == 0xE99F1E83)
+  W.adds = (W.adds or 0) + 1 W.deeds[buffer.readu32(b, 0x24)] = true return 1 end
+local KINDS = { [0x143EABFF1] = { 0x9322BA5B, 0xC2C57075 }, [0x143EAE9ED] = { 0xDF027728, 0xD21B3990 } }
+vise = { joaat = joaat, memory = { read = function(at) local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m end,
+  native = { available = function() return true end, handle_valid = function(h) return h ~= nil end, call = function(id, sig, ...) local f = N[id] if f == nil then W.unknown[id] = true error("unknown native " .. id) end return f(...) end },
+  storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
+  gameui = { save_get = function() return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(_, g, t) if g ~= W.gen then return false, "not_found" end W.blob = t return true end },
+  story = { run_flow = function(node) if W.busy then return false, "cooldown" end W.jumped = node W.flow = "running" return true end, flow_status = function() return W.flow or "idle", 0 end, is_mission_active = function() return W.mission end },
+  events = { on = function(_, f) W.config = f end }, on_tick = function(f) W.tick = f end }
+local page = { add_toggle = function() end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }
+local bridge = { add_menu = function() return page end, sync = function() end, poll = function() end, is_dirty = function() return false end }
+require = function(n)
+  if n == "menu_bridge" then return { new = function() return bridge end } end
+  if n == "list_menu_helpers" then return { is_open = function() return W.ask ~= nil end, highlighted = function() return W.row or 1 end } end
+  assert(n == "game_ui", n)
+  return { update = function() end, hint = function(_, text) table.insert(W.hints, text) end, close_menu = function() W.ask = nil end, ask = function(o) W.ask = o return true end }
+end
+function W.seconds(n) for _ = 1, n * 10 do W.tick(0.1) end end
