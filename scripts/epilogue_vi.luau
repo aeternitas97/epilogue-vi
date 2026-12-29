@@ -186,6 +186,7 @@ local settings = {
     free = vise.storage.get("free") == true, -- Key Lento is rebuilt for nothing
     all = vise.storage.get("all") == true, -- every home is open, not only the picked one
     partner = vise.storage.get("partner") ~= false, -- the other one lives at Key Lento too
+    cars = vise.storage.get("cars") ~= false, -- what the player leaves by the home stands there after a load
 }
 -- In the savegame: on (the epilogue runs), held (steps held back, with their old flags), homes
 -- (opened by us), closed (the story's, closed by us), rebuilt (Key Lento paid for), home (the one picked), icons
@@ -1173,6 +1174,590 @@ do
     end
 end
 
+-- ---------------------------------------------------------------- the cars at home
+-- What the player drove and left by the chosen home stands there again after a load. The lists of
+-- vehicles come from Help Me!, the fitted parts (paint included) from Leonida Patrol.
+local Parking = {}
+do
+    local NOTE = "Epilogue VI cars " -- and the home: each has its own note in the savegame, asked for once it is lived in
+    local MAX_NOTE = 4000 -- of the 4096 bytes a note may have
+    local PLACES: { [string]: { x: number, y: number } } = {
+        keylento = { x = -2350.0, y = -5536.6 }, motel = { x = -5362.8, y = 3483.1 }, bayside = { x = -466.6, y = 1231.9 },
+        hotel = { x = 1960.4, y = 1571.3 }, tower = { x = -28.6, y = -939.3 },
+    }
+    local BY_HOME, SAME, MAX = 45, 2.5, 3 -- metres, metres, cars per home
+    local CLOSE, VIEW, GONE = 12, 150, 250 -- a car comes back between the first two and is let go beyond the last
+    local CALM = 3 -- seconds after a load before anything is touched
+    local DOUBLE_S, DOUBLE_M = 90, 4 -- how long and how close the title's own copy of the last vehicle is looked for
+
+    -- model as "0x" and capitals; h in radians, as the title gives and takes it; items nil = not known
+    type Car = { home: string, model: string, x: number, y: number, z: number, h: number, items: { number }?,
+        handle: string?, ours: boolean, used: boolean, made: number, again: number, beside: { [string]: boolean } }
+    type Job = { car: Car, phase: "load" | "make" | "parts", waited: number, req: number? }
+    local cars: { Car } = {} -- oldest first
+    local gen = -1
+    local books: { [string]: boolean } = {} -- the homes whose note is read; false = to be written
+    local now, calm = 0, 0 -- in calls, one a second
+    local driving: string?, left: string?, left_for = nil, nil, 0
+    local job: Job? = nil
+    local out = buffer.create(64)
+
+    -- ---- asking the title
+    local function valid(h: any): boolean
+        return type(h) == "string" and vise.native.handle_valid(h) == true
+    end
+    local function exists(h: any): boolean
+        return valid(h) and call("ENTITY::DOES_ENTITY_EXIST", "h->b", h) == true
+    end
+    local function alive(h: any): boolean
+        return exists(h) and call("ENTITY::IS_ENTITY_DEAD", "h->b", h) ~= true
+    end
+    local function where(h: string): (number?, number, number)
+        local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", h, true)
+        if not ok or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+            return nil, 0, 0
+        end
+        return x, y, z
+    end
+    local function model_of(h: string): string?
+        local m = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+        return if type(m) == "string" and string.match(m, "^0[xX]%x+$") then "0x" .. string.upper(string.sub(m, 3)) else nil
+    end
+    local function driver(h: string): string?
+        local p = call("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", h, -1)
+        return if valid(p) then p else nil
+    end
+    local function standing(h: string): boolean
+        local speed = call("ENTITY::GET_ENTITY_SPEED", "h->f32", h)
+        return type(speed) == "number" and speed < 0.3
+    end
+    local function far(ax: number, ay: number, bx: number, by: number): number
+        return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
+    end
+    -- Boats, aircraft and trains are not parked.
+    local by_land: { [string]: boolean } = {}
+    local function land(model: string): boolean
+        if by_land[model] == nil then
+            local no = false
+            for _, name in { "IS_THIS_MODEL_A_BOAT", "_IS_THIS_MODEL_A_JETSKI", "IS_THIS_MODEL_A_HELI", "IS_THIS_MODEL_A_PLANE", "IS_THIS_MODEL_A_TRAIN" } do
+                no = no or call("VEHICLE::" .. name, "u64->b", model) == true
+            end
+            by_land[model] = not no
+        end
+        return by_land[model]
+    end
+    -- The vehicles within r of a point; nil when the title gives no list.
+    local function around(x: number, y: number, z: number, r: number): { string }?
+        local set = call("ITEMSETS::CREATE_ITEMSET", "b->i32", true)
+        if type(set) ~= "number" then
+            return nil
+        end
+        local found: { string }? = nil
+        local asked = pcall(vise.native.call, "ENTITY::_GET_ENTITIES_NEAR_POINT", "v3,f32,i32,i32->i32", x, y, z, r, set, 2)
+        local n = call("ITEMSETS::GET_ITEMSET_SIZE", "i32->i32", set)
+        if asked and type(n) == "number" then
+            local list: { string } = {}
+            for i = 0, n - 1 do
+                local item = call("ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET", "i32,i32->i32", i, set)
+                local h = if item ~= nil then call("MISC::_GET_VEHICLE_FROM_INDEXED_ITEM", "i32->h", item) else nil
+                if exists(h) then
+                    table.insert(list, h)
+                end
+            end
+            found = list
+        end
+        call("ITEMSETS::DESTROY_ITEMSET", "i32->", set)
+        return found
+    end
+
+    -- ---- the parts on a car: the title fills in the address of an array, its count at 8, the parts from 0x28
+    local function items_on(h: string): { number }?
+        buffer.fill(out, 0, 0)
+        if not pcall(vise.native.call, "VEHICLE::_GET_MOD_ITEMS_ON_VEHICLE", "h,buf->", h, out) then
+            return nil
+        end
+        local at = buffer.readu32(out, 4) * 4294967296 + buffer.readu32(out, 0)
+        if at < 65536 then
+            return nil
+        end
+        local ok, head = pcall(vise.memory.read, at, 64)
+        if not ok or head == nil then
+            return nil
+        end
+        local count = buffer.readu32(head, 8)
+        if count == 0 or count > 300 then -- none at all is no car's: better not known than all taken off
+            return nil
+        end
+        local ok_all, all = pcall(vise.memory.read, at, 0x28 + count * 4)
+        if not ok_all or all == nil then
+            return nil
+        end
+        local list = {}
+        for i = 0, count - 1 do
+            table.insert(list, buffer.readu32(all, 0x28 + i * 4))
+        end
+        return list
+    end
+    local function missing(from: { number }, other: { number }): { number }
+        local list = {}
+        for _, item in other do
+            if table.find(from, item) == nil then
+                table.insert(list, item)
+            end
+        end
+        return list
+    end
+    local function same_items(a: { number }?, b: { number }?): boolean
+        return a ~= nil and b ~= nil and #missing(a, b) == 0 and #missing(b, a) == 0
+    end
+    local function put_parts(h: string, want: { number }?)
+        local have = if want then items_on(h) else nil
+        if want == nil or have == nil then
+            return
+        end
+        for _, item in missing(want, have) do
+            call("VEHICLE::_REMOVE_MOD_ITEM_FROM_VEHICLE", "h,u32->", h, item)
+        end
+        for _, item in missing(have, want) do
+            call("VEHICLE::_ADD_MOD_ITEM_TO_VEHICLE", "h,u32,b->", h, item, false)
+        end
+    end
+
+    -- ---- the note: "v2|model,x,y,z,heading,parts|...", a part as six signs. A car has some 170 of them.
+    local SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local function pack(item: number): string
+        local text = ""
+        for _ = 1, 6 do
+            local n = item % 64
+            text ..= string.sub(SIGNS, n + 1, n + 1)
+            item = (item - n) / 64
+        end
+        return text
+    end
+    local function unpack_items(text: string): { number }?
+        local items = {}
+        for at = 1, #text - 5, 6 do
+            local item = 0
+            for i = 5, 0, -1 do
+                item = item * 64 + (string.find(SIGNS, string.sub(text, at + i, at + i), 1, true) :: number) - 1
+            end
+            if item < 4294967296 then
+                table.insert(items, item)
+            end
+        end
+        return if #items > 0 then items else nil
+    end
+    local function line(car: Car, parts: boolean): string
+        local items = {}
+        for _, item in (if parts then car.items or {} else {}) :: { number } do
+            table.insert(items, pack(item))
+        end
+        return string.format("%s,%.2f,%.2f,%.2f,%.3f,%s", car.model, car.x, car.y, car.z, car.h, table.concat(items))
+    end
+    -- Too long: the parts go first from the oldest cars.
+    local function encode(home: string): string
+        local here: { Car } = {}
+        for _, car in cars do
+            if car.home == home then
+                table.insert(here, car)
+            end
+        end
+        for bare = 0, #here do
+            local lines = { "v2" }
+            for i, car in here do
+                table.insert(lines, line(car, i > bare))
+            end
+            local all = table.concat(lines, "|")
+            if #all <= MAX_NOTE then
+                if bare > 0 then
+                    log(string.format("parking: no room for the parts of %d cars by %s", bare, home))
+                end
+                return all
+            end
+        end
+        return "v2"
+    end
+    local function decode(home: string, text: string)
+        for model, x, y, z, h, parts in string.gmatch(text, "|(0x%x+),([%d%.%-]+),([%d%.%-]+),([%d%.%-]+),([%d%.%-]+),([%w%+/]*)") do
+            local nx, ny, nz, nh = tonumber(x), tonumber(y), tonumber(z), tonumber(h)
+            if nx and ny and nz and nh then
+                table.insert(cars, { home = home, model = model, x = nx, y = ny, z = nz, h = nh, items = unpack_items(parts),
+                    ours = false, used = false, made = 0, again = 0, beside = {} })
+            end
+        end
+    end
+
+    -- ---- letting go
+    -- A car may come nearer than CLOSE when the player looks elsewhere: Key Lento's bed is that near its drive.
+    local function in_sight(car: Car, away: number): boolean
+        return away < 5 or (away < CLOSE and call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", car.x, car.y, car.z + 0.7, 3.0) ~= false)
+    end
+    local function release(car: Car)
+        if car.ours and exists(car.handle) then
+            call("ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", buffer.fromstring(car.handle :: string))
+        end
+        car.ours = false
+    end
+    local function cancel()
+        local j = job
+        if j == nil then
+            return
+        end
+        job = nil
+        if j.req then
+            call("VISE::_CREATE_RELEASE", "u32->", j.req)
+        end
+        if j.phase ~= "parts" then
+            call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", j.car.model)
+        end
+    end
+    local function forget(car: Car)
+        if job and job.car == car then
+            cancel()
+        end
+        release(car)
+        local at = table.find(cars, car)
+        if at then
+            table.remove(cars, at)
+        end
+    end
+    local function clear()
+        cancel()
+        for _, car in cars do
+            release(car)
+        end
+        cars, books, driving, left, calm, gen = {}, {}, nil, nil, CALM, -1
+    end
+    -- False until the home's note is read. A note that could not be read is never written over.
+    local function recall(home: string): boolean
+        local g, text, why = vise.gameui.save_get(NOTE .. home)
+        if type(g) ~= "number" then
+            return false
+        end
+        if g ~= gen then
+            clear()
+            gen = g
+        end
+        if books[home] == nil then
+            if why == "not_read" then
+                tell("the cars' note", home .. ": could not be read")
+                return false
+            end
+            books[home] = true
+            if type(text) == "string" then
+                decode(home, text)
+            end
+            tell("the cars' note", string.format("%s: savegame %d, %d cars in all", home, g, #cars))
+        end
+        return true
+    end
+
+    local function car_of(h: string?): Car?
+        for _, car in cars do
+            if h ~= nil and car.handle == h then
+                return car
+            end
+        end
+        return nil
+    end
+
+    -- ---- a car is left by the home
+    local function note(h: string, home: string)
+        local model = model_of(h)
+        local x, y, z = where(h)
+        local heading = call("ENTITY::GET_ENTITY_HEADING", "h->f32", h)
+        if model == nil or x == nil or type(heading) ~= "number" or not land(model) then
+            return
+        end
+        local car = car_of(h)
+        if car then
+            table.remove(cars, table.find(cars, car))
+        else
+            car = { home = home, model = model, x = x, y = y, z = z, h = heading, items = nil, handle = h, ours = false, used = true, made = 0, again = 0, beside = {} }
+        end
+        assert(car)
+        if books[car.home] ~= nil then
+            books[car.home] = false -- it may leave another home's note for this one
+        end
+        car.home, car.model, car.x, car.y, car.z, car.h, car.used = home, model, x, y, z, heading, true
+        car.items = items_on(h) or car.items
+        local here: { Car } = {}
+        for _, other in table.clone(cars) do
+            if other.home == home then
+                if far(other.x, other.y, x, y) < SAME and math.abs(other.z - z) < 3 then
+                    forget(other)
+                else
+                    table.insert(here, other)
+                end
+            end
+        end
+        if #here >= MAX then
+            local goes = here[1]
+            for _, other in here do
+                local ox, oy = nil, 0
+                if alive(other.handle) then
+                    ox, oy = where(other.handle :: string)
+                end
+                if ox and far(ox, oy, other.x, other.y) > SAME then -- it is out
+                    goes = other
+                    break
+                end
+            end
+            log(string.format("parking: no room, %s is forgotten", goes.model))
+            forget(goes)
+        end
+        table.insert(cars, car)
+        books[home] = false
+        log(string.format("parking: %s stands by %s at %.1f %.1f %.1f, %s parts", model, home, x, y, z, if car.items then tostring(#car.items) else "unknown"))
+    end
+    local function follow(home: string, mission: boolean)
+        local ped = call("PLAYER::PLAYER_PED_ID", "->h")
+        local using = if valid(ped) then call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false) else nil
+        local at_wheel = exists(using) and driver(using) == ped
+        if at_wheel and using ~= driving then
+            left, left_for, driving = driving, 0, using
+            -- After a load the title brings the player's last vehicle back where it was left: if that is
+            -- one of these cars, it is out, and no second one is to be made.
+            if car_of(using) == nil then
+                local model, items = model_of(using), items_on(using)
+                for _, car in cars do
+                    local free = not alive(car.handle)
+                    local x, y = where(using)
+                    -- The title may have put two of them on the same spot: whichever is taken is the one noted.
+                    local twin = not free and not car.used and x ~= nil and far(x, y, car.x, car.y) < SAME
+                    if car.model == model and (twin or (free and same_items(car.items, items))) then
+                        if job and job.car == car then
+                            cancel()
+                        end
+                        release(car)
+                        car.handle, car.ours = using, false
+                        break
+                    end
+                end
+            end
+        elseif not at_wheel and driving then
+            left, left_for, driving = driving, 0, nil
+        end
+        local mine = car_of(driving)
+        if mine then
+            mine.used = true
+        end
+        if left == nil or left == using then -- getting in again, or somebody still in it with the player
+            return
+        end
+        left_for += 1
+        if not alive(left) or left_for > 30 then
+            left = nil
+        elseif standing(left) then
+            local h, place = left, PLACES[home]
+            left = nil
+            local x, y = where(h)
+            local others = mission and car_of(h) == nil and call("ENTITY::IS_ENTITY_A_MISSION_ENTITY", "h->b", h) == true
+            if x and not others and far(x, y, place.x, place.y) <= BY_HOME then
+                note(h, home)
+            end
+        end
+    end
+
+    -- ---- a car comes back
+    -- What is on its spot: false = something else, a handle = the same car, true = nothing. Second: the vehicles near it.
+    local function spot(car: Car): (boolean | string, { [string]: boolean })
+        local near_by = around(car.x, car.y, car.z, 7)
+        local seen_here: { [string]: boolean } = {}
+        if near_by == nil then
+            return false, seen_here
+        end
+        local free = true
+        for _, h in near_by do
+            seen_here[h] = true
+            local x, y, z = where(h)
+            if x and math.abs(z - car.z) < 3 then
+                local dx, dy = x - car.x, y - car.y
+                local away = math.sqrt(dx * dx + dy * dy)
+                local other = car_of(h)
+                local ped = driver(h)
+                if away < SAME and other == nil and model_of(h) == car.model and alive(h) and (h == driving or (ped == nil and standing(h))) then
+                    return h, seen_here
+                end
+                -- a car is longer than it is wide; the player's other cars were parked that close themselves
+                local ahead = math.abs(-math.sin(car.h) * dx + math.cos(car.h) * dy)
+                local aside = math.abs(math.cos(car.h) * dx + math.sin(car.h) * dy)
+                if away < SAME or (other == nil and ahead < 4.5 and aside < 1.9) then
+                    free = false
+                end
+            end
+        end
+        return free, seen_here
+    end
+    local function adopt(car: Car, h: string)
+        car.handle, car.ours = h, false
+        call("VEHICLE::SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER", "h,b->", h, true)
+        put_parts(h, car.items)
+        log("parking: " .. car.model .. " stands there already")
+    end
+    local function settle(car: Car, h: string)
+        if not car.used then
+            local x, y, z = where(h)
+            if x and (far(x, y, car.x, car.y) > 1.5 or math.abs(z - car.z) > 1.5) then -- pushed away, or fell through ground not there yet
+                call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", h, car.x, car.y, car.z + 0.3, false, false, false, 0.0)
+                call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, car.h)
+            end
+            call("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", h, false, 0, false)
+            call("VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", h, false, true, false)
+        end
+        put_parts(h, car.items)
+    end
+    local function fail(j: Job, why: string)
+        cancel()
+        j.car.again = now + 30
+        log("parking: " .. j.car.model .. " not made: " .. why)
+    end
+    local function work(j: Job, px: number, py: number)
+        local car = j.car
+        j.waited += 1
+        if j.phase == "load" then
+            if call("STREAMING::HAS_MODEL_LOADED", "u64->b", car.model) ~= true then
+                if j.waited > 15 then
+                    fail(j, "the model does not load")
+                end
+                return
+            end
+            local free, near_by = spot(car)
+            local away = far(px, py, car.x, car.y)
+            if free ~= true or in_sight(car, away) or away > VIEW then
+                return cancel() -- looked at anew the next second
+            end
+            car.beside = near_by
+            local req, why = call("VISE::_CREATE_VEHICLE_TRACKED", "u64,v3,f32->u32", car.model, car.x, car.y, car.z + 0.3, car.h)
+            if type(req) ~= "number" or req == 0 then
+                return fail(j, "refused " .. tostring(why or req))
+            end
+            j.req, j.phase, j.waited = req, "make", 0
+        elseif j.phase == "make" then
+            local ok, state, h = pcall(vise.native.call, "VISE::_CREATE_RESULT", "u32->i32,h", j.req)
+            if ok and state == 2 and exists(h) then
+                cancel() -- the order and the model; the car stays
+                car.handle, car.ours, car.used, car.made = h, true, false, now
+                call("ENTITY::SET_ENTITY_AS_MISSION_ENTITY", "h,b,b->", h, true, true) -- else the title clears it away
+                call("VEHICLE::SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER", "h,b->", h, true)
+                settle(car, h)
+                job = { car = car, phase = "parts", waited = 0 }
+                log(string.format("parking: %s is back by %s", car.model, car.home))
+            elseif not ok or state ~= 1 or j.waited > 10 then
+                fail(j, "state " .. tostring(state))
+            end
+        elseif j.waited >= 2 then
+            job = nil
+            if alive(car.handle) then
+                settle(car, car.handle :: string) -- once more: parts and ground may come late
+            end
+        end
+    end
+    -- The title builds its own copy of the player's last vehicle every 30 s, also where one stands.
+    -- Then its copy stays and ours, which nobody has used, goes.
+    local function no_double(car: Car)
+        local mine = car.handle
+        if mine == nil or not car.ours or car.used or now - car.made > DOUBLE_S then
+            return
+        end
+        for _, h in around(car.x, car.y, car.z, DOUBLE_M) or {} do
+            if h ~= mine and h ~= driving and h ~= left and not car.beside[h] and car_of(h) == nil and model_of(h) == car.model
+                and alive(h) and driver(h) == nil and standing(h) then
+                local ped = call("PLAYER::PLAYER_PED_ID", "->h")
+                if not valid(ped) or call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false) == mine then
+                    return
+                end
+                if job and job.car == car then
+                    cancel()
+                end
+                call("VEHICLE::DELETE_VEHICLE", "buf->", buffer.fromstring(mine))
+                if exists(mine) then
+                    call("ENTITY::DELETE_ENTITY", "buf->", buffer.fromstring(mine))
+                end
+                log("parking: the title brought " .. car.model .. " back itself, ours goes")
+                return adopt(car, h)
+            end
+        end
+    end
+
+    -- ---- what the rest of the mod calls
+    -- Of the open homes the one whose place is nearest: with all safehouses open, each keeps its cars.
+    function Parking.nearest(x: number, y: number, open: (string) -> boolean): string?
+        local best, least = nil, math.huge
+        for key, place in PLACES do
+            local away = far(x, y, place.x, place.y)
+            if away < least and away < GONE and open(key) then
+                best, least = key, away
+            end
+        end
+        return best
+    end
+    function Parking.second(home: string?, active: boolean, x: number, y: number, z: number)
+        now += 1
+        if active and home ~= nil and PLACES[home] ~= nil and not recall(home) then
+            return
+        end
+        for _, car in cars do
+            if car.handle and not alive(car.handle) then -- despawned or a wreck
+                release(car)
+                car.handle = nil
+            elseif car.ours and car.handle ~= driving then
+                local cx, cy = where(car.handle :: string)
+                if cx and far(cx, cy, x, y) > GONE then
+                    release(car) -- the title may clear it away; the handle tells when it has
+                end
+            end
+        end
+        if not active or home == nil or PLACES[home] == nil then
+            cancel()
+            driving, left = nil, nil
+            return
+        end
+        local mission = vise.story.is_mission_active() == true
+        follow(home, mission)
+        if calm > 0 then
+            calm -= 1
+        elseif mission then
+            cancel()
+        elseif job then
+            work(job, x, y)
+        else
+            for _, car in cars do
+                local away = far(x, y, car.x, car.y)
+                if car.home ~= home or away > VIEW then
+                    continue
+                elseif car.handle then
+                    no_double(car)
+                else
+                    local on_it = spot(car)
+                    if type(on_it) == "string" then
+                        adopt(car, on_it)
+                    elseif on_it and now >= car.again and not in_sight(car, away) then
+                        call("STREAMING::REQUEST_MODEL", "u64->", car.model)
+                        job = { car = car, phase = "load", waited = 0 }
+                        break -- one at a time
+                    end
+                end
+            end
+        end
+        for key, written in books do
+            if not written then
+                local ok, why = vise.gameui.save_set(NOTE .. key, gen, encode(key))
+                books[key] = ok ~= false
+                tell("the cars' note", key .. (if books[key] then ": written" else ": not written: " .. tostring(why)))
+            end
+        end
+    end
+    -- Another savegame: the note is read again, nothing is made before the world has settled.
+    function Parking.reset()
+        clear()
+    end
+    -- Switched off: our cars are the title's to clear away, none is deleted.
+    function Parking.leave()
+        clear()
+    end
+end
+
 -- ---------------------------------------------------------------- the partner at home
 -- While the two are apart the title keeps the other one hidden far away. At Key Lento they live
 -- together: in the evening, at night and in the morning the other one is at home and goes about the
@@ -1604,7 +2189,7 @@ end
 -- ---------------------------------------------------------------- the menu
 local bridge = MenuBridge.new()
 local page = bridge:add_menu("epilogue_vi", "Epilogue VI", "Life after purgatory " .. VERSION)
-local function set(what: "enabled" | "early" | "free" | "all" | "partner", on: boolean)
+local function set(what: "enabled" | "early" | "free" | "all" | "partner" | "cars", on: boolean)
     if settings[what] ~= on then
         settings[what] = on
         vise.storage.set(what, on)
@@ -1633,6 +2218,9 @@ page:add_toggle("partner", "Partner at home", "On: with Key Lento as your home, 
         GameUI.hint("EPILOGUE VI", "On PengVIn, switch Partner at home off on the mod's own settings page as well.", 8)
     end
 end)
+page:add_toggle("cars", "Cars at home", "On: a car you leave at your home stands there again after loading. Off: the game does as it likes with them.", settings.cars, function(on)
+    set("cars", on)
+end)
 page:add_action("start", "Start the epilogue now", "Only if your story has ended and the epilogue did not start by itself.", function()
     set("enabled", true)
     want_start = "ask"
@@ -1645,8 +2233,8 @@ bridge:sync(true)
 -- For launchers with a settings page of their own. Such a page is sent whole at every start (page =
 -- true): only what was changed there since the last time counts, or it would undo this menu's.
 local revision = nil
-local PAGE = { enabled = true, early = false, free = false, all = false, partner = true }
-local function from_page(config, what: "enabled" | "early" | "free" | "all" | "partner")
+local PAGE = { enabled = true, early = false, free = false, all = false, partner = true, cars = true }
+local function from_page(config, what: "enabled" | "early" | "free" | "all" | "partner" | "cars")
     local on = config[what]
     if type(on) ~= "boolean" then
         return
@@ -1674,6 +2262,7 @@ vise.events.on("epilogue_vi:config", function(config)
         from_page(config, "free")
         from_page(config, "all")
         from_page(config, "partner")
+        from_page(config, "cars")
         for _, home in HOMES do
             if config.home == home.key then
                 want_home = home
@@ -1707,6 +2296,29 @@ local function in_step(step: number)
     end
 end
 
+local function cars()
+    if not (settings.enabled and settings.cars and saved.on) then
+        return Parking.leave()
+    end
+    local ped = call("PLAYER::PLAYER_PED_ID", "->h")
+    local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+    if generation < 0 or call(N.faded_in, "->b") ~= true or not ok or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+        return
+    end
+    local home = saved.home
+    if settings.all then
+        home = Parking.nearest(x, y, function(key)
+            for _, one in HOMES do
+                if one.key == key then
+                    return estate_on(one.estate)
+                end
+            end
+            return false
+        end)
+    end
+    Parking.second(home, true, x, y, z)
+end
+
 local since, synced = 0, 0
 vise.on_tick(function(dt: number)
     local step = if dt > 0 and dt < 0.25 then dt else 1 / 60
@@ -1727,6 +2339,7 @@ vise.on_tick(function(dt: number)
         since = 0
         second()
         Partner.second(settings.enabled and saved.on and near.keylento == true)
+        cars()
     end
 end)
 if vise.on_unload then
@@ -1734,6 +2347,7 @@ if vise.on_unload then
         Bed.stop()
         Partner.stop()
         Tank.second(false)
+        Parking.leave()
     end)
 end
 log("ready, " .. VERSION)

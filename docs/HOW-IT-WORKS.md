@@ -36,6 +36,11 @@ move out, or close the game. Scripts can't write to memory, so on other launcher
 entry) the script does a simpler version by itself: it takes your partner home in the evening, lets them use the resting places in
 the house, and puts them to bed at night. When you play Lucia, it does this on PengVIn too.
 
+**Cars at home.** When you get out of a car within about 45 metres of your home, the script notes its model, place, heading and
+parts in the savegame, one list for each home. After a load it asks the game for the same model, puts the parts on and sets it down there, once you are
+near but not watching from close by. If the game itself has put the same car there, that one is used and no second is made.
+Boats, aircraft and cars that belong to a running mission are left alone.
+
 **Dolores' mouse** is an object that is there for a few seconds. The day she was last fed is noted in the savegame.
 
 **What is stored where**
@@ -43,6 +48,6 @@ the house, and puts them to bed at night. When you play Lucia, it does this on P
 | Where | What |
 | --- | --- |
 | VISE's storage, for all saves | The switches |
-| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, the day Dolores was last fed |
+| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, the day Dolores was last fed, the cars left at each home |
 
 **Game version.** The numbers in the script belong to game version 1.0.2.1. Another version needs new ones.

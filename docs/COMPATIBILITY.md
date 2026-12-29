@@ -42,6 +42,7 @@ Homestead's.
 | The World Is Yours | **No** | Both change what comes after the ending |
 | Mods that skip, replay or unlock story missions | Not at the same time | Switch **Epilogue** off and save before you use them |
 | Savegame editors | Not at the same time | Switch **Epilogue** off and save before you edit the story or the homes of that save |
+| ViceGarage, Vice-Parq and other garage mods | Should work, not tested | If a car shows up twice at your home, switch **Cars at home** off |
 | Load Where Saved | Should work, not tested | It changes where you wake up after loading, which Epilogue VI doesn't touch |
 | Police, traffic, weapon, graphics and sound mods | Should work | They don't touch the same things |
 
@@ -53,5 +54,5 @@ closes again. Changing from one to the other? Get the save back to normal with t
 
 - The mod's own changes to Key Lento are ordered under the name `epiloguevi`, so they can be told apart from yours.
 - It emits nothing, and it listens to one VISE event, `epilogue_vi:config`, with a table: `enabled`, `early`, `free`,
-  `all` and `partner` (true or false) and `home` (a home's key).
+  `all`, `partner` and `cars` (true or false) and `home` (a home's key).
 - Its notes are in the savegame under a name of their own, through `vise.gameui.save_set`.

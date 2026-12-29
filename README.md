@@ -28,6 +28,7 @@ No story spoilers on this page. The only mission named is VCIA Takedown.
 - **Your partner lives with you.** With Key Lento as your home, Jason and Lucia share the house again. Your partner is
   there from the evening to the morning and sleeps on their side of the bed.
 - **Dolores gets hungry.** Feed her at her tank, once a day, for a small focus boost.
+- **Your cars stay at home.** Park near your home, and the car stands there again after loading, up to three at each home.
 - **All safehouses at once, if you like.** One switch opens every safehouse of the story and puts them all on the map.
 - **Tidies up the Chapter 2 motel.** Choose it as your home, and the boards and police tape are gone from the whole motel.
 - **Works on finished saves.** Load a save whose story ended before you installed the mod, and it starts there too.
@@ -89,6 +90,7 @@ happens within a minute, open the mod's menu page and choose **Start the epilogu
 | **Free Key Lento rebuild** | The house costs nothing instead of $75,000. | Off |
 | **All safehouses** | Every safehouse of the story is open and on the map, not just the one you picked. | Off |
 | **Partner at home** | Your partner lives at Key Lento with you. On PengVIn, use the switch on the mod's own settings page. | On |
+| **Cars at home** | A car you leave near your home stands there again after loading. | On |
 | **Start the epilogue now** | In case the mod didn't notice that your story has ended. Asks first. | |
 | **Choose your home** | Asks again where you want to live. | |
 
@@ -115,8 +117,9 @@ More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
 - **Other safehouse mods**, such as Keys to the Keys, change the same things as this one: use one of them. The full list is
   in [Compatibility](docs/COMPATIBILITY.md).
 - **Lucia's bed at Key Lento:** her REST comes from this mod, Jason's from the game. Hers has no alarm to set.
-- **Your own cars** still have their place at the home the story gave you last. You can park at the home you picked, but
-  don't count on the car being there after loading.
+- **Your cars:** the one you leave at your home is rebuilt there after loading, with its parts and paint. It is a copy, so
+  Jason's or Lucia's own car can also still stand where the story last parked it. Damage and what lies in the trunk are not
+  kept.
 - **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
 
 ## What has been tested
@@ -134,7 +137,8 @@ through, so a real playthrough is exactly what we would like to hear about.
 | Your partner at Key Lento, playing either of the two | Works on PengVIn; the simpler version for other launchers is only tested while playing Lucia |
 | Feeding Dolores, with the focus boost | Works |
 | All safehouses open and on the map at once | Works, and switching it off leaves only your home |
-| Your own cars at the home you picked | They don't stay there after loading |
+| Cars left at Key Lento (Jason's and Lucia's) and at the motel, after restarting the game | Works: same cars, same spots, same paint |
+| Cars left at the other three homes | Should work the same, not tested |
 | A save that finished the story before the mod was installed | Works: noticed by itself |
 | Rebuilding Key Lento for free | Works: nothing is charged |
 | Going back to the days after VCIA Takedown | Works: the money stays, and switching off brings back only the story's next step. |
@@ -184,6 +188,8 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **sjackp** | [Bayside Safehouse](https://github.com/sjackp/bayside-safehouse) | How to let a home's own routine run after its chapter: your partner's life at Key Lento |
 | **OHHIM**, **AR.Levis** | Better Crims and its PengVIn port | How the game puts the partner away and brings them back |
 | **Leering** | [PandaMart](https://github.com/Leering/PandaMart) | How the game's own lying scenes can be used for sleeping in a bed |
+| **keiranross** | [Help Me! – Call 911](https://github.com/keiranross/HelpMe) | How to list the cars near a place |
+| **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 
 Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, and to everyone who tests it.
 
