@@ -102,12 +102,12 @@ W.config({ early = true }) W.seconds(16) check("on again: held again", not W.on[
 W.gen, W.blob, W.ask, W.tags, W.places = 172, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil, {}, {} W.homes = { [0x4FDF20E8] = true, [0xE8E19F36] = true, [0x23901020] = true } W.on, W.flags = {}, {} W.seconds(4)
 check("an older savegame: only the picked home is left", W.homes[0x4FDF20E8] and W.homes[0xE8E19F36] == false and W.homes[0x23901020] == false and string.find(W.blob, "shut.tower=1") ~= nil)
 W.gen, W.homes = 173, { [0x4FDF20E8] = true, [0xE8E19F36] = true } W.seconds(3) check("after a load as well", W.homes[0xE8E19F36] == false)
-W.x, W.y = -2350, -5536 W.seconds(3) W.home_action() W.seconds(2) W.ask.on_select(6) W.ask = nil W.seconds(2) check("moved to the Penthouse: Key Lento off the map, the house still stands", W.homes[0xE8E19F36] == true and W.homes[0x4FDF20E8] == false and W.places[vise.joaat("jasonsafehouseroof")] ~= nil)
+W.x, W.y = -2350, -5536 W.seconds(3) W.home_action() W.seconds(3) W.ask.on_select(6) W.ask = nil W.seconds(2) check("moved to the Penthouse: Key Lento off the map, the house still stands", W.homes[0xE8E19F36] == true and W.homes[0x4FDF20E8] == false and W.places[vise.joaat("jasonsafehouseroof")] ~= nil)
 W.config({ enabled = false }) W.seconds(3) check("switched off: the story's homes are open", W.homes[0xE8E19F36] == true and W.homes[0x23901020] == true and W.homes[0x4FDF20E8] == false and W.places[vise.joaat("jasonsafehouseroof")] == nil) W.config({ enabled = true })
 -- A question open while it is switched off, the bank that does not answer, notes that can't be read or written.
 W.gen, W.blob, W.ask, W.tags, W.homes = 174, nil, nil, {}, {} W.on, W.flags = { [VCIA] = true }, { [rob] = 0x141 } W.config({ early = true, free = false }) W.seconds(16) local open = W.ask
 W.config({ enabled = false }) W.seconds(2) check("switched off with a question open: it closes", open ~= nil and W.ask == nil and W.on[VCIA]) W.config({ enabled = true }) W.seconds(16)
-W.hints, W.busybank = {}, true W.home_action() W.seconds(2) W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(1) check("the bank does not answer: said so, nothing paid", not W.homes[0x4FDF20E8] and string.find(table.concat(W.hints), "does not answer") ~= nil) W.busybank = nil
+W.hints, W.busybank = {}, true W.home_action() W.seconds(3) W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(1) check("the bank does not answer: said so, nothing paid", not W.homes[0x4FDF20E8] and string.find(table.concat(W.hints), "does not answer") ~= nil) W.busybank = nil
 W.gen, W.blob, W.ask, W.on, W.flags = 175, nil, nil, { [VCIA] = true }, { [rob] = 0x141 } W.nowrite = true W.seconds(20) check("what can't be noted is not held", W.on[VCIA] and W.flags[rob] == 0x141) W.nowrite = nil
 W.gen, W.blob, W.notread = 176, "v1;on=1;asked=1;over=0;rebuilt=0;held.vcia=321", true W.seconds(10) check("notes that can't be read are left alone", string.find(W.blob, "held.vcia=321") ~= nil) W.notread = nil
 W.config({ early = false }) W.on, W.flags = {}, {}
@@ -125,6 +125,12 @@ W.x, W.y = 0, 0 W.seconds(5) check("away from Key Lento: no tank asked for", W.a
 W.x, W.y = -2350, -5536 W.seconds(8) check("at Key Lento: her tank stands, one", tanks() == 1 and W.asked_for == 1)
 W.seconds(20) check("and only that one", tanks() == 1 and W.asked_for == 1)
 W.props = {} W.seconds(6) check("taken away by a load: it is put back", tanks() == 1 and W.asked_for == 2)
+-- Feeding her, once a day.
+local function mice() local n = 0 for _, p in W.props or {} do if math.abs(p.y + 5529.95) < 0.01 then n += 1 end end return n end
+W.x, W.y, W.z, W.still = -2350.4, -5530.4, 7, true W.seconds(3) check("Dolores: may be fed", W.prompt ~= nil and W.prompt.text == "FEED DOLORES")
+W.prompt.press() W.seconds(6) check("Dolores: has her mouse, not offered again", mice() == 1 and W.prompt == nil and string.find(W.blob, "fed=505") ~= nil)
+W.seconds(12) check("Dolores: one focus boost", W.focus == 1) check("Dolores: the mouse is gone", mice() == 0 and tanks() == 1 and W.prompt == nil)
+W.day = 5 W.seconds(3) check("Dolores: hungry the next day", W.prompt ~= nil) W.x = -2354.5 W.seconds(2) check("Dolores: not from afar", W.prompt == nil) W.still = nil W.x, W.y, W.z = -2350, -5536, 0
 W.config({ enabled = false }) W.seconds(4) check("switched off: the tank goes", tanks() == 0) W.config({ enabled = true })
 W.noprops, W.asked_for = true, 0 W.seconds(30) check("it does not come: asked for five times at most", W.asked_for <= 5) W.noprops = nil W.x, W.y = 0, 0 W.seconds(3)
 -- The homes on the map: the picked one only, whichever it is; as the story had them once the mod is off.
@@ -134,19 +140,48 @@ W.gen, W.blob, W.ask, W.tags, W.places = 181, "v1;on=1;asked=1;over=1;rebuilt=1;
 W.seen = { [KEYS] = true, [TOWER] = true, [HOTEL] = true } W.seconds(4) check("map: only the picked home", map() == "keys" and string.find(W.blob, "icon.tower=on") ~= nil and string.find(W.blob, "icon.hotel=on") ~= nil)
 W.seen[TOWER] = true W.seconds(2) check("found again by walking past: off again", map() == "keys")
 W.gen = 182 W.seconds(4) check("after a load: the same", map() == "keys")
-for pick, name in { [3] = "motel", [4] = "bay", [5] = "hotel", [6] = "tower" } do W.home_action() W.seconds(2) W.ask.on_select(pick) W.ask = nil W.seconds(3) check("moved: the map shows the " .. name .. " only", map() == name) end
+for pick, name in { [3] = "motel", [4] = "bay", [5] = "hotel", [6] = "tower" } do W.home_action() W.seconds(3) W.ask.on_select(pick) W.ask = nil W.seconds(3) check("moved: the map shows the " .. name .. " only", map() == name) end
 W.config({ enabled = false }) W.seconds(3) check("switched off: the map as the story had it", map() == "hotel keys tower" and not string.find(W.blob, "icon")) W.config({ enabled = true }) W.seen = {}
-W.home_action() W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(2) W.still = true W.z = 6.9 W.x, W.y = -2353, -5534.3
+-- All safehouses at once.
+local function open() local out = {} for name, id in { keys = KEYS, motel = MOTEL, bay = BAY, hotel = HOTEL, tower = TOWER } do if W.homes[id] then table.insert(out, name) end end table.sort(out) return table.concat(out, " ") end
+W.gen, W.blob, W.ask, W.tags, W.places, W.deeds = 190, "v1;on=1;asked=1;over=1;rebuilt=0;home=motel;back=done;open.motel=1", nil, {}, {}, {} W.homes, W.seen, W.bank = { [MOTEL] = true, [TOWER] = true }, { [TOWER] = true }, 90000 W.hints = {}
+W.config({ free = false, all = false }) W.seconds(4) check("one home: the motel only", open() == "motel" and map() == "motel")
+W.config({ all = true }) W.seconds(14) check("all safehouses: open and on the map, not the ruin, nothing paid", open() == "bay hotel motel tower" and map() == open() and W.bank == 90000 and string.find(table.concat(W.hints), "all but Key Lento", 1, true) == nil and string.find(table.concat(W.hints), "but Key Lento", 1, true) ~= nil)
+check("all safehouses: deeds for those opened by us", W.deeds[0x3BBF01DD] and W.deeds[0x5C9C70E7])
+W.gen = 191 W.homes = { [TOWER] = true } W.seconds(4) check("all safehouses: after a load too", open() == "bay hotel motel tower")
+W.config({ free = true }) W.seconds(3) check("all safehouses: Key Lento joins with the free rebuild", open() == "bay hotel keys motel tower" and map() == open() and W.bank == 90000)
+W.home_action() W.seconds(3) W.ask.on_select(4) W.ask = nil W.seconds(3) check("all safehouses: another home picked, none closes", open() == "bay hotel keys motel tower")
+W.config({ all = false }) W.seconds(3) check("back to one: only the picked home", open() == "bay" and map() == "bay")
+W.config({ all = true }) W.seconds(3) W.config({ enabled = false }) W.seconds(3) check("switched off: as the story had it", open() == "tower" and map() == "tower" and not string.find(W.blob, "open")) W.config({ enabled = true, all = false })
+W.gen, W.blob, W.ask, W.homes, W.seen = 192, "v1;on=1;asked=1;over=1;rebuilt=0;back=done", nil, { [TOWER] = true }, { [TOWER] = true } W.config({ free = false, all = true }) W.seconds(4) W.config({ all = false }) W.seconds(3) check("no home picked: off again leaves the story's own", open() == "tower" and map() == "tower")
+W.gen, W.blob, W.homes, W.seen = 193, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done", {}, {} W.config({ free = true }) W.seconds(3)
+W.home_action() W.seconds(3) W.ask.on_select(2) W.ask = nil W.seconds(2) W.still = true W.z = 6.9 W.x, W.y = -2353, -5534.3
 check("lives at Key Lento again", W.homes[0x4FDF20E8]) W.who = 0x072B3FF4 W.seconds(5) check("bed: nothing of ours for Jason", W.prompt == nil)
 W.who = 0xD058819F W.seconds(3) check("bed: Lucia may rest", W.prompt ~= nil and W.prompt.text == "REST")
-W.wanted = 1 W.seconds(1) check("bed: not while wanted", W.prompt == nil) W.wanted = 0 W.seconds(3) W.taken = "jason" W.seconds(1) check("bed: not while Jason lies there", W.prompt == nil) W.taken = nil W.seconds(3)
-W.prompt.press() W.seconds(4) check("bed: she lies and is asked", W.lies == 0xB83C2322 and #W.ask.options == 5 and W.ask.options[2] == "Sleep until evening" and W.prompt == nil and W.ask.body == nil)
-W.seconds(1) local c = W.ask W.ask = nil c.on_cancel() W.seconds(6) check("bed: up again, nothing slept", W.lies == nil and W.clock == 16 and W.boost == 0 and W.prompt ~= nil)
+W.wanted = 1 W.seconds(1) check("bed: not while wanted", W.prompt == nil) W.wanted = 0 W.seconds(3) W.taken = "jason" W.seconds(1) check("bed: Jason may lie on his side", W.prompt ~= nil) W.taken = nil W.seconds(3)
+W.prompt.press() W.seconds(5) check("bed: she lies and is asked", W.view and not W.black and W.lies == 0xB83C2322 and #W.ask.options == 5 and W.ask.options[2] == "Sleep until evening" and W.prompt == nil and W.ask.body == nil)
+W.seconds(1) local c = W.ask W.ask = nil c.on_cancel() W.seconds(6) check("bed: up again, nothing slept", W.view == false and not W.black and W.cam == nil and W.lies == nil and W.clock == 16 and W.boost == 0 and W.prompt ~= nil)
 W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(4) W.seconds(2) check("bed: dark, the clock at morning", W.black and W.clock == 6 and W.boost == 1 and W.saves == 1)
 W.seconds(8) check("bed: light again and up", not W.black and W.lies == nil and W.prompt ~= nil)
 W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(2) W.who = 0x072B3FF4 W.seconds(1) check("bed: a switch in the dark brings the light back", not W.black and W.prompt == nil) W.who = 0xD058819F W.lies = nil W.seconds(4)
 W.nolie = true W.prompt.press() W.seconds(12) check("bed: she cannot lie down: given up", W.ask == nil) W.nolie = nil W.x = -2340 W.seconds(1) check("bed: gone when away from it", W.prompt == nil) W.x = -2353
 W.config({ enabled = false }) W.seconds(3) check("bed: gone when switched off", W.prompt == nil) W.config({ enabled = true }) W.who = 0x072B3FF4 W.seconds(3) W.still = nil
+-- The partner at home: from the evening to the morning, taken only from where the title hides them.
+local function home() return math.abs(W.them.x + 2350.6) < 1 end
+local function away() W.them.x, W.them.y, W.them.z, W.them.seen, W.them.holder, W.them.tasks = 4000, 4000, 2500, false, 254, 0 end
+W.gen, W.blob, W.ask, W.who, W.still = 200, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil, 0xD058819F, true W.homes, W.places = { [KEYS] = true }, {} W.x, W.y, W.z = -2351, -5526.7, 7
+away() W.clock = 13 W.seconds(8) check("partner: by day they are out", W.them.holder == 254 and not home())
+W.clock, W.looking = 20, true W.seconds(8) check("partner: not while the player looks there", W.them.holder == 254) W.looking = false
+W.seconds(8) check("partner: at home in the evening", W.them.holder == 0x12 and home() and W.them.tasks == 1)
+W.looking = true W.seconds(125) check("partner: goes about the house", W.them.tasks >= 2 and home())
+W.clock = 11 W.seconds(5) check("partner: nobody vanishes beside the player", W.them.holder == 0x12) W.x = -2451 W.seconds(3) check("partner: out for the day once the player is away", W.them.holder == 254)
+away() W.x, W.clock, W.looking = -2351, 20, false W.seconds(8) W.mission = true W.seconds(2) check("partner: let go for a mission", W.them.holder == 254) W.mission = false
+away() W.seconds(8) W.switching = true W.seconds(2) check("partner: let go for a switch", W.them.holder == 254) W.switching = nil
+away() W.seconds(8) W.who = 0x072B3FF4 W.seconds(2) check("partner: let go once the player is them", W.them.holder == 254) W.who = 0xD058819F
+away() W.seconds(8) W.them.holder = 5 W.seconds(3) check("partner: a mission took them: left alone", W.them.holder == 5)
+away() W.them.seen = true W.seconds(8) check("partner: out in the open: left to the title", W.them.holder == 254 and not home())
+away() W.together = true W.seconds(8) check("partner: with the player: left alone", W.them.holder == 254) W.together = nil
+away() W.config({ partner = false }) W.seconds(8) check("partner: switched off", W.them.holder == 254) W.config({ partner = true }) W.seconds(8) check("partner: and on again", home()) W.config({ enabled = false }) W.seconds(3) check("partner: gone with the mod", W.them.holder == 254) W.config({ enabled = true }) W.x, W.y, W.z, W.still = 0, 0, 0, nil W.who = 0x072B3FF4 W.seconds(3)
 -- 0.4.2: switched off and on again, the picked home is there again.
 local KEYLENTO, STARLET, PEGASSI = 0x4FDF20E8, 0x25DAB739, 0xE8E19F36
 W.still, W.x, W.y, W.z, W.who = nil, 0, 0, 0, 0x072B3FF4 W.config({ enabled = true, early = false, free = false })

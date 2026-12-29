@@ -196,7 +196,7 @@ undoes everything at once, along with what you played since.
 | House icons on the map | As the story had them |
 | Key Lento and the motel | Look as the story left them |
 | Your partner living at Key Lento | Lives as the story has it again |
-| Cars you left at your home | No longer rebuilt after loading. The mod's list of them stays in the save and does nothing without it |
+| Cars you left at your home | Your own cars are the game's, so they stay; after a load the game parks them as it always did. Street cars are no longer rebuilt. The mod's list stays in the save and does nothing without it |
 | Deeds of the homes you were given | **Stay** in the inventory. They do no harm, but the game may keep showing those homes on the map |
 | Money paid for Key Lento | **Stays** spent |
 | Which home you had picked | Stays noted. Switch the epilogue on again and you live there again, without paying twice |

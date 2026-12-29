@@ -29,6 +29,7 @@ No story spoilers on this page. The only mission named is VCIA Takedown.
   there from the evening to the morning and sleeps on their side of the bed.
 - **Dolores gets hungry.** Feed her at her tank, once a day, for a small focus boost.
 - **Your cars stay at home.** Park near your home, and the car stands there again after loading, up to three at each home.
+  Jason's and Lucia's own cars are the real ones, never copies.
 - **All safehouses at once, if you like.** One switch opens every safehouse of the story and puts them all on the map.
 - **Tidies up the Chapter 2 motel.** Choose it as your home, and the boards and police tape are gone from the whole motel.
 - **Works on finished saves.** Load a save whose story ended before you installed the mod, and it starts there too.
@@ -117,9 +118,12 @@ More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
 - **Other safehouse mods**, such as Keys to the Keys, change the same things as this one: use one of them. The full list is
   in [Compatibility](docs/COMPATIBILITY.md).
 - **Lucia's bed at Key Lento:** her REST comes from this mod, Jason's from the game. Hers has no alarm to set.
-- **Your cars:** the one you leave at your home is rebuilt there after loading, with its parts and paint. It is a copy, so
-  Jason's or Lucia's own car can also still stand where the story last parked it. Damage and what lies in the trunk are not
-  kept.
+- **Your own cars:** Jason's and Lucia's own cars are never copied. The game's own car is put back in its spot, so your garages
+  and the Scooter Bros app stay right. On PengVIn this works for the car each of them has out in the world. On other
+  launchers the game still takes the played character's car to the story's last home after a load, and a script can't change
+  that. Load Where Saved is made for it.
+- **Cars from the street** you left at your home are rebuilt after loading if the game hasn't kept them, with their parts
+  and paint, but without damage or what lies in the trunk.
 - **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
 
 ## What has been tested
@@ -137,7 +141,8 @@ through, so a real playthrough is exactly what we would like to hear about.
 | Your partner at Key Lento, playing either of the two | Works on PengVIn; the simpler version for other launchers is only tested while playing Lucia |
 | Feeding Dolores, with the focus boost | Works |
 | All safehouses open and on the map at once | Works, and switching it off leaves only your home |
-| Cars left at Key Lento (Jason's and Lucia's) and at the motel, after restarting the game | Works: same cars, same spots, same paint |
+| A street car left at the motel, after restarting the game | Works: same car, same spot, same paint |
+| Jason's and Lucia's own cars left at Key Lento, after restarting the game | Works on PengVIn: the game's real cars, same spots, none left at the Penthouse |
 | Cars left at the other three homes | Should work the same, not tested |
 | A save that finished the story before the mod was installed | Works: noticed by itself |
 | Rebuilding Key Lento for free | Works: nothing is charged |
@@ -184,11 +189,13 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **seven** | [Homestead](https://git.gtahub.st/seven/homestead) | The idea of paying to rebuild Key Lento |
 | **PatchLabs** | [Starlet Motel Safehouse](https://github.com/PatchLabs/starlet-motel-safehouse-pengvin) | Which parts of the motel are boarded up, and which doors are locked |
 | **extralifemike** | [Jason's House](https://github.com/extralifemike/jasons-house-safehouse) | Brought the Key Lento house back as a safehouse before we did |
-| **fb6cujo** | [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys) | The first to give Lucia the bed at Key Lento; led the way for much of the work on that house, its life and the map icons |
+| **fb6cujo** | [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys) | The first to give Lucia the bed at Key Lento; led the way for much of the work on that house, its life, the map icons and the characters' own cars |
 | **sjackp** | [Bayside Safehouse](https://github.com/sjackp/bayside-safehouse) | How to let a home's own routine run after its chapter: your partner's life at Key Lento |
 | **OHHIM**, **AR.Levis** | Better Crims and its PengVIn port | How the game puts the partner away and brings them back |
 | **Leering** | [PandaMart](https://github.com/Leering/PandaMart) | How the game's own lying scenes can be used for sleeping in a bed |
 | **keiranross** | [Help Me! – Call 911](https://github.com/keiranross/HelpMe) | How to list the cars near a place |
+| **utachiwana** | [Load Where Saved](https://github.com/utachiwana/gta6-load-where-saved) | How the game saves its cars, and how to know one again by its number |
+| **ViceGarage** | [ViceGarage](https://github.com/vicegarage/vicegarage) | Where the game lists the cars the characters own |
 | **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 
 Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, and to everyone who tests it.

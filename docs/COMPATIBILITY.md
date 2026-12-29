@@ -42,8 +42,8 @@ Homestead's.
 | The World Is Yours | **No** | Both change what comes after the ending |
 | Mods that skip, replay or unlock story missions | Not at the same time | Switch **Epilogue** off and save before you use them |
 | Savegame editors | Not at the same time | Switch **Epilogue** off and save before you edit the story or the homes of that save |
-| ViceGarage, Vice-Parq and other garage mods | Should work, not tested | If a car shows up twice at your home, switch **Cars at home** off |
-| Load Where Saved | Should work, not tested | It changes where you wake up after loading, which Epilogue VI doesn't touch |
+| ViceGarage, Vice-Parq and other garage mods | Should work, not tested | A car that is in a garage is left there. Switch **Cars at home** off if a garage mod is to decide alone |
+| Load Where Saved | Yes, tested | It keeps your cars where you left them too. It is made for that on other launchers too, which we have not tried |
 | Police, traffic, weapon, graphics and sound mods | Should work | They don't touch the same things |
 
 "No" means: not made for each other. We have not tried every pair, and a save can end up with homes that neither mod

@@ -36,9 +36,20 @@ move out, or close the game. Scripts can't write to memory, so on other launcher
 entry) the script does a simpler version by itself: it takes your partner home in the evening, lets them use the resting places in
 the house, and puts them to bed at night. When you play Lucia, it does this on PengVIn too.
 
-**Cars at home.** When you get out of a car within about 45 metres of your home, the script notes its model, place, heading and
-parts in the savegame, one list for each home. After a load it asks the game for the same model, puts the parts on and sets it down there, once you are
-near but not watching from close by. If the game itself has put the same car there, that one is used and no second is made.
+**Cars at home.** When you get out of a car within about 45 metres of your home, the script notes its place, heading and the
+number the game gives to every car it keeps, in the savegame, one list for each home.
+
+- *Cars the characters own.* The game has a list of them: which garage each one is in, and which one each character has out in the
+  world. For those two it keeps a note: the car's number, where it stands and where its home is. After loading a save it takes
+  the played character's car back to the story's last home. The PengVIn library writes into the savegame where the two cars
+  stand by your home, and after a load it puts the game's own car back there. If the car is not in the world at that moment,
+  that happens as soon as the game brings it in by the story's home. The script alone can't reach a car that far away, so on other
+  launchers the script only looks for the car by its number near your home, and moves it the last bit when the game or
+  another mod has brought it close. An owned car is never made, deleted or changed, and one that has gone into a garage
+  stays there.
+- *Cars from the street.* No garage knows them. For these the script also notes the model and the parts. If the game has not
+  kept the car, it asks for the same model, puts the parts on and sets it down once you are near but not watching.
+
 Boats, aircraft and cars that belong to a running mission are left alone.
 
 **Dolores' mouse** is an object that is there for a few seconds. The day she was last fed is noted in the savegame.

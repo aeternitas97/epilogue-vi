@@ -27,13 +27,13 @@ N["PAD::IS_CONTROL_PRESSED"] = function(_, what) return W.stick == what end
 N["HUD::_SET_ENTITY_LIST_MENU_HIGHLIGHT"] = function(row) W.lit = row end
 N["PLAYER::PLAYER_PED_ID"] = function() return "player" end
 N["PED::GET_VEHICLE_PED_IS_USING"] = function() return nil end
-N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return h == "player" or W.props ~= nil and W.props[h] ~= nil end
+N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return h == "player" or h == "them" or W.props ~= nil and W.props[h] ~= nil end
 N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) W.props[h].frozen = on end
 N["OBJECT::DELETE_OBJECT"] = function(b) W.props[buffer.tostring(b)] = nil end
 N["VISE::_CREATE_OBJECT_TRACKED"] = function(model, x, y, z) W.asked_for = (W.asked_for or 0) + 1 if W.noprops then return 0 end W.coming = { model = model, x = x, y = y, z = z, wait = 2 } return 5 end
-N["VISE::_CREATE_RESULT"] = function() local c = W.coming if c == nil then return 0, nil end c.wait -= 1 if c.wait > 0 then return 1, nil end local h = string.format("prop%012d", W.asked_for) W.props = W.props or {} W.props[h] = c return 2, h end
+N["VISE::_CREATE_RESULT"] = function() local c = W.coming if c == nil then return 0, nil end c.wait -= 1 if c.wait > 0 then return 1, nil end W.coming = nil W.made = (W.made or 0) + 1 local h = string.format("prop%012d", W.made) W.props = W.props or {} W.props[h] = c return 2, h end
 N["VISE::_CREATE_RELEASE"] = function() W.coming = nil end
-N["ENTITY::GET_ENTITY_COORDS"] = function() W.steps = (W.steps or 0) + 1 return W.x + (if W.still then 0 else W.steps % 7), W.y, W.z or 0 end -- the player walks up and down
+N["ENTITY::GET_ENTITY_COORDS"] = function() return W.x + (if W.still then 0 else (W.ticks or 0) // 10 % 7), W.y, W.z or 0 end -- the player walks up and down
 N["VISE::_BANK_DEBIT"] = function(n) if W.busybank then return -1 end if W.bank < n then return 0 end W.bank -= n return n end
 N["VISE::_ADD_CASH"] = function(bucket, add) if add ~= 0 and W.nocash then return -1 end W.cash[bucket] = (W.cash[bucket] or 0) + add return W.cash[bucket] end
 N["VISE::_BANK_CREDIT"] = function(n) if W.nocredit then return -1 end W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
@@ -70,20 +70,53 @@ N["PLAYER::GET_PLAYER_WANTED_LEVEL"] = function() return W.wanted or 0 end
 N["PED::IS_PED_ON_FOOT"] = function() return true end
 N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(_, _, _, _, out) if not W.nobed then buffer.writeu32(out, 0, 0x20000) end return 2 end
 N["TASK::DOES_SCENARIO_POINT_EXIST"] = function(p) return PLACE[p] ~= nil end
-N["TASK::_GET_SCENARIO_TYPE_OF_POINT"] = function(p) return PLACE[p] end
+N["TASK::_GET_SCENARIO_TYPE_OF_POINT"] = function(p) return if W.house then (if p == "bedplace00000001" then 0xBCD362C5 else 0x1A9338C9) else PLACE[p] end
 N["TASK::_SCENARIO_POINT_GET_COORDS"] = function() return -2353.2, -5535.1, 6.6 end
 N["TASK::_GET_PED_USING_SCENARIO_POINT"] = function() return W.taken end
 N["TASK::TASK_USE_SCENARIO_POINT"] = function(_, p, _, _, walk, warp) assert(walk ~= warp) if not W.nolie then W.lies = PLACE[p] end end
 N["PED::IS_PED_USING_ANY_SCENARIO"] = function() return W.lies ~= nil end
-N["PED::SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT"] = function() end
-N["TASK::CLEAR_PED_TASKS"] = function() W.lies = nil W.rose = (W.rose or 0) + 1 end
+N["TASK::TASK_START_SCENARIO_AT_POSITION"] = function(h, kind, x, y, z, head, ms, sit, warp) assert(h ~= "them" and x < -2353 and y < -5535.7 and warp == true and ms == -1) assert(W.black, "lies down in plain sight") if not W.nolie then W.lies = kind end end
+N["CAMERA::CREATE_CAMERA"] = function() W.cam = true return 3 end
+N["CAMERA::DESTROY_CAM"] = function() W.cam = nil end
+for _, n in { "SET_CAM_COORD", "POINT_CAM_AT_COORD", "SET_CAM_FOV", "SET_CAM_ACTIVE" } do N["CAMERA::" .. n] = function() assert(W.cam) end end
+N["CAMERA::RENDER_SCRIPT_CAMS"] = function(on) W.view = on end
+N["TASK::CLEAR_PED_TASKS"] = function() W.lies = nil end
+W.day = 4
+N["CLOCK::GET_CLOCK_MONTH"] = function() return 5 end N["CLOCK::GET_CLOCK_DAY_OF_MONTH"] = function() return W.day end
 N["CLOCK::GET_CLOCK_HOURS"] = function() return W.clock end
 N["CLOCK::ADVANCE_CLOCK_TIME_TO"] = function(h) assert(W.black, "the clock jumps in plain sight") W.clock = h end
+N["PLAYER::_SET_PLAYER_SPECIAL_ABILITY_BOOST_ACTIVE"] = function(p, on) if on then W.focus = (W.focus or 0) + 1 end end
 N["PLAYER::_SET_PLAYER_STAMINA_BOOST_ACTIVE"] = function(_, on) assert(on) W.boost += 1 end
 N["MISC::_REQUEST_AUTO_SAVE"] = function() W.saves += 1 return 1 end
 N["CAMERA::_INITIATE_SCREEN_FADE_OUT"] = function() W.black = true end
 N["CAMERA::_REVOKE_SCREEN_FADE_OUT"] = function() W.black = false end
 N["CAMERA::IS_SCREEN_FADED_OUT"] = function() return W.black == true end
+-- The partner: hidden far away until somebody takes them, then shown a moment later.
+W.them = { x = 4000, y = 4000, z = 2500, seen = false, holder = 254 }
+N["PERSCHAR::_QUERY_PERSCHAR_INDEX_FROM_HASH"] = function(who) return "person" .. who end
+N["PERSCHAR::_GET_PERSCHAR_PED_INDEX"] = function(p) return if W.alone then nil else "them" end
+N["PERSCHAR::_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED"] = function(_, _, how) return how < W.them.holder end
+N["PERSCHAR::_TRY_TO_CLAIM_PERSCHAR_OWNERSHIP"] = function(_, _, how) if how >= W.them.holder then return false end W.them.holder = how W.them.seen = true return true end
+N["PERSCHAR::_DOES_THREAD_OWN_PERSCHAR"] = function(_, _, how) return W.them.holder == how end
+N["PERSCHAR::_RELEASE_PERSCHAR_OWNERSHIP"] = function(_, _, how) assert(W.them.holder == how, "let go of what is not ours") W.them.holder = 254 return true end
+N["STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS"] = function() return W.switching == true end
+N["PLAYER::_IS_SWITCH_PARTNER_ACTIVE"] = function() return W.together == true end
+N["SCRIPT::GET_ID_OF_THIS_THREAD"] = function() return 6 end
+N["CAMERA::IS_SPHERE_VISIBLE"] = function() return W.looking == true end
+N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) return if h == "them" then W.them.seen else true end
+N["ENTITY::IS_ENTITY_DEAD"] = function() return W.dead == true end
+N["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(h) if h ~= "them" then W.lies = nil W.rose = (W.rose or 0) + 1 end end
+N["ENTITY::SET_ENTITY_HEADING"] = function() end
+N["ENTITY::SET_ENTITY_COLLISION"] = function() end
+N["ENTITY::SET_ENTITY_VISIBLE"] = function() end
+N["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(h, x, y, z) if h ~= "them" then W.x, W.y, W.z = x, y, z return end assert(not W.looking, "moved in plain sight") W.them.x, W.them.y, W.them.z = x, y, z end
+do
+  local mine, freeze, use, list = N["ENTITY::GET_ENTITY_COORDS"], N["ENTITY::FREEZE_ENTITY_POSITION"], N["TASK::TASK_USE_SCENARIO_POINT"], N["TASK::GET_SCENARIO_POINTS_IN_AREA"]
+  N["ENTITY::GET_ENTITY_COORDS"] = function(h, b) if h == "them" then return W.them.x, W.them.y, W.them.z end return mine(h, b) end
+  N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) if h ~= "them" then freeze(h, on) end end
+  N["TASK::TASK_USE_SCENARIO_POINT"] = function(h, ...) if h == "them" then W.them.tasks = (W.them.tasks or 0) + 1 else use(h, ...) end end
+  N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(x, y, z, r, out) W.house = x ~= -2352.46 if x == -2352.46 then return list(x, y, z, r, out) end buffer.writeu32(out, 0, 0x20000) return 2 end
+end
 local function bed_list(at, size)
   local b = buffer.create(size)
   if at == 0x20000 then buffer.writeu32(b, 8, 2) buffer.writeu32(b, 16, 16) return b end
@@ -93,7 +126,7 @@ local KINDS = { [0x143EABFF1] = { 0x9322BA5B, 0xC2C57075 }, [0x143EAE9ED] = { 0x
 vise = { joaat = joaat, memory = { read = function(at, size) if at >= 0x20000 and at < 0x20100 then return bed_list(at, size) end local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m end,
   native = { available = function() return true end, handle_valid = function(h) return h ~= nil end, call = function(id, sig, ...) local f = N[id] if f == nil then W.unknown[id] = true error("unknown native " .. id) end return f(...) end },
   storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
-  gameui = { save_get = function() if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(_, g, t) if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
+  gameui = { save_get = function(name) if string.find(name, "^Epilogue VI cars") then W.carblobs = W.carblobs or {} return W.gen, W.carblobs[name] end if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(name, g, t) if string.find(name, "^Epilogue VI cars") then W.carblobs[name] = t return true end if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
   story = { run_flow = function(node) if W.busy then return false, "cooldown" end W.jumped = node W.flow = "running" return true end, flow_status = function() return W.flow or "idle", 0 end, is_mission_active = function() return W.mission end },
   on_unload = function(f) W.unload = f end, events = { on = function(_, f) W.config = f end }, on_tick = function(f) W.tick = f end }
 local page = { add_toggle = function() end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }
@@ -104,4 +137,4 @@ require = function(n)
   assert(n == "game_ui", n)
   return { prompt_at = function(_, _, _, text, press) W.prompt = { text = text, press = press, remove = function() W.prompt = nil end } return W.prompt end, update = function() end, hint = function(_, text) table.insert(W.hints, text) end, close_menu = function() W.ask = nil end, ask = function(o) W.ask = o return true end }
 end
-function W.seconds(n) for _ = 1, n * 10 do W.tick(0.1) end end
+function W.seconds(n) for _ = 1, n * 10 do W.ticks = (W.ticks or 0) + 1 W.tick(0.1) end end
