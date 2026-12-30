@@ -8,6 +8,8 @@
 [issue](https://github.com/aeternitas97/epilogue-vi/issues) to talk it over, or send a pull request. [For developers](#for-developers) shows where everything is.
 You can also reach me on Discord: `calebmaestro`.
 
+The mod is also on **[GTA6-Mods.fr](https://gta6-mods.fr/epilogue-vi/)**, a French mod site.
+
 When you finish the story, the game puts you back just before its finale. The last missions wait on your map for good,
 and nothing you do moves the story on. Epilogue VI takes them off the map and out of the mission list, lets you choose
 which safehouse to live in, and leaves you to it.
