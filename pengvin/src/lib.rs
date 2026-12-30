@@ -1,0 +1,268 @@
+//! Epilogue VI for PengVIn: hands `scripts/epilogue_vi.luau`, where all of the mod is, to VISE and
+//! passes the settings page's switches on to it.
+
+mod headout;
+mod house;
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use house::House;
+use pengvin_mod::config::ConfigId;
+use pengvin_mod::events::EVENT_EXCLUDE_SELF;
+use pengvin_mod::{Host, NativeMod, Utf8, declare_mod};
+
+/// VISE sends this once it can take scripts, and again after it starts anew.
+const TOPIC_READY: &str = "vise:ready";
+const TOPIC_REGISTER_SCRIPTS: &str = "vise:register_scripts";
+const TOPIC_VISE_EMIT_EVENT: &str = "vise:emit_event";
+/// Seconds after which the settings are sent again, for a script that was loaded anew.
+const AGAIN: f64 = 2.0;
+
+#[derive(Default)]
+struct Settings {
+    /// Goes up with every change: the script takes each only once, so its own menu counts too.
+    rev: u64,
+    enabled: bool,
+    early: bool,
+    free: bool,
+    all: bool,
+    partner: bool,
+    cars: bool,
+    since: f64,
+    looked: f64,
+}
+
+/// `text` as it goes between the quotes of a JSON string.
+fn escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+struct Epilogue {
+    host: Host,
+    settings: Mutex<Settings>,
+    ready: AtomicU64,
+    house: House,
+}
+
+impl Epilogue {
+    fn change(&self, how: impl FnOnce(&mut Settings)) {
+        let mut settings = self.settings.lock().unwrap_or_else(|e| e.into_inner());
+        how(&mut settings);
+        settings.rev += 1;
+        settings.since = AGAIN;
+    }
+
+    /// Tells VISE where the script is. It takes each folder only once, however often it is told.
+    fn offer_script(&self) {
+        let dir = std::path::Path::new(self.host.mod_dir()).join("scripts");
+        let payload = format!(
+            r#"{{"name":"epilogue-vi","dir":"{}"}}"#,
+            escaped(&dir.to_string_lossy())
+        );
+        let _ = self
+            .host
+            .events()
+            .emit(TOPIC_REGISTER_SCRIPTS, &payload, EVENT_EXCLUDE_SELF);
+    }
+
+    fn send(&self, settings: &Settings) {
+        let payload = format!(
+            r#"{{"name":"epilogue_vi:config","payload":{{"rev":{},"page":true,"enabled":{},"early":{},"free":{},"all":{},"partner":{},"cars":{},"house":{}}}}}"#,
+            settings.rev,
+            settings.enabled,
+            settings.early,
+            settings.free,
+            settings.all,
+            settings.partner,
+            settings.cars,
+            !self.house.failed()
+        );
+        let _ = self
+            .host
+            .events()
+            .emit(TOPIC_VISE_EMIT_EVENT, &payload, EVENT_EXCLUDE_SELF);
+    }
+}
+
+unsafe extern "C" fn on_enabled(user: usize, _id: ConfigId, value: bool) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `user` is the mod, which outlives its settings.
+        unsafe { &*(user as *const Epilogue) }.change(|s| s.enabled = value);
+    }));
+}
+
+unsafe extern "C" fn on_early(user: usize, _id: ConfigId, value: bool) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: as in `on_enabled`.
+        unsafe { &*(user as *const Epilogue) }.change(|s| s.early = value);
+    }));
+}
+
+unsafe extern "C" fn on_free(user: usize, _id: ConfigId, value: bool) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: as in `on_enabled`.
+        unsafe { &*(user as *const Epilogue) }.change(|s| s.free = value);
+    }));
+}
+
+unsafe extern "C" fn on_all(user: usize, _id: ConfigId, value: bool) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: as in `on_enabled`.
+        unsafe { &*(user as *const Epilogue) }.change(|s| s.all = value);
+    }));
+}
+
+unsafe extern "C" fn on_partner(user: usize, _id: ConfigId, value: bool) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: as in `on_enabled`.
+        unsafe { &*(user as *const Epilogue) }.change(|s| s.partner = value);
+    }));
+}
+
+unsafe extern "C" fn on_cars(user: usize, _id: ConfigId, value: bool) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: as in `on_enabled`.
+        unsafe { &*(user as *const Epilogue) }.change(|s| s.cars = value);
+    }));
+}
+
+unsafe extern "C" fn on_vise_ready(user: usize, _name: Utf8, _payload: Utf8) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: as in `on_enabled`; it is unsubscribed before the mod goes.
+        let this = unsafe { &*(user as *const Epilogue) };
+        this.offer_script();
+        if let Ok(settings) = this.settings.try_lock() {
+            this.send(&settings);
+        }
+    }));
+}
+
+impl NativeMod for Epilogue {
+    fn init(host: Host) -> Result<Self, String> {
+        Ok(Self {
+            host,
+            settings: Mutex::new(Settings {
+                rev: 1,
+                enabled: true,
+                partner: true,
+                cars: true,
+                ..Settings::default()
+            }),
+            ready: AtomicU64::new(0),
+            house: House::new(host),
+        })
+    }
+
+    fn register(&self, host: Host) -> Result<(), String> {
+        let user = std::ptr::from_ref(self) as usize;
+        let config = host.config();
+        let enabled = config.register_bool(
+            "enabled",
+            "Epilogue",
+            "Once the story is over, the last main missions leave the map and you choose where to live. Switch it off to get them back.",
+            true,
+            Some(on_enabled),
+            user,
+        );
+        let early = config.register_bool(
+            "early",
+            "Start after VCIA Takedown",
+            "Free play already from there on. The story waits until you switch this off.",
+            false,
+            Some(on_early),
+            user,
+        );
+        let free = config.register_bool(
+            "free",
+            "Free Key Lento rebuild",
+            "On: the house is rebuilt for nothing. Off: it costs $75,000 from the bank account.",
+            false,
+            Some(on_free),
+            user,
+        );
+        let all = config.register_bool(
+            "all",
+            "All safehouses",
+            "On: every safehouse of the story is open and on the map while the epilogue runs. Off: only the home you picked.",
+            false,
+            Some(on_all),
+            user,
+        );
+        let partner = config.register_bool(
+            "partner",
+            "Partner at home",
+            "On: your partner lives with you in the home you picked and goes about it as in the story.",
+            true,
+            Some(on_partner),
+            user,
+        );
+        let cars = config.register_bool(
+            "cars",
+            "Cars at home",
+            "On: a car you leave at your home stands there again after loading. Off: the game does as it likes with them.",
+            true,
+            Some(on_cars),
+            user,
+        );
+        self.change(|s| {
+            s.enabled = enabled.is_none_or(|id| config.get_bool(id));
+            s.early = early.is_some_and(|id| config.get_bool(id));
+            s.free = free.is_some_and(|id| config.get_bool(id));
+            s.all = all.is_some_and(|id| config.get_bool(id));
+            s.partner = partner.is_none_or(|id| config.get_bool(id));
+            s.cars = cars.is_none_or(|id| config.get_bool(id));
+        });
+        self.offer_script();
+        if let Some(sub) = host.events().subscribe(TOPIC_READY, on_vise_ready, user) {
+            self.ready.store(sub, Ordering::Release);
+        }
+        Ok(())
+    }
+
+    fn tick(&self, _frame: u32, dt: f64, _player_ready: bool) {
+        let Ok(mut settings) = self.settings.try_lock() else {
+            return;
+        };
+        settings.looked += dt;
+        if settings.looked >= 1.0 {
+            settings.looked = 0.0;
+            self.house.look(settings.enabled && settings.partner);
+        }
+        settings.since += dt;
+        if settings.since >= AGAIN {
+            settings.since = 0.0;
+            self.send(&settings);
+        }
+    }
+
+    fn shutdown(&self) {
+        self.house.stop();
+        let sub = self.ready.swap(0, Ordering::AcqRel);
+        if sub != 0 {
+            self.host.events().unsubscribe(sub);
+        }
+    }
+}
+
+declare_mod!(Epilogue);
+
+#[cfg(test)]
+mod tests {
+    use super::escaped;
+
+    #[test]
+    fn a_path_stays_one_json_string() {
+        assert_eq!(escaped("/home/a b/mods"), "/home/a b/mods");
+        assert_eq!(escaped("/é\"\\\n"), "/é\\\"\\\\\\u000a");
+    }
+}

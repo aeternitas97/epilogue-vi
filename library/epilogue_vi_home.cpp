@@ -487,7 +487,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     info->abi_major = api->abi_major;
     info->abi_minor = std::min<std::uint16_t>(api->abi_minor, VISE_ABI_MINOR);
     info->name = text("Epilogue VI home life");
-    info->version = text("0.5.0");
+    info->version = text("0.5.1");
     info->author = text("aeternitas97");
 
     vise_target_image_info_v1 image{};

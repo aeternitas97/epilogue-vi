@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 (2026-12-30)
+
+Nothing changes in the game. If you have 0.5.0 from GitHub or a mod site, you can keep it.
+
+- The PengVIn part of the mod now lives in this repository, in the folder `pengvin`, instead of in PengVIn's community mods.
+  PengVIn's mod catalog can link straight to it, so updates get there sooner.
+- For PengVIn there is a ready-made package beside the ZIP on the Releases page.
+
 ## 0.5.0 (2026-12-30)
 
 New:

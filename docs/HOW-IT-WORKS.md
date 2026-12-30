@@ -1,8 +1,9 @@
 # How it works
 
 For the curious, and for anyone who wants to build on it. Almost all of it is in
-`scripts/epilogue_vi.luau`, which is the same for every launcher. The PengVIn version adds a small library for the home life
-at Key Lento.
+`scripts/epilogue_vi.luau`, which is the same for every launcher. The PengVIn version adds a small library for the home
+life at Key Lento, the motel and Bayside, and a settings page. Its source is in the folder
+[`pengvin`](https://github.com/aeternitas97/epilogue-vi/tree/main/pengvin).
 
 **Holding a mission back.** The game keeps a list of content that is switched on, and a main mission is on offer while its
 content is. The mod switches that off with the function the game itself uses, and clears two flags of the mission's entry

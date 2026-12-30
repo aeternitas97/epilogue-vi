@@ -169,6 +169,17 @@ a test tool, not played through, so a real playthrough is exactly what we would 
 | The wardrobe in all five homes | Works for Jason; not tried with Lucia |
 | Windows, and every launcher other than PengVIn | Not tested yet |
 
+## For developers
+
+| Folder | What is in it |
+| --- | --- |
+| `scripts` | The mod: one script, the same for every launcher |
+| `library` | The optional library for Windows and Linux, to build yourself |
+| `pengvin` | The package for PengVIn's mod catalog. `cargo build --release --locked` in that folder builds it. The script in it is a copy of the one in `scripts` |
+| `test` | The script's own checks |
+
+[How it works](docs/HOW-IT-WORKS.md) explains the rest.
+
 ## Help us test
 
 Tried it on another launcher, or on a real finished save? Please open an issue and say which launcher, which VISE version

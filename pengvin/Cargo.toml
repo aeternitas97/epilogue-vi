@@ -1,0 +1,19 @@
+[package]
+name = "epilogue-vi"
+description = "Epilogue VI for PengVIn: hands scripts/epilogue_vi.luau and its settings to VISE"
+version = "0.5.1"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "epilogue_vi"
+crate-type = ["cdylib"]
+
+[dependencies]
+pengvin-mod = { git = "https://seed.radicle.garden/zxHwvJLY7bLvyEcEKrSHoU3uhKys.git", rev = "e85a62d867de9e5746edcaed6db9fc3126f6d991" }
+
+[profile.release]
+strip = true
+
+[workspace]
