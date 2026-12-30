@@ -27,7 +27,8 @@ No story spoilers on this page. The only mission named is VCIA Takedown.
   sleep until morning, noon, evening or night, and wakes up with the same stamina boost.
 - **Your partner lives with you.** At Key Lento, the motel and Bayside, Jason and Lucia share the home again. Your partner is
   there from the evening to the morning: in the kitchen, on the sofa, at the railing, and at night on their side of the bed.
-  A small [optional library](library/README.md) brings back the game's own, livelier routine for these homes. PengVIn's package has it built in.
+  A small [optional library](library/README.md) brings back the game's own, livelier routine for Lucia in these homes when you
+  play Jason. PengVIn's package has it built in.
 - **Bayside is yours again.** The flat looks as it did when the two lived there: their furniture, and a made bed.
 - **Dolores gets hungry.** Feed her at her tank, once a day, for a small focus boost.
 - **Your cars stay at home.** Park near your home, and the car stands there again after loading, up to three at each home.
@@ -135,8 +136,8 @@ More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
 
 ## What has been tested
 
-Tested with game 1.0.2.1 and VISE 1.2.0 on PengVIn (Linux). The story was moved forward with a test tool, not played
-through, so a real playthrough is exactly what we would like to hear about.
+Tested with game 1.0.2.1 and VISE 1.2.0 on PengVIn (Linux), and more briefly with VISE 1.2.2. The story was moved forward with
+a test tool, not played through, so a real playthrough is exactly what we would like to hear about.
 
 | | |
 | --- | --- |

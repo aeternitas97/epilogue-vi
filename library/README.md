@@ -91,7 +91,7 @@ epilogue_vi: library: "head out": leads past the crash
 
 | | |
 | --- | --- |
-| Linux, on PengVIn with VISE 1.2.0 | Built with the command above and tried in the game at all three homes |
+| Linux, on PengVIn with VISE 1.2.0 and 1.2.2 | Built with the command above and tried in the game at all three homes |
 | Windows | It builds without errors against Microsoft's own files, but nobody has run it in the game yet. Please tell us how it goes |
 
 ## Good to know
