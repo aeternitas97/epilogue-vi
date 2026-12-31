@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Installing, updating and troubleshooting
+    url: https://github.com/aeternitas97/epilogue-vi/blob/main/docs/INSTALL.md
+    about: Many problems are answered here, such as a missing menu page or a list instead of the game's own menu.

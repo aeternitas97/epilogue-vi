@@ -9,11 +9,14 @@
 - [Check that it works](#check-that-it-works)
 - [Updating](#updating)
 - [Getting a save back to normal](#getting-a-save-back-to-normal)
+- [Moving a save between Windows and Linux](#moving-a-save-between-windows-and-linux)
 - [Removing the mod](#removing-the-mod)
 - [Troubleshooting](#troubleshooting)
+- [Reporting a problem](../README.md#reporting-a-problem)
 
-Epilogue VI is a single file, `epilogue_vi.luau` (on mod sites with the version in its name). It runs inside **VISE**, so VISE has to be installed first. Only PengVIn
-has been tested so far. The steps for the other launchers follow VISE's own guide; if something differs on yours, please
+Epilogue VI is a single file, `epilogue_vi.luau` (on mod sites with the version in its name), plus a small [library](#optional-the-library) you can add if
+you like. It runs inside **VISE**, so VISE has to be installed first. PengVIn on Linux
+and Tequila on Windows 11 have been tested. The steps for the other launchers follow VISE's own guide; if something differs on yours, please
 open an issue.
 
 ## Before you start
@@ -79,7 +82,7 @@ It is the folder with the `.exe` that runs the game, which isn't always the laun
 
 ## Linux: PengVIn
 
-This is the setup the mod was tested on.
+This is the setup we have tested the most.
 
 ### 1. Install VISE
 
@@ -142,8 +145,23 @@ two ways, not both: delete the copied file from `user-scripts` first.
 
 ## Optional: the library
 
-Nothing more is needed. If you want the game's own, livelier routine for your partner at home, you can build a small library for
-Windows or Linux from one file: see [`library/README.md`](../library/README.md) in the ZIP. PengVIn's package has it built in.
+Nothing more is needed. If you want **Extended Home Life**, the game's own, livelier routine for your partner at home, add the ready-made file for
+your system. It is in the ZIP's `optional` folder.
+
+1. Close the game.
+2. Copy **one** file into VISE's `plugins` folder:
+
+   | Your setup | File | Folder |
+   | --- | --- | --- |
+   | Windows | `epilogue_vi_home.asi` | `plugins\` next to `vise_core.dll` |
+   | A Windows runner through Proton or Wine | `epilogue_vi_home.asi` | the same |
+   | A native Linux runner | `epilogue_vi_home.so` | `plugins/` in your runner's folder |
+   | PengVIn, script copied by hand | `epilogue_vi_home.so` | `mods/vise/plugins/` in `~/.local/share/pengvin`. Make the folder if it isn't there |
+   | PengVIn, package from the mod catalog | none | It is built in |
+
+3. Start the game. The switch is **Extended Home Life** on the mod's menu page, and it is on from the start.
+
+[`library/README.md`](../library/README.md) lists what is different with and without it, and shows how to build it yourself.
 
 ## Check that it works
 
@@ -157,7 +175,7 @@ Windows or Linux from one file: see [`library/README.md`](../library/README.md) 
 
 3. Go to **Extensions & Custom Menus → Epilogue VI**. If the page is there, the mod runs.
 
-`vise.log` should also have a line `epilogue_vi: ready` with the version. The log is next to your runner's `.exe`; on
+`vise.log` should also have a line `epilogue_vi: ready` with the version, and with the library also `epilogue_vi: library: ready`. The log is next to your runner's `.exe`; on
 PengVIn it is `.pengvin/logs/vise.log` in your mods folder.
 
 What happens next depends on your save:
@@ -170,15 +188,23 @@ What happens next depends on your save:
 
 1. Close the game.
 2. Replace `epilogue_vi.luau` with the new one.
+3. If you use the library, replace `epilogue_vi_home.asi` or `epilogue_vi_home.so` in the `plugins` folder too. Script and library belong together: use
+   both from the same ZIP.
+4. Start the game and look at the version at the top of the mod's menu page.
 
 Your settings and savegames stay as they are. There's no need to switch the mod off first.
 
-Keep only **one** copy in the folder: VISE runs every script it finds there, so two versions would run at the same time.
+Keep only **one** copy of the script in the folder: VISE runs every script it finds there, so two versions would run at the same time.
 
-**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.5.1.luau`. Rename it to
+**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.5.2.luau`. Rename it to
 `epilogue_vi.luau` when you put it in the folder. It then replaces the old version, and your switches stay as they were. If you
-keep the numbered name, delete the old file and check the three switches on the mod's page: VISE keeps them under the file's
+keep the numbered name, delete the old file and check the switches on the mod's page: VISE keeps them under the file's
 name, so they start from their defaults.
+
+**On PengVIn**, update the package in the launcher's **Mods** page. If you copied the script and the library by hand, a VISE update can empty the `plugins`
+folder; copy the library again then.
+
+**From 0.5.1 or older to 0.5.2:** the library now comes ready-made in the ZIP. If you built your own, replace it.
 
 ## Getting a save back to normal
 
@@ -188,8 +214,14 @@ safehouse mod, and before you use a story or savegame tool.
 1. **Load the save** you want back to normal.
 2. Set **Epilogue** to **Off** on the mod's page.
 3. Wait for the message *"Switched off: the last main missions are back on the map."*
-4. **Save the game** in the same slot.
-5. The epilogue ran in other saves too? Leave the switch off, and do the same with each of them.
+4. **Only if you went back to the days after VCIA Takedown:** walk a few steps. The mod asks where your story should stand
+   now. Pick **At the ending, as before** to get the finale back, or **Here** to play the last missions again.
+5. **Give it a minute.** The mod asks the game for an autosave, and the game waits until its last one is a minute old. You can
+   also save yourself.
+6. The epilogue ran in other saves too? Leave the switch off, and do the same with each of them.
+
+The save then stands where the story left it: the finale on the map, the Penthouse as your only safehouse, and every garage
+you bought.
 
 A save you never loaded with the mod is not changed by it. If you kept a copy of your save folder, putting that copy back
 undoes everything at once, along with what you played since.
@@ -204,22 +236,49 @@ undoes everything at once, along with what you played since.
 | Your partner living at Key Lento, the motel or Bayside | Lives as the story has it again |
 | The furniture at Bayside | Boobie's again, at the latest after the next load |
 | Cars you left at your home | Your own cars are the game's, so they stay; after a load the game parks them as it always did. Street cars are no longer rebuilt. The mod's list stays in the save and does nothing without it |
-| Deeds of the homes you were given | **Stay** in the inventory. They do no harm, but the game may keep showing those homes on the map |
+| Deeds of the homes you were given | **Stay** in the save as a note that you once owned them: the game refuses to delete them. The homes are closed all the same. Going back to the ending from the days after VCIA Takedown clears the deeds too |
+| Homes you bought in Homestead | Not touched. Homestead keeps them in a file of its own |
 | Money paid for Key Lento | **Stays** spent |
 | Which home you had picked | Stays noted. Switch the epilogue on again and you live there again, without paying twice |
-| The way back to the days after VCIA Takedown | **Cannot be undone.** The story really stands there. Only a save from before brings the ending back |
+| The way back to the days after VCIA Takedown | Your choice: back at the ending with your money, or on from there with the last missions still to play |
+
+## Moving a save between Windows and Linux
+
+The mod keeps its notes inside the savegame: your home, the rebuilt Key Lento, the cars you left at home. PengVIn stores them under another name than
+VISE does on Windows, so after a move the mod doesn't find them. Nothing in the story is lost, but the mod starts fresh.
+
+**The easy way:** let it, and answer its questions again. If you had paid for Key Lento, switch on **Free Key Lento rebuild** first. Cars left at home
+are not remembered.
+
+**To keep the notes, rename them by hand.** This is for people who are at home in a hex editor. Work on a copy, with the game closed.
+
+| | Name |
+| --- | --- |
+| PengVIn | `~pengvin/mods/vise/Epilogue VI` |
+| Windows (Tequila) | `Epilogue VI` |
+
+1. In the save folder, look for the files called `manifest` that contain one of these names. The numbered files beside it (`0`, `1`, `2`, ...) hold the data.
+2. A `manifest` is a list of names. Each has its length in bytes before it, as a 4-byte number with the lowest byte first. The first two names are the save's own.
+   After them comes one name for each numbered file, in order: the third name belongs to file `0`.
+3. Change every name that starts as in the table to the other form, and its length with it. Leave the rest of the name as it is.
+4. The names of the numbered files are in alphabetical order (by byte value, so capital letters come before `~`). Put them in order again, and rename the
+   numbered files so that each keeps its own data.
+5. Load the save. `vise.log` should say `Epilogue VI read late from ...: found`, and no question comes up.
+
+PengVIn to Windows was tested in the game this way. From Windows to PengVIn the steps are the same backwards, but nobody has loaded such a save yet.
 
 ## Removing the mod
 
 1. Get every save the epilogue ran in back to normal, as above.
-2. Close the game and delete `epilogue_vi.luau`.
+2. Close the game and delete `epilogue_vi.luau`, and `epilogue_vi_home.asi` or `epilogue_vi_home.so` if you added it.
 
 **Already deleted it?** Your save should still load. In our test, the game put the finale back on offer by itself, but its
 entry in the mission list was not complete, and the homes stayed as they were. To put that right, install the mod again,
 switch **Epilogue** off, save, and then delete it.
 
-Switching the script off under **VISE Menu → Luau Scripts** counts as deleting it. Use the mod's own **Epilogue** switch
-first.
+Switching the script off under **VISE Menu → Luau Scripts**, or deleting the file while the game runs, puts the loaded save
+back as well. Only the question from step 4 can't be asked then, so use the mod's own **Epilogue** switch if you went back to
+the days after VCIA Takedown.
 
 ## Troubleshooting
 
@@ -233,5 +292,9 @@ first.
 | "Not during a mission" | Finish or leave the mission, then try again. |
 | Key Lento is still burned down | Choose it as your home first. It is put back when you come near, and only while the epilogue runs. |
 | "Your bank account does not hold that much" | The $75,000 come from the **bank**, not from the cash you carry. Pay some in, or switch on **Free Key Lento rebuild**. |
+| An elevator at the Y Hotel or a safehouse door doesn't react | Update to 0.5.2 or newer; older versions left them locked. The home has to be the one you picked, or **All safehouses** has to be on. |
+| The Penthouse isn't in the elevator's list | Use the Penthouse's own pair of elevators, about 25 metres south of the public pair in the lobby. The public one ends at the amenities. Before 0.5.2 the Penthouse floors were locked. |
+| Lucia gets a list of times instead of the game's own sleep menu | That is the script's bed: the library isn't there, it is older than the script, or **Extended Home Life** is off. |
+| You moved a save between Windows and PengVIn, and the mod asks its questions again | The mod's notes have another name there. See [Moving a save between Windows and Linux](#moving-a-save-between-windows-and-linux). |
 | Two house icons at Key Lento | Another mod handles the house too. See [Compatibility](COMPATIBILITY.md). |
 | The game doesn't go back to the days after VCIA Takedown | Walk a few steps; the game waits for that. If it still doesn't arrive after about three minutes, load the save you made before. |

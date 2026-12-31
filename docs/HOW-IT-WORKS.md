@@ -1,8 +1,8 @@
 # How it works
 
 For the curious, and for anyone who wants to build on it. Almost all of it is in
-`scripts/epilogue_vi.luau`, which is the same for every launcher. The PengVIn version adds a small library for the home
-life at Key Lento, the motel and Bayside, and a settings page. Its source is in the folder
+`scripts/epilogue_vi.luau`, which is the same for every launcher. A small [optional library](../library/README.md) adds the game's own home life at
+Key Lento, the motel and Bayside. The PengVIn package has that library built in, and a settings page. Its source is in the folder
 [`pengvin`](https://github.com/aeternitas97/epilogue-vi/tree/main/pengvin).
 
 **Holding a mission back.** The game keeps a list of content that is switched on, and a main mission is on offer while its
@@ -18,7 +18,7 @@ before the finale, but the tags stay in it. That is how the mod also knows a sto
 
 **Homes.** Each safehouse has a switch, a map icon and a deed. The mod sets the ones of the home you choose and notes which
 of them it set itself, so that only those are undone later. Only one home is
-open at a time, as in the story. Whether a home is on the map is a mark of its own ("discovered"): the mod sets it for the
+open at a time, as in the story, unless **All safehouses** is on. Whether a home is on the map is a mark of its own ("discovered"): the mod sets it for the
 home you picked, clears it for the others and puts the old marks back at the end. The deed is asked for the way the story does it. For two homes
 that brings nothing, so theirs is put beside the others directly.
 
@@ -30,15 +30,26 @@ its own, in the game's style, and then uses the game's own functions: she lies d
 when Jason is the one you play, the screen goes dark, the clock moves on, the stamina boost is switched on, the game is asked
 to save, and she gets up.
 
+With the library it is the game's own bed. The library makes the REST prompt ask for Lucia while she is played, and has the game load the
+lying-down scene it already has for her, on her own side, instead of Jason's. Both have to be settled before the house loads. The scene was not made for this room: getting in and out would
+lead her through the wall, so the script darkens the picture for that moment and puts her beside the bed.
+The game settles whose bed it is while the house loads, and a save can start right there. So the library looks for the prompt while the game is still
+starting, and changes it as soon as the save runs.
+
+**Doors and elevators.** A safehouse the story has closed can have a locked door. The script asks the game to unlock the doors it knows, by their numbers, once a second
+while the home is open and you are near, and takes the request back when the home is closed again and you are away. The Y Hotel's elevators leave out the suite's
+floor while a certain condition of the story is active, and the Penthouse's own elevators do the same with another one. While you are near, the script switches that
+condition off and notes it in the savegame. It switches it on again when you leave or the epilogue ends, but never while you are still upstairs.
+
 **Your partner at home.** The game has a script for every safehouse that decides what your partner does there. For Key Lento it
-is only allowed to run in Chapter 1, for the motel in Chapter 2 and for Bayside in Chapter 3. The library (PengVIn's, or the
-[optional one](../library/README.md) for other launchers) finds that entry in the game's memory and writes the present chapter's
-number into it, as long as that is your open home and you play Jason. Bayside's entry also names chapters it must not run in; those
-are replaced by one that is long over. It writes the old numbers back when you switch to Lucia, switch the partner or the epilogue
+is only allowed to run in Chapter 1, for the motel in Chapter 2 and for Bayside in Chapter 3. The library finds that entry in the game's memory and writes the present chapter's
+number into it, as long as that is your open home. Bayside's entry also names chapters it must not run in; those
+are replaced by one that is long over. It writes the old numbers back when you switch **Extended Home Life**, the partner or the epilogue
 off, move out, or close the game. Scripts can't write to memory, so without the library (and whenever it doesn't find the
 entry) the script does a simpler version by itself: it takes your partner home in the evening, sends them to the game's own resting
-places there, and puts them to bed at night while you aren't looking. When you play Lucia it always does this, and the library
-rests: the game's routine would hold on to Jason and give him nothing to do in these homes.
+places there, and puts them to bed at night while you aren't looking. When you play Lucia
+with the library, the game keeps Jason at home but has little for him to do in these homes, so the script sends him to its places
+there and leaves the rest to the game.
 
 **"Head out".** The partner's menu offers it in every home. In the older homes the game's script then follows a pointer that is not
 there, and the game closes. Before a home's script may start, the library looks for that one jump in the script and leads it past the
@@ -68,6 +79,6 @@ Boats, aircraft and cars that belong to a running mission are left alone.
 | Where | What |
 | --- | --- |
 | VISE's storage, for all saves | The switches |
-| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, the day Dolores was last fed, the cars left at each home |
+| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, which elevator floors were locked, the day Dolores was last fed, the cars left at each home |
 
 **Game version.** The numbers in the script belong to game version 1.0.2.1. Another version needs new ones.

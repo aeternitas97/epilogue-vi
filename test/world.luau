@@ -38,14 +38,17 @@ N["VISE::_BANK_DEBIT"] = function(n) if W.busybank then return -1 end if W.bank 
 N["VISE::_ADD_CASH"] = function(bucket, add) if add ~= 0 and W.nocash then return -1 end W.cash[bucket] = (W.cash[bucket] or 0) + add return W.cash[bucket] end
 N["VISE::_BANK_CREDIT"] = function(n) if W.nocredit then return -1 end W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
 W.cash = {}
-W.ipl = { lo_int1_01_boarded_windows = true, lo_int1_01_const_closed = true } W.door = true
+W.ipl = { lo_int1_01_boarded_windows = true, lo_int1_01_const_closed = true }
 N["STREAMING::IS_IPL_ACTIVE_HASH"] = function(n) return W.ipl[n] == true end
 N["STREAMING::REQUEST_IPL_HASH"] = function(n) W.ipl[n] = true end
 N["STREAMING::REMOVE_IPL_HASH"] = function(n) W.ipl[n] = nil end
-N["OBJECT::_GET_DOOR_FROM_HASH"] = function(n) return n end
-N["OBJECT::_IS_LOCKED_DOOR"] = function() return W.door end
-N["OBJECT::_SET_DOOR_LOCK_STATE"] = function(_, on) W.door = on end
-N["OBJECT::_REQUEST_SET_DOOR_FLAGS"] = function(id, on, bits, want, x) assert(string.len(id) == 18 and on == true and bits == 1 and want == 0 and x == 0) W.door = false end
+N["MISC::_CONDITION_GET_DATA"] = function(n, b) buffer.writeu32(b, 0, n) buffer.writeu32(b, 8, 0x72F9FD0C) end
+-- As the title has it: a door goes by its number, a text of 18 signs; a request opens it, withdrawn it is as before.
+W.shut, W.asked = { ["0xF2E266B20EA2A426"] = true, ["0x82B13E826C872C4B"] = true, ["0xC9AA803793A5E682"] = true }, {}
+local function door_id(id) assert(type(id) == "string" and string.len(id) == 18 and string.sub(id, 1, 2) == "0x", "not a door's number") return id end
+N["OBJECT::_IS_LOCKED_DOOR"] = function(id) return W.shut[door_id(id)] == true and not W.asked[id] end
+N["OBJECT::_REQUEST_SET_DOOR_FLAGS"] = function(id, on, bits, want, x) assert(on == true and bits == 1 and want == 0 and x == 0) W.asked[door_id(id)] = true end
+N["OBJECT::_CLEAR_DOOR_FLAGS_REQUEST"] = function(id) W.asked[door_id(id)] = nil end
 -- The flat in Bayside: Boobie's things and the bare bed are in it; things only come when nothing goes in the same second.
 W.sets, W.inside = { [0xC309302B] = true, [0xAE090E6E] = true }, 0
 N["INTERIOR::GET_INTERIOR_AT_COORDS"] = function(x, y) return if W.noflat then 0 else 77 end
@@ -109,6 +112,7 @@ N["PERSCHAR::_GET_PERSCHAR_PED_INDEX"] = function(p) return if W.alone then nil 
 N["PERSCHAR::_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED"] = function(_, _, how) return how < W.them.holder end
 N["PERSCHAR::_TRY_TO_CLAIM_PERSCHAR_OWNERSHIP"] = function(_, _, how) if how >= W.them.holder then return false end W.them.holder = how W.them.seen = true return true end
 N["PERSCHAR::_DOES_THREAD_OWN_PERSCHAR"] = function(_, _, how) return W.them.holder == how end
+N["PERSCHAR::_GET_OWNING_THREAD_OF_PERSCHAR"] = function(_, thread, how) buffer.writeu32(thread, 0, if W.them.holder == 254 then 0 else 7) buffer.writeu32(how, 0, W.them.holder) end
 N["PERSCHAR::_RELEASE_PERSCHAR_OWNERSHIP"] = function(_, _, how) assert(W.them.holder == how, "let go of what is not ours") W.them.holder = 254 return true end
 N["STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS"] = function() return W.switching == true end
 N["PLAYER::_IS_SWITCH_PARTNER_ACTIVE"] = function() return W.together == true end

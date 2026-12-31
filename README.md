@@ -14,36 +14,40 @@ When you finish the story, the game puts you back just before its finale. The la
 and nothing you do moves the story on. Epilogue VI takes them off the map and out of the mission list, lets you choose
 which safehouse to live in, and leaves you to it.
 
-> **Early release.** It has been tested on one launcher so far (PengVIn on Linux), on copies of one savegame. Please back
-> up your saves before you install it, and [tell us how it goes](#help-us-test) on yours.
+> **Early release.** It has been tested on PengVIn (Linux) and Tequila (Windows 11) so far, on copies of one savegame. Please back
+> up your saves before you install it, and [tell us how it goes](#reporting-a-problem) on yours.
 
-No story spoilers on this page. The only mission named is VCIA Takedown.
+This page names the story's safehouses and one mission, VCIA Takedown. Otherwise it has no spoilers.
+
+## Highlights
+
+- **Every safehouse unlocked.** The story locks doors and elevator floors behind you. Pick a home, or open them all, and you can walk in.
+- **The game's own interaction prompt.** Hold the left trigger next to your partner and pick from the stock menu, just as in the story: **Head out**, the
+  heart and more. No extra keys and no mod menu. For Key Lento, the motel and Bayside this needs the [optional library](library/README.md).
+- **Works beside Homestead and ViceGarage.** Your garages, your cars and a Key Lento you bought in Homestead stay yours, whether Epilogue VI is on,
+  off or removed. [More on other mods](docs/COMPATIBILITY.md)
+- **One switch, and the save is clean again.** Turn **Epilogue** off, and your save stands where the story left it: the finale on the map, the Penthouse
+  as your only safehouse, every garage you bought still yours. [What goes back, and what stays](docs/INSTALL.md#getting-a-save-back-to-normal)
+- **The same on every system.** One script for Windows and Linux, on any launcher that runs VISE.
+
+| | |
+| --- | --- |
+| ![The epilogue starts: the last main missions leave the map](images/epilogue-starts.jpg) | ![Choosing a safehouse](images/choose-your-safehouse.jpg) |
 
 ![The Epilogue VI page in VISE Menu](images/menu.jpg)
 
 ## What it does
 
-- **Ends the loop.** The finale leaves the map and the mission list once you have finished the story.
-- **Starts by itself.** Finish the story, press Continue on the "Story complete" page and walk a few steps.
-- **Lets you pick your home.** Choose any of the story's safehouses. Homes the story closed behind you open again,
-  and only the home you picked is on the map.
-- **Rebuilds Key Lento.** The house stands again, for $75,000 from your bank account, or for free if you prefer.
-  Dolores is back in her tank.
-- **Lucia can sleep at Key Lento.** The story only ever lets Jason use that bed. Now she has her own side of it. She can
-  sleep until morning, noon, evening or night, and wakes up with the same stamina boost.
-- **Your partner lives with you.** At Key Lento, the motel and Bayside, Jason and Lucia share the home again. Your partner is
-  there from the evening to the morning: in the kitchen, on the sofa, at the railing, and at night on their side of the bed.
-  A small [optional library](library/README.md) brings back the game's own, livelier routine for Lucia in these homes when you
-  play Jason. PengVIn's package has it built in.
-- **Bayside is yours again.** The flat looks as it did when the two lived there: their furniture, and a made bed.
-- **Dolores gets hungry.** Feed her at her tank, once a day, for a small focus boost.
+- **Ends the loop.** Once the story is over, the finale leaves the map and the mission list. This starts by itself, also on saves you finished before
+  you installed the mod.
+- **Lets you pick your home** among the story's safehouses. Only that one is on the map. A switch opens all of them instead.
+- **Rebuilds Key Lento**, for $75,000 from your bank account or for free. Dolores is back in her tank; feed her once a day for a small focus boost.
+- **Lets Lucia sleep at Key Lento.** The story only ever lets Jason use that bed. She has her own side and gets the same stamina boost.
+- **Tidies up the Chapter 2 motel** and gives **Bayside** the couple's furniture back.
+- **Your partner lives with you** at Key Lento, the motel and Bayside, whichever of the two you play. With the [optional library](library/README.md)
+  this is the game's own routine, **Extended Home Life**; with only the script it is a simpler version.
 - **Your cars stay at home.** Park near your home, and the car stands there again after loading, up to three at each home.
-  Jason's and Lucia's own cars are the real ones, never copies.
-- **All safehouses at once, if you like.** One switch opens every safehouse of the story and puts them all on the map.
-- **Tidies up the Chapter 2 motel.** Choose it as your home, and the boards and police tape are gone from the whole motel.
-- **Works on finished saves.** Load a save whose story ended before you installed the mod, and it starts there too.
 - **Can start early.** Many players like the time right after VCIA Takedown best. One switch holds the story there.
-- **Can be undone.** Switch it off and the missions come back, for example to play the ending again.
 
 The mod doesn't finish, skip or delete any mission. It only stops the last ones from being on offer.
 
@@ -68,7 +72,11 @@ The mod doesn't finish, skip or delete any mission. It only stops the last ones 
    | Windows launchers and runners | `scripts\` next to the runner's `.exe` |
    | PengVIn on Linux | `.pengvin/data/vise/user-scripts/` inside your PengVIn mods folder |
 
-5. Start the game, load your save and open **VISE Menu → Extensions & Custom Menus → Epilogue VI**.
+5. Optional, for Extended Home Life: copy the file for your system from the ZIP's `optional` folder into VISE's `plugins` folder.
+6. Start the game, load your save and open **VISE Menu → Extensions & Custom Menus → Epilogue VI**.
+
+**Updating?** Close the game and replace `epilogue_vi.luau`, and the library if you use it. Saves and switches stay. If your old file has a number
+in its name, delete it. [More on updating](docs/INSTALL.md#updating)
 
 The **[full installation guide](docs/INSTALL.md)** has the folder for each launcher, plus updating, removing and
 troubleshooting.
@@ -99,81 +107,60 @@ happens within a minute, open the mod's menu page and choose **Start the epilogu
 | **Start after VCIA Takedown** | Holds the story from that mission on, without finishing it. | Off |
 | **Free Key Lento rebuild** | The house costs nothing instead of $75,000. | Off |
 | **All safehouses** | Every safehouse of the story is open and on the map, not just the one you picked. | Off |
-| **Partner at home** | Your partner lives with you at Key Lento, the motel and Bayside. With PengVIn's package, use the switch on the mod's own settings page. | On |
+| **Partner at home** | Your partner lives with you at Key Lento, the motel and Bayside. | On |
+| **Extended Home Life** | Your partner has the game's own routine at these three homes. Needs the [library](library/README.md); without it, or switched off, the script's simpler version runs. | On |
 | **Cars at home** | A car you leave near your home stands there again after loading. | On |
 | **Start the epilogue now** | In case the mod didn't notice that your story has ended. Asks first. | |
 | **Choose your home** | Asks again where you want to live. | |
 
-The switches apply to every save. Whether the epilogue runs, and which home you chose, is kept in each savegame.
+The switches apply to every save. Whether the epilogue runs, and which home you chose, is kept in each savegame. With PengVIn's package, set **Partner at
+home** and **Extended Home Life** on the mod's own settings page.
 
-## Works with Homestead
+## With Homestead and ViceGarage
 
-You can run **[Homestead](https://git.gtahub.st/seven/homestead)** next to Epilogue VI. Tested with Homestead 0.5.3 and Epilogue VI
-0.5.0 on PengVIn: both run, and Key Lento, its bed, your partner and Dolores work as they should.
+- **Rebuild Key Lento in one of the two, not in both.** If you bought it in Homestead, it stays Homestead's, and Epilogue VI charges nothing for it.
+- **Your partner can only live in one place.** If you use **Lives here** in Homestead, switch **Partner at home** off here.
 
-- **Rebuild Key Lento in one of the two, not in both.** Homestead keeps listing it for sale; ignore that if you rebuilt it here.
-- **Your partner can only live in one place.** If you use **Lives here** in Homestead for Jason or Lucia, switch **Partner at
-  home** off here. The two have not been tested against each other.
-
-More on this, and on other mods: [Compatibility](docs/COMPATIBILITY.md).
+[Compatibility](docs/COMPATIBILITY.md) has the details, and the mods that don't go together with this one, such as Keys to the Keys.
 
 ## Good to know
 
-- **Undoing it:** switch **Epilogue** off, wait for the message and save, in each save it ran in. Do that *before* you
-  delete the file. [Getting a save back to normal](docs/INSTALL.md#getting-a-save-back-to-normal) lists what goes back
-  and what stays.
-- **Where you wake up:** loading a save puts you where the game decides, not always at the home you chose. A mod such as
-  Load Where Saved changes that.
-- **Other safehouse mods**, such as Keys to the Keys, change the same things as this one: use one of them. The full list is
-  in [Compatibility](docs/COMPATIBILITY.md).
-- **Lucia's bed at Key Lento:** her REST comes from this mod, Jason's from the game. Hers has no alarm to set.
-- **Your own cars:** Jason's and Lucia's own cars are never copied. The game's own car is put back in its spot, so your garages
-  and the Scooter Bros app stay right. This works for the car each of them has out in the world, the same on every launcher.
-  Call another car with the app, and the one that goes into a garage stays there.
-- **Cars from the street** you left at your home are rebuilt after loading if the game hasn't kept them, with their parts
-  and paint, but without damage or what lies in the trunk.
-- **"Head out" does nothing yet.** Hold the left trigger near your partner and the game shows its own menu. With the library, **Head
-  out** can be picked at Key Lento, the motel and Bayside, but your partner stays at home.
-- **Boobie's things may stay for a while.** If you were in or near the Bayside flat before you picked it, the game holds on to
-  what is in there. Load a savegame, or come back from far away, and it is furnished as yours.
-- **Your partner goes to bed while you aren't looking.** With only the script, they get into bed, and out of it, when neither they nor
-  the bed are in view, or while the screen is dark because you go to sleep yourself.
-- **Phone calls and chatter** about the end of the story may go on if you stay where it ended.
+- **Before you delete the mod**, switch **Epilogue** off in each save it ran in, and give it a minute: the mod asks the game for an autosave.
+- **Where you wake up:** loading a save puts you where the game decides, not always at the home you chose. A mod such as Load Where Saved changes that.
+- **Lucia's bed at Key Lento:** with the library it is the game's own scene, and the picture goes dark for a moment while she gets in and out. The scene was
+  made for the other side of the bed and would take her through the wall. With only the script she gets a list of times and no alarm.
+- **Cars:** Jason's and Lucia's own cars are never copied, the game's own car is put back in its spot. Cars from the street are rebuilt if the game hasn't
+  kept them, with parts and paint, but without damage or what lies in the trunk.
+- **Moving a save between Windows and Linux (PengVIn):** the mod's notes in the save have another name there and have to be renamed by hand, or the mod
+  starts fresh and asks its questions again. [How to](docs/INSTALL.md#moving-a-save-between-windows-and-linux)
+- **Boobie's things may stay for a while** if you were in or near the Bayside flat before you picked it. Load a savegame, or come back from far away.
+- **Phone calls and chatter** about the story may go on, also about Key Lento having burned down.
 
 ## What has been tested
 
-Tested with game 1.0.2.1 and VISE 1.2.0 on PengVIn (Linux), and more briefly with VISE 1.2.2. The story was moved forward with
-a test tool, not played through, so a real playthrough is exactly what we would like to hear about.
+On copies of one savegame, with game 1.0.2.1. The story was moved forward with a test tool, not played through, so a real playthrough is exactly what we
+would like to hear about.
 
-| | |
+| Setup | |
 | --- | --- |
-| Both outcomes of the finale are noticed | Works |
-| "Story complete", Continue, the finale leaves the map, both questions | Works |
-| Restarting the game and loading that save | Works: finale still held, home still open, nothing asked again |
-| Key Lento stands again; the motel has no boards or tape on any side | Works, seen from outside |
-| Side by side with Homestead 0.5.3 | Works, with Key Lento not bought in Homestead and nobody set to live in a Homestead home |
-| Your partner at Key Lento, the motel and Bayside, with only the script | Works, playing either of the two: about the place in the evening, in bed at night, up in the morning |
-| Lucia at Key Lento, the motel and Bayside with the game's own routine | Works, with PengVIn's package and with the [optional library](library/README.md) on Linux. The library has not been run on Windows yet |
-| Your partner at the Y Hotel and the Penthouse | At home there by the game itself. Our test save still counted Chapter 4 as running, so the Y Hotel may differ on yours |
-| Bayside furnished for the two: picked from elsewhere, after a restart, and after loading from the pause menu | Works |
-| Feeding Dolores, with the focus boost | Works |
-| All safehouses open and on the map at once | Works, and switching it off leaves only your home |
-| A street car left at the motel, after restarting the game | Works: same car, same spot, same paint |
-| Jason's and Lucia's own cars left at Key Lento, after restarting the game | Works, also with nothing but the script: the game's real cars, same spots, none left at the Penthouse |
-| Calling a car with the Scooter Bros app while another one stands at home | Works: each car is there once, and the one sent to a garage stays there after a restart |
-| Together with ViceGarage, a car noted at home and then sent to one of its lots | Works: the car stays in ViceGarage's lot |
-| Lucia's own car left at Bayside, Jason's at the Y Hotel and a street car in the Penthouse garage, after restarting the game | Works, with nothing but the script: all three in their spots, none twice |
-| A save that finished the story before the mod was installed | Works: noticed by itself |
-| Rebuilding Key Lento for free | Works: nothing is charged |
-| Going back to the days after VCIA Takedown | Works: the money stays, and switching off brings back only the story's next step. |
-| Choosing each of the story's homes on a finished save | Works: each one is switched on and counts as yours |
-| The map shows only the home you picked, also after moving, and after a restart | Works |
-| Dolores' tank at Key Lento | Works |
-| Jason's bed at Key Lento: the prompt and lying down | Works |
-| Lucia's bed at Key Lento | Works: she lies down, the time passes, she gets up again with the stamina boost, and the game saves |
-| The beds at the motel, Bayside, the Y Hotel and the Penthouse, for Jason and for Lucia | Work: each has their own side, and the time passes |
+| PengVIn on Linux, VISE 1.2.0, more briefly 1.2.2 | Works, with PengVIn's package, with the library, and with only the script |
+| Tequila 1.0.0 on Windows 11, VISE 1.2.2 | Works, with the library and with only the script |
+| Every other launcher | Not tested by us yet |
+
+| What | |
+| --- | --- |
+| The ending is noticed, the finale leaves the map, both questions; also on a save finished before | Works |
+| Restarting the game: finale still held, home still open, nothing asked again | Works |
+| Each of the story's homes picked as yours, and all of them at once | Works, on the map too |
+| The doors, and the elevators of the Y Hotel and the Penthouse | Work since 0.5.2 |
+| The beds in all five homes, for Jason and for Lucia | Work |
 | The wardrobe in all five homes | Works for Jason; not tried with Lucia |
-| Windows, and every launcher other than PengVIn | Not tested yet |
+| Your partner at Key Lento, the motel and Bayside, playing either of the two | Works |
+| Dolores' tank and feeding her; Bayside furnished for the two | Works |
+| Own cars and street cars at home, after a restart; calling one with the Scooter Bros app | Works: none lost, none twice |
+| With Homestead 0.5.3 and ViceGarage 0.6.0, on PengVIn | Works: epilogue on, off, and file removed |
+| Switching off, and loading the save without the mod | Works: the finale is back, only the Penthouse is open |
+| Going back to the days after VCIA Takedown | Works: the money stays. Nobody has played the last chapters from there yet |
 
 ## For developers
 
@@ -186,11 +173,24 @@ a test tool, not played through, so a real playthrough is exactly what we would 
 
 [How it works](docs/HOW-IT-WORKS.md) explains the rest.
 
-## Help us test
+## Reporting a problem
 
-Tried it on another launcher, or on a real finished save? Please open an issue and say which launcher, which VISE version
-and what happened, also when everything worked. For a problem, attach `vise.log`: every line of this mod starts with
-`epilogue_vi:`.
+Open an **[issue](https://github.com/aeternitas97/epilogue-vi/issues/new/choose)** and pick **Something doesn't work**. The form asks for what we need. These
+points help most:
+
+1. **One problem per issue**, with the home or feature in the title: "Y Hotel: elevator doesn't react".
+2. **Your setup:** launcher and its version, VISE version, Epilogue VI version (on its menu page), Windows or Linux, with or without the library.
+3. **Where and who:** which home, whether **All safehouses** is on, playing Jason or Lucia, and how you got past the ending (with the mod
+   installed, or finished before).
+4. **Steps:** what you did, what you expected, what happened, and whether it happens every time.
+5. **Other mods** you have installed. If you can, try once with only VISE and Epilogue VI.
+6. **`vise.log`**, copied right after the problem and before the next start, which begins a new one. It is next to your runner's `.exe`; on
+   PengVIn it is `.pengvin/logs/vise.log` in your mods folder. Look through it first: folder names can contain your user name.
+
+Check first that you have the newest version, and whether someone has [reported it already](https://github.com/aeternitas97/epilogue-vi/issues?q=is%3Aissue).
+Please keep story spoilers out of the title.
+
+**It works on your setup?** That helps too: pick **It works** and name your launcher.
 
 ## Questions
 
@@ -220,8 +220,9 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **seven** | [Homestead](https://git.gtahub.st/seven/homestead) | The idea of paying to rebuild Key Lento |
 | **PatchLabs** | [Starlet Motel Safehouse](https://github.com/PatchLabs/starlet-motel-safehouse-pengvin) | Which parts of the motel are boarded up, and which doors are locked |
 | **extralifemike** | [Jason's House](https://github.com/extralifemike/jasons-house-safehouse) | Brought the Key Lento house back as a safehouse before we did |
-| **fb6cujo** | [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys) | The first to give Lucia the bed at Key Lento; led the way for much of the work on that house, its life, the map icons and the characters' own cars. Also the way past the crash behind "Head out" |
-| **sjackp** | [Bayside Safehouse](https://github.com/sjackp/bayside-safehouse) | How to let a home's own routine run after its chapter: your partner's life at Key Lento, the motel and Bayside. Also which furniture belongs to the two at Bayside |
+| **fb6cujo** | [Keys to the Keys](https://github.com/fb6cujo/keys-to-the-keys) | The first to give Lucia the bed at Key Lento; led the way for much of the work on that house, its life, the map icons and the characters' own cars. Also the way past the crash behind "Head out", and the lasting record that says whose bed it is |
+| **sjackp** | [Bayside Safehouse](https://github.com/sjackp/bayside-safehouse) | How to let a home's own routine run after its chapter: your partner's life at Key Lento, the motel and Bayside. Also which furniture belongs to the two at Bayside, and which doors are the flat's |
+| **sjackp** | [Y Hotel Safehouse](https://github.com/sjackp/y-hotel-safehouse) | Which floor of the Y Hotel the elevators leave out once the story has moved on |
 | **OHHIM**, **AR.Levis** | Better Crims and its PengVIn port | How the game puts the partner away and brings them back |
 | **Leering** | [PandaMart](https://github.com/Leering/PandaMart) | How the game's own lying scenes can be used for sleeping in a bed |
 | **keiranross** | [Help Me! – Call 911](https://github.com/keiranross/HelpMe) | How to list the cars near a place |
@@ -229,6 +230,7 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **ViceGarage** | [ViceGarage](https://github.com/vicegarage/vicegarage) | Where the game lists the cars the characters own |
 | **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 
-Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, and to everyone who tests it.
+Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, to **miheev97-bot** and **unyolevi-create**, whose reports
+led to the working elevators and doors in 0.5.2, and to everyone who tests it.
 
 Did we miss you, or get something wrong? Please open an issue, and it will be put right.

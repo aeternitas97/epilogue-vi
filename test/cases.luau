@@ -18,7 +18,7 @@ W.x, W.y = -2350, -5500 W.seconds(2) check("the house stands while near", W.plac
 W.x = 0 W.seconds(2) check("and is left to the story away from it", next(W.places) == nil)
 for i, id in { 0x25DAB739, 0x33D5374F, 0x23901020, 0xE8E19F36 } do W.home_action() W.seconds(3) W.ask.on_select(i + 2) check("home " .. i + 1, W.homes[id]) end
 check("deeds of the Y Hotel and the Penthouse, once each", W.deeds[0x5C9C70E7] and W.deeds[0x01C675FB] and W.adds == 2)
-W.home_action() W.seconds(3) W.ask.on_select(3) check("one home at a time", W.homes[0x25DAB739] and W.homes[0xE8E19F36] == false and W.homes[0x33D5374F] == false) W.x, W.y = -5385, 3492 W.seconds(3) check("the motel is open while near", W.ipl.lo_int1_01_intact_windows and not W.ipl.lo_int1_01_boarded_windows and not W.door)
+W.home_action() W.seconds(3) W.ask.on_select(3) check("one home at a time", W.homes[0x25DAB739] and W.homes[0xE8E19F36] == false and W.homes[0x33D5374F] == false) W.x, W.y = -5385, 3492 W.seconds(3) check("the motel is open while near", W.ipl.lo_int1_01_intact_windows and not W.ipl.lo_int1_01_boarded_windows and W.asked["0xF2E266B20EA2A426"])
 W.x = 0 W.seconds(2) check("and the story's own away from it", W.ipl.lo_int1_01_boarded_windows and not W.ipl.lo_int1_01_intact_windows)
 check("nothing more paid", W.bank == 5000)
 local blob = W.blob W.gen = 1 W.on[VCIA], W.flags[rob] = false, 0x1 W.seconds(2) check("the notes come with the save", W.blob == blob)
@@ -119,14 +119,14 @@ W.flow = "idle" W.config({ page = true, enabled = true, early = false, free = fa
 W.config({ page = true, enabled = true, early = false, free = false }) check("a launcher's page sent again leaves this menu alone", W.store.early == true and W.store.free == true)
 W.config({ page = true, enabled = true, early = true, free = false }) W.config({ page = true, enabled = true, early = false, free = false }) check("changed there: it counts, that switch only", W.store.early == false and W.store.free == true)
 -- Dolores' tank: over her on the table once the house stands and the player is there, gone with the house.
-local function tanks() local n = 0 for _, c in W.props or {} do if c.frozen and math.abs(c.x + 2349.62) < 0.1 then n += 1 end end return n end
+local function tanks() local n = 0 for _, c in W.props or {} do if c.frozen and math.abs(c.x + 2349.593) < 0.1 then n += 1 end end return n end
 W.gen, W.blob, W.ask, W.tags, W.places, W.props, W.asked_for = 180, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil, {}, {}, {}, 0 W.homes = { [0x4FDF20E8] = true } W.on, W.flags = {}, {}
 W.x, W.y = 0, 0 W.seconds(5) check("away from Key Lento: no tank asked for", W.asked_for == 0)
 W.x, W.y = -2350, -5536 W.seconds(8) check("at Key Lento: her tank stands, one", tanks() == 1 and W.asked_for == 1)
 W.seconds(20) check("and only that one", tanks() == 1 and W.asked_for == 1)
 W.props = {} W.seconds(6) check("taken away by a load: it is put back", tanks() == 1 and W.asked_for == 2)
 -- Feeding her, once a day.
-local function mice() local n = 0 for _, p in W.props or {} do if math.abs(p.y + 5529.95) < 0.01 then n += 1 end end return n end
+local function mice() local n = 0 for _, p in W.props or {} do if math.abs(p.y + 5529.892) < 0.01 then n += 1 end end return n end
 W.x, W.y, W.z, W.still = -2350.4, -5530.4, 7, true W.seconds(3) check("Dolores: may be fed", W.prompt ~= nil and W.prompt.text == "FEED DOLORES")
 W.prompt.press() W.seconds(6) check("Dolores: has her mouse, not offered again", mice() == 1 and W.prompt == nil and string.find(W.blob, "fed=505") ~= nil)
 W.seconds(12) check("Dolores: one focus boost", W.focus == 1) check("Dolores: the mouse is gone", mice() == 0 and tanks() == 1 and W.prompt == nil)
@@ -161,7 +161,7 @@ W.who = 0xD058819F W.seconds(3) check("bed: Lucia may rest", W.prompt ~= nil and
 W.wanted = 1 W.seconds(1) check("bed: not while wanted", W.prompt == nil) W.wanted = 0 W.seconds(3) W.taken = "jason" W.seconds(1) check("bed: Jason may lie on his side", W.prompt ~= nil) W.taken = nil W.seconds(3)
 W.prompt.press() W.seconds(5) check("bed: she lies and is asked", W.view and not W.black and W.lies == 0xB83C2322 and #W.ask.options == 5 and W.ask.options[2] == "Sleep until evening" and W.prompt == nil and W.ask.body == nil)
 W.seconds(1) local c = W.ask W.ask = nil c.on_cancel() W.seconds(6) check("bed: up again, nothing slept", W.view == false and not W.black and W.cam == nil and W.lies == nil and W.clock == 16 and W.boost == 0 and W.prompt ~= nil)
-W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(4) W.seconds(2) check("bed: dark, the clock at morning", W.black and W.clock == 6 and W.boost == 1 and W.saves == 1)
+W.saves = 0 W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(4) W.seconds(2) check("bed: dark, the clock at morning", W.black and W.clock == 6 and W.boost == 1 and W.saves == 1)
 W.seconds(8) check("bed: light again and up", not W.black and W.lies == nil and W.prompt ~= nil)
 W.prompt.press() W.seconds(5) c = W.ask W.ask = nil c.on_select(2) W.who = 0x072B3FF4 W.seconds(1) check("bed: a switch in the dark brings the light back", not W.black and W.prompt == nil) W.who = 0xD058819F W.lies = nil W.seconds(4)
 W.nolie = true W.prompt.press() W.seconds(12) check("bed: she cannot lie down: given up", W.ask == nil) W.nolie = nil W.x = -2340 W.seconds(1) check("bed: gone when away from it", W.prompt == nil) W.x = -2353
@@ -206,8 +206,8 @@ W.prompt.press() W.seconds(5) W.ask = nil W.config({ enabled = true }) W.seconds
 local rose = W.rose W.x = -2300 W.seconds(3) check("bed: away from it, nothing is done to her twice", W.rose - rose <= 1) W.lies = nil W.x, W.y, W.z, W.still, W.who = 0, 0, 0, nil, 0x072B3FF4 W.seconds(3)
 local function flat() local t = {} for name, id in { his = 0xC309302B, bare = 0xAE090E6E, lived = 0x18C98709, bed = 0x3237D563, bed2 = 0x95E49CC3 } do if W.sets[id] then table.insert(t, name) end end table.sort(t) return table.concat(t, " ") end
 W.gen, W.blob, W.ask, W.tags, W.places, W.deeds = 195, "v1;on=1;asked=1;over=1;rebuilt=0;home=bayside;back=done;open.bayside=1", nil, {}, {}, {} W.homes, W.seen = { [BAY] = true }, { [BAY] = true }
-W.x, W.y, W.door, W.inside = 0, 0, true, 0 W.config({ enabled = true, free = false, all = false }) W.seconds(4) check("Bayside: furnished from afar, the doors left", flat() == "bed lived" and W.door)
-W.x, W.y, W.inside = -475, 1200, 77 W.seconds(3) check("Bayside: the doors open once near", W.door == false)
+W.x, W.y, W.inside = 0, 0, 0 W.config({ enabled = true, free = false, all = false }) W.seconds(4) check("Bayside: furnished from afar, the doors left", flat() == "bed lived" and not W.asked["0xC9AA803793A5E682"])
+W.x, W.y, W.inside = -475, 1200, 77 W.seconds(3) check("Bayside: the doors open once near", W.asked["0xC9AA803793A5E682"])
 W.seconds(25) W.sets = { [0xC309302B] = true, [0xAE090E6E] = true } W.seconds(4) check("Bayside: with the player in there only a bed comes", flat() == "bare bed his")
 W.inside = 0 W.seconds(4) check("Bayside: as the two lived in it, with a made bed", flat() == "bed lived")
 W.sets[0x3237D563], W.sets[0x95E49CC3] = nil, true W.seconds(3) check("Bayside: a bed that is made already stays", flat() == "bed2 lived")
@@ -224,12 +224,59 @@ W.looking, W.clock = true, 23 W.seconds(5) check("motel: nobody goes to bed in p
 W.looking, W.clock = true, 8 W.seconds(5) check("motel: nor gets up in it", W.them.bed ~= nil) W.looking = false W.seconds(3) check("motel: up in the morning", W.them.bed == nil and W.them.tasks >= 2)
 W.looking, W.black, W.clock = true, true, 23 W.seconds(3) W.black = false check("motel: to bed while the picture is dark", W.them.bed == 0xCFA764BC) W.looking, W.clock = false, 9 W.seconds(3) check("motel: and up again", W.them.bed == nil)
 W.sent = {} W.config({ house = true }) W.seconds(3) check("library: it does Lucia, the script lets go and tells it so", W.them.holder == 254 and W.sent["epilogue_vi:partner"].on == true)
-hidden() W.clock, W.who = 20, 0xD058819F W.seconds(8) check("library: rests while Lucia is played", W.sent["epilogue_vi:partner"].on == false) check("library: Jason is still the script's", W.them.holder == 0x12 and at_place(-5364, 3480.9))
+hidden() W.clock, W.who = 20, 0xD058819F W.seconds(8) check("library: Jason is the title's too while Lucia is played", W.sent["epilogue_vi:partner"].on == true and W.them.holder == 254 and W.them.tasks == 0)
+W.them.holder, W.them.x, W.them.y, W.them.z, W.them.seen, W.them.tasks = 0x12, -5364, 3480.9, 66.8, true, 0 W.seconds(6) check("library: held at home by the title, he gets something to do, once", W.them.tasks == 1 and W.them.holder == 0x12)
+W.seconds(130) check("library: and something else after a while", W.them.tasks >= 2 and W.them.tasks <= 4)
+W.them.tasks = 0 local wx, wy = W.x, W.y W.x, W.y = -5363, 3480.9 W.seconds(130) check("library: not sent away while she is next to him", W.them.tasks == 0) W.x, W.y = wx, wy
+W.them.holder, W.them.tasks = 0xF, 0 W.seconds(130) check("library: left alone while he is out with her", W.them.tasks == 0 and W.them.holder == 0xF)
 W.config({ enabled = false }) W.seconds(2) check("library: told to rest with the mod", W.sent["epilogue_vi:partner"].on == false) W.config({ enabled = true, partner = false }) W.seconds(2) check("library: and without the partner", W.sent["epilogue_vi:partner"].on == false)
-W.config({ house = false, partner = true }) W.sent = {} W.seconds(2) check("library: gone, nothing is sent", W.sent["epilogue_vi:partner"] == nil)
+W.config({ partner = true, extended = false }) hidden() W.who = 0x072B3FF4 W.seconds(8) check("Extended Home Life off: the library rests, Lucia is the script's", W.sent["epilogue_vi:partner"].on == false and W.them.holder == 0x12)
+W.config({ extended = true }) W.seconds(3) check("Extended Home Life on again: the library does her", W.sent["epilogue_vi:partner"].on == true and W.them.holder == 254) W.who = 0xD058819F W.seconds(2)
+check("bed: the title's own is not asked for while Key Lento is shut", W.sent["epilogue_vi:partner"].bed == false)
+W.config({ house = false, partner = true }) W.sent = {} W.seconds(2) check("library: can't do it, it is told to rest", W.sent["epilogue_vi:partner"].on == false)
 W.gen, W.blob, W.ask, W.who = 211, "v1;on=1;asked=1;over=1;rebuilt=0;home=bayside;back=done;open.bayside=1", nil, 0x072B3FF4 W.homes, W.seen = { [BAY] = true }, { [BAY] = true } W.x, W.y, W.z, W.inside = -440, 1232, 4.4, 0
 hidden() W.clock = 20 W.seconds(8) check("Bayside: at home in the evening", at_place(-471.5, 1241)) W.clock = 0 W.seconds(3) check("Bayside: asleep at night", W.them.bed == 0xCFA764BC)
 W.gen, W.blob, W.homes = 212, "v1;on=1;asked=1;over=1;rebuilt=0;home=hotel;back=done;open.hotel=1", { [HOTEL] = true } hidden() W.x, W.y = 1960, 1571 W.seconds(8) check("Y Hotel: left to the title", W.them.holder == 254)
+-- Switched off after the way back: the story may go on to its ending again, and the closed homes' deeds go.
+W.x, W.y, W.z, W.still = 0, 0, 0, nil W.gen, W.blob, W.ask, W.jumped, W.flow = 230, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil, nil, nil W.homes = { [KEYS] = true } W.on, W.flags = {}, {} W.seconds(4)
+W.saves = 0 W.config({ enabled = false }) W.seconds(3) check("off after VCIA: asked where the story should stand", W.ask ~= nil and W.homes[KEYS] == false)
+W.seconds(5) check("off after VCIA: the question stays", W.ask ~= nil) W.ask.on_select(2) W.ask = nil W.seconds(2) check("off after VCIA: on the way to the ending", W.jumped == 0xF729F426)
+W.flow, W.on[LAST] = "completed", true W.seconds(4) check("off after VCIA: at the ending, nothing held", not string.find(W.blob, "back=") and not string.find(W.blob, "held") and W.on[LAST])
+W.seconds(6) check("off after VCIA: saved once more at the ending", W.saves >= 1) local many = W.saves W.seconds(20) check("and not again and again", W.saves == many)
+W.config({ enabled = true }) W.seconds(2)
+-- Going back at once, before the finale was held: it is off offer there all the same, and switching off does not bring it.
+W.gen, W.blob, W.ask, W.jumped, W.flow = 232, "v1;on=1;asked=1;over=1;rebuilt=1;home=motel;back=wanted", nil, nil, nil W.homes, W.on, W.flags = { [TOWER] = true }, { [LAST] = true, [VCIA] = true }, { [preci] = 0x141, [rob] = 0x1C1 } W.seconds(1)
+W.flow = "completed" W.seconds(1) check("back at once: the finale is off", not W.on[LAST] and string.find(W.blob, "back=done") ~= nil) W.homes[HOTEL] = true
+W.config({ enabled = false }) W.seconds(4) check("back at once, then off: only the story's next step", not W.on[LAST] and W.on[VCIA]) W.ask = nil W.config({ enabled = true }) W.seconds(2)
+-- Its file taken away, or switched off in VISE's list, while the game runs.
+W.gen, W.blob, W.ask = 231, "v1;on=1;asked=1;over=1;rebuilt=1;home=motel;back=stay;open.motel=1;shut.tower=1", nil W.homes, W.on, W.flags = { [MOTEL] = true, [TOWER] = false }, { [LAST] = true }, { [preci] = 0x141 } W.seconds(4)
+check("before it goes: the finale held", not W.on[LAST] and W.homes[MOTEL]) W.saves = 0
+W.unload("reload") check("a reload changes nothing", not W.on[LAST] and W.homes[MOTEL] and W.saves == 0)
+W.unload("removed") check("taken away: the finale and the homes are the story's again, and saved", W.on[LAST] and not W.homes[MOTEL] and W.homes[TOWER] == true and W.saves == 1)
+W.seconds(3)
 W.x, W.y, W.z, W.still = 0, 0, 0, nil W.seconds(2)
 check("no unknown calls", next(W.unknown) == nil) for k in W.unknown do print(k) end
+-- The lifts of the Y Hotel.
+W.gen, W.blob, W.ask, W.who = 290, "v1;on=1;asked=1;over=1;rebuilt=0;home=hotel;back=done;open.hotel=1", nil, 0x072B3FF4 W.homes = { [HOTEL] = true } W.x, W.y, W.z = 1960, 1571, 4 W.config({ enabled = true, all = false }) W.seconds(3)
+W.tags[0x6438779E] = true W.seconds(2) check("Y Hotel: near it the lifts go to the suite", not W.tags[0x6438779E] and string.find(W.blob, "mark.lift=1", 1, true) ~= nil)
+W.x = 0 W.seconds(2) check("Y Hotel: away from it the floor is shut as the story had it", W.tags[0x6438779E] == true and not string.find(W.blob, "mark.lift", 1, true))
+W.x = 1960 W.seconds(2) check("Y Hotel: and open again", not W.tags[0x6438779E]) W.gen, W.x = 291, 0 W.blob = string.gsub(W.blob, "open%.hotel=1", "open.hotel=1") W.seconds(3) check("Y Hotel: saved near it, loaded elsewhere: shut", W.tags[0x6438779E] == true)
+W.x = 1960 W.seconds(2) check("Y Hotel: open before the mod goes off", not W.tags[0x6438779E]) W.config({ enabled = false }) W.seconds(3) check("Y Hotel: switched off, the floor is the story's", W.tags[0x6438779E] == true and not string.find(W.blob, "mark.lift", 1, true)) W.ask = nil W.config({ enabled = true })
+W.tags[0x6438779E] = nil W.x = 0 W.seconds(2) check("Y Hotel: a floor the story left open stays open", not W.tags[0x6438779E])
+-- The Penthouse's own lifts, and nobody is shut in upstairs.
+local TOWER, TL = 0xE8E19F36, 0x0A70CF08
+W.gen, W.blob, W.ask = 292, "v1;on=1;asked=1;over=1;rebuilt=0;home=tower;back=done;open.tower=1", nil W.homes = { [TOWER] = true } W.x, W.y, W.z = 0, 0, 4 W.config({ enabled = true, all = false }) W.tags[TL] = true W.seconds(3) check("Penthouse: from afar the lifts are the story's", W.tags[TL] == true)
+W.x, W.y, W.z = -24, -940, 10 W.seconds(2) check("Penthouse: near it the lifts go up", not W.tags[TL] and string.find(W.blob, "mark.towerlift=1", 1, true) ~= nil)
+W.z = 189 W.config({ enabled = false }) W.seconds(3) check("Penthouse: switched off upstairs, the way down stays", not W.tags[TL])
+W.z = 10 W.seconds(3) check("Penthouse: down again, the lifts are the story's", W.tags[TL] == true and not string.find(W.blob, "mark.towerlift", 1, true))
+W.tags[TL] = nil W.x, W.y, W.z = 0, 0, 4 W.ask = nil W.config({ enabled = true })
+-- The homes' doors: open near an open home, the story's again from afar, never shut on somebody inside.
+local HD, BD, MD = "0x82B13E826C872C4B", "0xC9AA803793A5E682", "0xF2E266B20EA2A426"
+W.gen, W.blob, W.ask = 293, "v1;on=1;asked=1;over=1;rebuilt=0;home=hotel;back=done;open.hotel=1", nil W.homes = { [HOTEL] = true } W.x, W.y = 1963, 1581 W.config({ enabled = true, all = false }) W.seconds(3) check("doors: the suite's opens", W.asked[HD])
+W.config({ enabled = false }) W.seconds(3) check("doors: switched off with the player inside: not locked in", W.asked[HD]) W.ask = nil W.x = 2100 W.seconds(2) check("doors: locked again once away", not W.asked[HD])
+W.config({ enabled = true, all = true }) W.seconds(4) for _, d in { { "hotel", HD, 1960, 1571 }, { "bayside", BD, -475, 1232 }, { "motel", MD, -5360, 3480 } } do W.x, W.y = d[3], d[4] W.seconds(3) check("doors: all safehouses, " .. d[1] .. " opens", W.asked[d[2]]) end
+W.x, W.y = 0, 0 W.seconds(3) check("doors: all locked again from afar", next(W.asked) == nil) W.config({ all = false })
+-- Lucia's bed is the title's own with the library, without anything to switch.
+W.gen, W.blob, W.ask = 292, "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", nil W.homes = { [KEYS] = true } W.config({ house = true, extended = true, partner = true }) W.seconds(4) check("bed: the title's own with Key Lento open", W.sent["epilogue_vi:partner"].bed == true)
+W.config({ extended = false }) W.seconds(2) check("bed: ours with Extended Home Life off", W.sent["epilogue_vi:partner"].bed == false) W.config({ extended = true })
 print(if bad == 0 then "ALL OK" else bad .. " WRONG")

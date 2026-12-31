@@ -1,0 +1,114 @@
+name: "Something doesn't work"
+description: A door, a home, a prompt, a crash, or anything else that isn't right
+title: "[home or feature]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time. **One problem per issue**, please, and no story spoilers in the title.
+        Is it [reported already](https://github.com/aeternitas97/epilogue-vi/issues?q=is%3Aissue)? Then add your setup there.
+  - type: input
+    id: version
+    attributes:
+      label: Epilogue VI version
+      description: At the top of its page in VISE Menu
+      placeholder: 0.5.2
+    validations:
+      required: true
+  - type: input
+    id: launcher
+    attributes:
+      label: Launcher and its version
+      placeholder: Tequila 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: vise
+    attributes:
+      label: VISE version
+      placeholder: 1.2.2
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows, Linux, "Linux, a Windows launcher through Proton or Wine"]
+    validations:
+      required: true
+  - type: dropdown
+    id: library
+    attributes:
+      label: Extended Home Life
+      description: The optional library in VISE's plugins folder. PengVIn's package has it built in.
+      options: [Library installed and switched on, Library installed but switched off, No library, "I don't know"]
+    validations:
+      required: true
+  - type: dropdown
+    id: home
+    attributes:
+      label: Which home is it about?
+      multiple: true
+      options: [Key Lento, Starlet Motel, Bayside, Y Hotel, Penthouse, None of them]
+    validations:
+      required: true
+  - type: dropdown
+    id: all
+    attributes:
+      label: Is "All safehouses" on?
+      options: ["No", "Yes"]
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who were you playing?
+      options: [Jason, Lucia, It happens with both]
+    validations:
+      required: true
+  - type: dropdown
+    id: story
+    attributes:
+      label: Your save
+      options: [Story finished with the mod installed, Story finished before I installed the mod, Went back to the days after VCIA Takedown, 'Using "Start after VCIA Takedown"', Something else]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do, and what happened?
+      description: Step by step, from loading the save. Does it happen every time? Also after restarting the game?
+      placeholder: |
+        1. Loaded my save at the Penthouse
+        2. Picked the Y Hotel under "Choose your home" and drove there
+        3. The elevator in the lobby doesn't react, every time
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods you have installed
+      description: Above all those for homes, garages, cars or the story. If you can, try once with only VISE and Epilogue VI.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: vise.log
+      description: |
+        Drag the file in here. Copy it right after the problem, before you start the game again. It is next to your runner's .exe; on PengVIn it is .pengvin/logs/vise.log in your mods folder.
+        Look through it first and remove what you don't want to share, such as your user name in folder names.
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots or a short video
+      description: If it is something one can see

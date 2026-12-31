@@ -8,7 +8,7 @@ local GameUI = require("game_ui")
 local MenuBridge = require("menu_bridge")
 local ListMenu = require("list_menu_helpers")
 
-local VERSION = "0.5.1"
+local VERSION = "0.5.2"
 local SAVE_NAME = "Epilogue VI"
 
 -- ---------------------------------------------------------------- the title's own calls
@@ -186,12 +186,13 @@ local settings = {
     free = vise.storage.get("free") == true, -- Key Lento is rebuilt for nothing
     all = vise.storage.get("all") == true, -- every home is open, not only the picked one
     partner = vise.storage.get("partner") ~= false, -- the other one lives at Key Lento too
+    extended = vise.storage.get("extended") ~= false, -- the title's own home routine, where the library is
     cars = vise.storage.get("cars") ~= false, -- what the player leaves by the home stands there after a load
 }
 -- In the savegame: on (the epilogue runs), held (steps held back, with their old flags), homes
 -- (opened by us), closed (the story's, closed by us), rebuilt (Key Lento paid for), home (the one picked), icons
 -- (homes put on or off the map by us, as they were), back (the way back after the ending: "stay",
--- "going", "done"), wallet and bank (the money from before going back).
+-- "going", "done"; "ahead" and "coming" on the way to the ending again), wallet and bank (the money from before going back).
 type Saved = { on: boolean, asked: boolean, over: boolean, home: string?, rebuilt: boolean, back: string?, wallet: number, bank: number, held: { [string]: number }, homes: { [string]: boolean }, closed: { [string]: boolean }, marks: { [string]: boolean }, icons: { [string]: string }, fed: number? }
 local function fresh(): Saved
     return { on = false, asked = false, over = false, home = nil, rebuilt = false, back = nil, wallet = 0, bank = 0, held = {}, homes = {}, closed = {}, marks = {}, icons = {} }
@@ -440,6 +441,7 @@ end
 
 -- One home at a time, as in the story: the others leave the map. Those the story had open are
 -- noted, and open again when the mod is switched off; their deeds and the marks of the story stay.
+-- (The title refuses to take a deed back: both its calls for it skip property. A deed of a closed home shows nowhere.)
 -- Without a home picked yet, only those opened by us are closed.
 local function close_others(home: Home?)
     if settings.all then
@@ -599,34 +601,47 @@ local function money_back(): boolean
     return saved.wallet == 0 and saved.bank == 0
 end
 
-local function go_back()
+-- Both ways, back to the days after VCIA Takedown and, when the mod is switched off there, on to the ending again.
+local WAYS = {
+    back = { step = STEPS[1], wanted = "wanted", under = "going", failed = "stay", what = "going back",
+        no = "The game would not go back just now. You stay where the story ended." },
+    ahead = { step = STEPS[2], wanted = "ahead", under = "coming", failed = "done", what = "going on to the ending",
+        no = "The game would not go on to the ending just now. Your story stays after VCIA Takedown." },
+}
+-- Once all is put back, the title is asked for one autosave of its own: the savegame is then as if the
+-- mod had never been there, also for somebody who quits without saving.
+local save_soon: number? = nil
+local function keep_it()
+    log("autosave asked for: " .. tostring(call("MISC::_REQUEST_AUTO_SAVE", "->u32")))
+end
+local function set_out(way)
     local wallet, bank = money(WALLET, 0), money(BANK, 0)
     if wallet < 0 or bank < 0 then
-        return tell("going back", "the money can't be read yet")
+        return tell(way.what, "the money can't be read yet")
     end
     -- Asked for again after it failed: what was there the first time still counts.
-    saved.back, saved.wallet, saved.bank = "going", math.max(wallet, saved.wallet), math.max(bank, saved.bank)
+    saved.back, saved.wallet, saved.bank = way.under, math.max(wallet, saved.wallet), math.max(bank, saved.bank)
     remember()
-    local ok, why = vise.story.run_flow(STEPS[1].node)
+    local ok, why = vise.story.run_flow(way.step.node)
     if not ok then
-        saved.back = "wanted"
+        saved.back = way.wanted
         tries += 1
-        tell("going back", "not yet: " .. tostring(why))
+        tell(way.what, "not yet: " .. tostring(why))
         if tries > 60 and money_back() then
-            saved.back = "stay"
-            GameUI.hint("EPILOGUE VI", "The game would not go back just now. You stay where the story ended.", 10)
+            saved.back = way.failed
+            GameUI.hint("EPILOGUE VI", way.no, 10)
         end
         return remember()
     end
-    tell("going back", "asked for")
+    tell(way.what, "asked for")
 end
 
 -- Whether it is still under way. The title may take minutes over it: while it is at work nothing is
 -- given up, and the money stays noted until it is back.
 local going_for = 0
-local function going(): boolean
+local function under_way(way): boolean
     local state = vise.story.flow_status()
-    tell("going back", tostring(state))
+    tell(way.what, tostring(state))
     if state == "queued" or state == "running" then
         going_for = 0
         return true
@@ -634,23 +649,23 @@ local function going(): boolean
     if state == "blocked" or state == "faulted" or state == "unavailable" then
         tries += 1
         if tries <= 5 then
-            saved.back = "wanted"
+            saved.back = way.wanted
             remember()
         elseif money_back() then
-            saved.back = "stay"
+            saved.back = way.failed
             remember()
-            GameUI.hint("EPILOGUE VI", "The game would not go back just now. You stay where the story ended.", 10)
+            GameUI.hint("EPILOGUE VI", way.no, 10)
         end
         return true
     end
-    if not offered(STEPS[1]) then
+    if not offered(way.step) then
         going_for += 1
         if going_for > 180 and money_back() then -- three minutes after the title was done: it will not come
             going_for = 0
-            saved.back = "stay"
+            saved.back = way.failed
             remember()
-            log("the way back did not finish; staying")
-            GameUI.hint("EPILOGUE VI", "The game would not go back. Load your last save; you stay where the story ended.", 10)
+            log(way.what .. " did not finish; staying")
+            GameUI.hint("EPILOGUE VI", way.no .. " Load your last save.", 10)
             return false
         end
         return true -- arrived, but the step is not open yet
@@ -659,8 +674,31 @@ local function going(): boolean
         return true
     end
     going_for = 0
+    -- The title has put its homes in order for that day: those that are open now are the story's own.
+    for _, home in HOMES do
+        if estate_on(home.estate) then
+            saved.homes[home.key] = nil
+        end
+    end
+    saved.closed = {}
+    if way == WAYS.ahead then
+        log("at the ending again")
+        saved.back = nil
+        move_out()
+        save_soon = 4
+        GameUI.hint("EPILOGUE VI", "Your story stands at its ending again, with the last main missions on the map. The game saves within a minute.", 12)
+        return false
+    end
     -- The story no longer waits at its finale, so there is nothing of it to give back: switching off
     -- would put it on the map together with the story's real next step.
+    -- Where the jump came before it was held, it is still on offer: taken off here, without a note.
+    local last = STEPS[2]
+    if offered(last) then
+        call(N.offer, "u64,u64,b->", last.lo, last.hi, false)
+        for _, flag in { ON_OFFER, LISTED } do
+            call(N.flag_off, "u32,i32->", last.name, flag)
+        end
+    end
     saved.held.last = nil
     log("back after VCIA Takedown")
     saved.back = "done"
@@ -708,22 +746,81 @@ for _, detail in { "", "_lod", "_slod" } do
         table.insert(OPEN, name .. detail)
     end
 end
-local MOTEL_DOORS = { "room 06", "reception adjacent door" }
 
--- The flat in Bayside, after Chapter 3: Boobie has it back, his things are in it and the bed is a bare frame.
--- Its doors, and the sets of furniture for how the two lived in it, are from Bayside Safehouse by sjackp.
-local BAYSIDE_DOORS = { "0xB8C1F5FF1560638C", "0xC9AA803793A5E682", "0x2D99B0B940E953BA", "0x6812AB5A722AB8AD", "0x61A00594BE24B6DF" }
-local LIVED_IN, HIS = 0x18C98709, { 0xC309302B, 0xAE090E6E } -- tidy and lived in; Boobie's things, the bare bed
-local BEDS = { 0x3237D563, 0x95E49CC3, 0x1423A900, 0x49409B05 } -- the same bed made up in four ways
-local function unlock(home: string, doors: { string })
-    for _, id in doors do
-        local door = call("OBJECT::_GET_DOOR_FROM_HASH", "u64->h", id)
-        if door ~= nil and vise.native.handle_valid(door) and call("OBJECT::_IS_LOCKED_DOOR", "h->b", door) == true then
+-- The doors of the homes, by the title's own numbers. After its chapter the title locks a home's front door
+-- for good; asked to, it opens it, and once the request is withdrawn the door is as the story has it.
+local DOORS = {
+    motel = { "0xF2E266B20EA2A426" }, -- the room's
+    hotel = { "0x82B13E826C872C4B" }, -- the suite's, on the 7th floor
+    -- The flat's, from Bayside Safehouse by sjackp.
+    bayside = { "0xB8C1F5FF1560638C", "0xC9AA803793A5E682", "0x2D99B0B940E953BA", "0x6812AB5A722AB8AD", "0x61A00594BE24B6DF" },
+    tower = { -- on the two floors of the Penthouse
+        "0xE668A0EB16B31306", "0x4FAD4570494A3818", "0xCA9EED8BE2957A57",
+        "0x7E8FF577CB4A4523", "0x27525D93C68A46F5", "0x4B98347EBDF3CA68", "0x8107FFED74FDCADF", "0xC4B460A5F03392E6",
+        "0xF65681F98C4C2D2C", "0xC71B6C42B6D7EDCA", "0xACC3A934F9A3AF2E", "0x7164A3767986F287", "0x83E0FF7A07187BBA",
+    },
+}
+local asked: { [string]: boolean } = {} -- the doors with a request of ours
+local function unlock(home: string)
+    for _, id in DOORS[home] do
+        if call("OBJECT::_IS_LOCKED_DOOR", "u64->b", id) == true then
             call("OBJECT::_REQUEST_SET_DOOR_FLAGS", "u64,b,i32,i32,i32->", id, true, 1, 0, 0)
-            log(home .. ": unlocked " .. id)
+            if not asked[id] then
+                asked[id] = true
+                log(home .. ": unlocked " .. id)
+            end
         end
     end
 end
+local function lock_again(home: string)
+    for _, id in DOORS[home] do
+        if asked[id] then
+            asked[id] = nil
+            call("OBJECT::_CLEAR_DOOR_FLAGS_REQUEST", "u64,b->", id, true)
+            log(home .. ": the story's again: " .. id)
+        end
+    end
+end
+
+-- The lifts. After Chapter 4 the title closes the suite's floor of the Y Hotel to them, and with nowhere left to
+-- go they are not even offered in the lobby. That it is this floor was learnt from Y Hotel Safehouse by sjackp.
+-- At the ending the Penthouse's own pair in the lobby stops below its floors in the same way.
+local LIFTS = {
+    hotel = { shut = 0x6438779E, note = "lift", x = 1960.4, y = 1571.3, up = 20 },
+    tower = { shut = 0x0A70CF08, note = "towerlift", x = -28.6, y = -939.3, up = 100 },
+}
+-- Nobody is shut in upstairs: then the lifts wait until the player is down again.
+local function upstairs(home: string): boolean
+    local one = LIFTS[home]
+    local ped = call("PLAYER::PLAYER_PED_ID", "->h")
+    if ped == nil or not vise.native.handle_valid(ped) then
+        return false
+    end
+    local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+    return ok and type(x) == "number" and z > one.up and math.abs(x - one.x) < 90 and math.abs(y - one.y) < 90
+end
+local function lift(home: string, open: boolean)
+    local shut, note = LIFTS[home].shut, LIFTS[home].note
+    if open and tag(shut) then
+        call(N.mark_off, "u32->", shut)
+        saved.marks[note] = true
+        remember()
+        log(home .. ": the lifts go all the way up")
+    elseif not open and saved.marks[note] and not upstairs(home) then
+        local block = buffer.create(64)
+        call("MISC::_CONDITION_GET_DATA", "u32,buf->", shut, block)
+        buffer.writeu32(block, 0, shut)
+        call(N.mark_on, "buf->", block)
+        saved.marks[note] = nil
+        remember()
+        log(home .. ": the lifts are the story's again")
+    end
+end
+
+-- The flat in Bayside, after Chapter 3: Boobie has it back, his things are in it and the bed is a bare frame.
+-- The sets of furniture for how the two lived in it are from Bayside Safehouse by sjackp.
+local LIVED_IN, HIS = 0x18C98709, { 0xC309302B, 0xAE090E6E } -- tidy and lived in; Boobie's things, the bare bed
+local BEDS = { 0x3237D563, 0x95E49CC3, 0x1423A900, 0x49409B05 } -- the same bed made up in four ways
 -- Changed only while nobody is in there to see it. True once it is as asked.
 local his_again = false -- the flat is still to be Boobie's again
 local ours_now = false -- it was furnished for the two and is not given back yet
@@ -828,13 +925,7 @@ local LOOKS = {
         stay = function()
             pieces(BOARDED, false)
             pieces(OPEN, true)
-            for _, name in MOTEL_DOORS do
-                local door = call("OBJECT::_GET_DOOR_FROM_HASH", "u64->h", vise.mm3_64(name))
-                if door ~= nil and vise.native.handle_valid(door) and call("OBJECT::_IS_LOCKED_DOOR", "h->b", door) == true then
-                    call("OBJECT::_SET_DOOR_LOCK_STATE", "h,b->", door, false)
-                    log("motel: unlocked " .. name)
-                end
-            end
+            unlock("motel")
         end,
         go = function()
             table.clear(tries_of)
@@ -846,8 +937,28 @@ local LOOKS = {
         x = -475.0, y = 1232.1,
         wanted = function() return estate_on(0x33D5374F) end,
         come = function() told["the flat"] = nil end,
-        stay = function() unlock("bayside", BAYSIDE_DOORS) end,
+        stay = function() unlock("bayside") end,
         go = function() end, -- not by walking away: see looks()
+    },
+    hotel = {
+        x = 1960.4, y = 1571.3,
+        wanted = function() return estate_on(0x23901020) end,
+        come = function() end,
+        stay = function()
+            lift("hotel", true)
+            unlock("hotel")
+        end,
+        go = function() end, -- see looks()
+    },
+    tower = {
+        x = -28.6, y = -939.3,
+        wanted = function() return estate_on(0xE8E19F36) end,
+        come = function() end,
+        stay = function()
+            lift("tower", true)
+            unlock("tower")
+        end,
+        go = function() end,
     },
 }
 -- ---------------------------------------------------------------- Dolores' tank at Key Lento
@@ -911,7 +1022,7 @@ local function thing(model: any, x: number, y: number, z: number, news: string):
 end
 local Tank = {}
 do
-    local X, Y, Z = -2349.62, -5529.63, 6.72
+    local X, Y, Z = -2349.593, -5529.572, 6.732 -- where the title has it in Chapter 1
     local tank = thing(vise.mm3_64("prop_am_tank_reptile_01b"), X, Y, Z, "Dolores has her tank")
     local mouse = thing(vise.mm3_64("prop_am_cs_snake_terrarium_mouse_01a"), X, Y - 0.32, Z + 0.08, "Dolores is fed")
     local prompt: any = nil
@@ -992,8 +1103,13 @@ local function looks()
             look.go()
         end
         near[key] = now
+        if not now and LIFTS[key] then
+            lift(key, false)
+        end
         if now then
             look.stay()
+        elseif away > 80 and DOORS[key] then -- never with the player still inside
+            lock_again(key)
         end
     end
     -- Also from afar: before it is loaded the flat can always be changed.
@@ -1026,11 +1142,13 @@ local function flat_first()
 end
 
 -- ---------------------------------------------------------------- Lucia's bed at Key Lento
+-- With the library this is the title's own bed for her too (see there). By the script alone:
 -- The title offers REST at this bed to Jason alone. For Lucia the same is done with the title's own
 -- functions, on her own side by the wall: the place beside it is Jason's. She lies down and gets up
 -- while the picture is dark, so she never climbs over him. The clock moves on, and she wakes rested.
 -- The motel and the others have a bed for her, so this one is all there is to do.
 local Bed = {}
+local bed_by_title = false -- the library has the title's own REST ask for her
 do
     local LUCIA = 0xD058819F
     local REST, SLEEP = 0xB83C2322, 0xA5EF17D5 -- how one lies in this bed, awake and asleep
@@ -1201,6 +1319,86 @@ do
         return ped, (x - X) ^ 2 + (y - Y) ^ 2 < REACH ^ 2 and math.abs(z - Z) < 1.2
     end
 
+    -- Where the title's own is wanted for her: the library is asked for it.
+    function Bed.title(): boolean
+        return settings.enabled and settings.extended and saved.on and estate_on(0x4FDF20E8) == true
+    end
+
+    -- The title's own scene has her come and go on her side of the bed. At Key Lento there is the wall: she
+    -- would pass through it and stand on the porch. So the picture is dark meanwhile, and she gets up beside it.
+    local VEIL = vise.joaat("epiloguevi_veil")
+    local phase: "up" | "in" | "lies" | "out" = "up"
+    local phase_for, looked, last_y, veiled, in_room = 0, 0, nil :: number?, false, 9 -- in_room: seconds since
+    local function veil(on: boolean)
+        if on and not veiled then
+            call("CAMERA::_INITIATE_SCREEN_FADE_OUT", "u32,i32,i32,i32,i32,b,i32,i32->", VEIL, 150, 0, 0, 0, false, 0, 0)
+        elseif veiled and not on then
+            call("CAMERA::_REVOKE_SCREEN_FADE_OUT", "u32,i32,i32->", VEIL, 500, 0)
+        end
+        veiled = on
+    end
+    function Bed.unveil() veil(false) end
+    local function enter(next_phase)
+        phase, phase_for = next_phase, 0
+        log("bed: the title's own: " .. next_phase)
+    end
+    function Bed.watch(step: number)
+        looked += step
+        if looked < 0.05 then
+            return
+        end
+        local since_look = looked
+        phase_for += looked
+        looked = 0
+        local ped = if near.keylento and (bed_by_title or phase ~= "up") then player() else nil
+        local x, y, z
+        if ped and call("PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0) == LUCIA then
+            local ok, a, b, c = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", ped, true)
+            if ok and type(a) == "number" and type(b) == "number" and type(c) == "number" and math.abs(a + 2353.2) < 1.6 and math.abs(b + 5535.2) < 2.6 and math.abs(c - 6.8) < 1 then
+                x, y, z = a, b, c
+            end
+        end
+        local before = last_y
+        last_y = y
+        if x == nil or ped == nil then -- away from it, a load, a switch
+            if phase ~= "up" then
+                enter("up")
+            end
+            return veil(false)
+        end
+        in_room = if y > -5535.2 then 0 else in_room + since_look
+        if phase == "up" then
+            -- From the room to the far side of the bed within a second: nobody walks like that.
+            if stage == "away" and in_room > 0 and in_room < 1 and y < -5535.8 then
+                veil(true)
+                enter("in")
+            end
+        elseif phase == "in" then
+            if z < 6.66 and phase_for > 0.5 then
+                enter("lies")
+                veil(false)
+            elseif phase_for > 7 then
+                enter("up")
+                veil(false)
+            end
+        elseif phase == "lies" then -- asleep she stays on this side of 5536.1 as well
+            if y < -5536.1 then
+                veil(true)
+                enter("out")
+            elseif in_room == 0 then
+                enter("up")
+            end
+        elseif phase == "out" then
+            if phase_for > 1 and y < -5536.4 and before and math.abs(y - before) < 0.002 or phase_for > 6 then
+                if y < -5536.1 then
+                    rise(ped)
+                end
+                enter("up")
+                veil(false)
+            end
+        end
+    end
+
     function Bed.update(step: number)
         spent += step
         since += step
@@ -1212,10 +1410,13 @@ do
             return
         end
         local ped, close = here()
-        if ped == nil or not close then
+        if ped == nil or not close or (stage == "offer" and bed_by_title and settings.extended) then
             return Bed.stop()
         end
         if stage == "away" then
+            if bed_by_title and settings.extended then
+                return tell("bed", "the title's own")
+            end
             if not asking and spent > 1 and free(ped) then
                 -- On the bed itself, so it is in the picture wherever she stands.
                 local made, why = GameUI.prompt_at(-2353.2, -5535.1, 6.8, "REST", function()
@@ -1365,36 +1566,50 @@ do
         local number = if call("DECORATOR::DECOR_EXIST_ON", "h,u32->b", h, NUMBER) == true then call("DECORATOR::DECOR_GET_INT", "h,u32->u32", h, NUMBER) else nil
         return if type(number) == "number" and number ~= 0 then number else nil
     end
-    local function own(number: number?): (boolean, boolean)
-        if number == nil then
-            return false, false
-        end
+    -- The owned cars by their number, and whether each is that one car; nil when it cannot be told. Read in
+    -- blocks: a read may have 4096 bytes, which is 30 records or the marks of a thousand.
+    local ROW = 0x88
+    local function garage(): { [number]: boolean }?
         local base = call("VISE::_GAME_IMAGE_BASE", "->u64")
         base = if type(base) == "string" then tonumber(base) else base
         if type(base) ~= "number" or base < 65536 then
-            return true, false
+            return nil
         end
         local function u64(b: buffer, at: number): number
             return buffer.readu32(b, at + 4) * 4294967296 + buffer.readu32(b, at)
         end
-        local ok, found, active = pcall(function(): (boolean, boolean)
+        local ok, all = pcall(function(): { [number]: boolean }?
             local pool = vise.memory.read(u64(vise.memory.read(base + POOL, 8), 0), 0x34)
-            local rows, count, marks, used = u64(pool, 0), buffer.readu32(pool, 0xC), u64(pool, 0x28), buffer.readu32(pool, 0x30)
+            local rows, count, used = u64(pool, 0), buffer.readu32(pool, 0xC), buffer.readu32(pool, 0x30)
             if used == 0 or count > 1000 then
-                return true, false
+                return nil
+            elseif count == 0 then
+                return {}
             end
-            for i = 0, count - 1 do
-                if bit32.band(buffer.readu32(vise.memory.read(marks + i * 4, 4), 0), used) == used then
-                    local row = vise.memory.read(rows + i * 0x88 + 0x58, 8)
-                    if buffer.readu32(row, 4) == number then
-                        local who = buffer.readu32(row, 0)
-                        return true, who == 0xD058819F or who == 0x072B3FF4
+            local marks = vise.memory.read(u64(pool, 0x28), count * 4)
+            local list: { [number]: boolean } = {}
+            for first = 0, count - 1, 30 do
+                local n = math.min(30, count - first)
+                local block: buffer? = nil
+                for i = 0, n - 1 do
+                    if bit32.band(buffer.readu32(marks, (first + i) * 4), used) == used then
+                        local b = block or vise.memory.read(rows + first * ROW, n * ROW)
+                        block = b
+                        local who = buffer.readu32(b, i * ROW + 0x58)
+                        list[buffer.readu32(b, i * ROW + 0x5C)] = who == 0xD058819F or who == 0x072B3FF4
                     end
                 end
             end
-            return false, false
+            return list
         end)
-        return not ok or found, ok and active
+        return if ok then all else nil
+    end
+    local function own(number: number?): boolean
+        if number == nil then
+            return false
+        end
+        local all = garage()
+        return all == nil or all[number] ~= nil
     end
     -- Boats, aircraft and trains are not parked.
     local by_land: { [string]: boolean } = {}
@@ -1649,7 +1864,7 @@ do
         end
         car.home, car.model, car.x, car.y, car.z, car.h, car.used = home, model, x, y, z, heading, true
         car.handle, car.number, car.back = h, number or car.number, nil
-        car.own = (own(car.number))
+        car.own = own(car.number)
         car.items = if car.own then nil else items_on(h) or car.items -- the title keeps the parts of an owned one
         local here: { Car } = {}
         for _, other in table.clone(cars) do
@@ -1970,9 +2185,10 @@ do
                 by_number[number] = h
             end
         end
+        local all = garage()
         for _, car in waiting do
             local h = by_number[car.number or 0]
-            local _, active = own(car.number)
+            local active = all ~= nil and all[car.number or 0] == true
             if not active then -- put into a garage, or another one was sent for; at the very first the list may not be there yet
                 car.back = if early > 5 then nil else car.back
             elseif h and put_back(car, h, x, y) then
@@ -2055,10 +2271,10 @@ end
 -- three chapters they live together: in the evening, at night and in the morning the other one is at
 -- home and goes about it, on the title's own places there. How the title is asked for them, and the
 -- places at Key Lento, are from Keys to the Keys by fb6cujo.
--- With the library the title's own routine for these homes can run (by_title). It gives only Lucia
--- something to do; when she is the player, Jason just stands there, so then it is always this one.
+-- With the library (by_title) and "Extended Home Life" the title's own routine for these homes runs. It gives only Lucia
+-- something to do; when she is the player it holds Jason but lets him just stand there, so then he gets the places from here.
 local Partner = {}
-local by_title = false
+local by_title, library = false, false
 do
     local LUCIA, JASON = 0xD058819F, 0x072B3FF4
     local HOLD = 0x12 -- how strongly they are held: above the story's keeping away, below its missions
@@ -2114,7 +2330,7 @@ do
             },
         },
     }
-    local held: { who: number, thread: number, key: string, place: Place, home: boolean, since: number, left: number, spot: number, asleep: boolean, put: boolean }? = nil
+    local held: { who: number, thread: number, key: string, place: Place, home: boolean, since: number, left: number, spot: number, asleep: boolean, put: boolean, titled: boolean? }? = nil
 
     local function person(who: number): any
         local one = call("PERSCHAR::_QUERY_PERSCHAR_INDEX_FROM_HASH", "u32->h", who)
@@ -2209,6 +2425,9 @@ do
             return
         end
         held = nil
+        if h.titled then -- the title's all along
+            return
+        end
         local one = person(h.who)
         if one and call("PERSCHAR::_DOES_THREAD_OWN_PERSCHAR", "h,u32,i32->b", one, h.thread, HOLD) == true then
             local gone = call("PERSCHAR::_RELEASE_PERSCHAR_OWNERSHIP", "h,u32,i32,b,i32->b", one, h.thread, HOLD, false, 0xFF)
@@ -2218,9 +2437,42 @@ do
         end
     end
 
-    -- Whether the title's own routine is of use: it keeps Jason from the script but gives him nothing to do.
-    function Partner.title(): boolean
-        return call("PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0) ~= LUCIA
+    -- Whether the title has him at home, and not out with her or in a mission: how strongly he is held tells.
+    local function at_home_by_title(who: number): boolean
+        local one = person(who)
+        local thread, strength = buffer.create(16), buffer.create(16)
+        if one == nil or not pcall(vise.native.call, "PERSCHAR::_GET_OWNING_THREAD_OF_PERSCHAR", "h,buf,buf->", one, thread, strength) then
+            return false
+        end
+        return buffer.readu32(thread, 0) ~= 0 and buffer.readu32(strength, 0) == HOLD
+    end
+
+    -- Jason, held by the title: only what he does comes from here. Not while she is next to him: then they may be talking.
+    local function lively(place: Place, key: string)
+        local h, ped = held, body(JASON)
+        local mx, my = where(call("PLAYER::PLAYER_PED_ID", "->h"))
+        local x, y = nil, 0
+        if ped then
+            x, y = where(ped)
+        end
+        if ped == nil or mx == nil or x == nil or math.sqrt((x - place.x) ^ 2 + (y - place.y) ^ 2) > 40 or not at_home_by_title(JASON) then
+            held = nil
+            return
+        end
+        if h == nil then
+            log("partner: the title has him at home, he gets something to do")
+            h = { who = JASON, thread = 0, key = key, place = place, home = true, since = clock, left = 3, spot = math.random(#place.spots), asleep = false, put = false, titled = true }
+            held = h
+        end
+        h.left -= 1
+        local hour = call("CLOCK::GET_CLOCK_HOURS", "->i32") or 12
+        local night, bed = hour >= 23 or hour < 8, place.beds[JASON]
+        if (h.asleep and (night or (h.put and not unseen(ped, bed)))) or math.sqrt((mx - x) ^ 2 + (my - y) ^ 2) < 2.5 then
+            return
+        end
+        if h.left <= 0 or h.asleep or (night and bed and ((bed.walk and point(bed) ~= nil) or unseen(ped, bed))) then
+            go(ped, false)
+        end
     end
 
     -- Once a second: at = whether the epilogue runs and the player is near the home that was picked.
@@ -2230,10 +2482,21 @@ do
         if h and h.who ~= who then
             return Partner.stop("the player is them now")
         end
-        if by_title and who == LUCIA then
-            return Partner.stop("the title does it")
-        end
         local place = if saved.home then PLACES[saved.home] else nil
+        if by_title and settings.extended then
+            if h and not h.titled then
+                Partner.stop("the title does it")
+            elseif who == JASON and at and settings.partner and place and not vise.story.is_mission_active()
+                and call("STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS", "->b") ~= true then
+                lively(place, saved.home :: string)
+            else
+                held = nil
+            end
+            return
+        end
+        if h and h.titled then
+            held, h = nil, nil
+        end
         if not (at and settings.partner and place) or (h and h.key ~= saved.home) then
             return Partner.stop("not at home")
         end
@@ -2406,6 +2669,8 @@ local function keep_homes()
     end
 end
 
+local asking_ahead: number? = nil -- the savegame of the one question that is asked although the mod is switched off
+local ahead_later: number? = nil -- the same, before it is asked
 -- All of ours is taken back: the missions are on offer again, the homes as the story has them.
 local function rest(why: string)
     if not saved.on and next(saved.held) == nil then
@@ -2415,8 +2680,12 @@ local function rest(why: string)
         give_back(step)
     end
     move_out()
+    for home in LIFTS do
+        lift(home, false)
+    end
     saved.on = false
     remember()
+    save_soon = 4
     GameUI.hint("EPILOGUE VI", why, 8)
 end
 
@@ -2435,17 +2704,29 @@ local function second()
         return tell("waiting for", "the end of a mission")
     end
     tell("waiting for", "nothing")
+    if save_soon and not saved.on and saved.back ~= "going" and saved.back ~= "coming" then
+        save_soon -= 1
+        if save_soon <= 0 then
+            save_soon = nil
+            keep_it()
+        end
+    else
+        save_soon = nil -- switched on again meanwhile
+    end
     local state = {}
     for _, home in HOMES do
         table.insert(state, string.format("%s %s/%s", home.key, if estate_on(home.estate) then "on" else "off", tostring(owns(home))))
     end
     tell("homes, on or off / deed", table.concat(state, ", "))
     -- Also when just switched off: what is to be given back depends on where the story arrives.
-    if saved.back == "going" and going() then
+    if saved.back == "going" and under_way(WAYS.back) or saved.back == "coming" and under_way(WAYS.ahead) then
         return
     end
+    if saved.back == "ahead" then
+        return set_out(WAYS.ahead)
+    end
     if not settings.enabled then
-        if asking then -- its answer would still be acted on
+        if asking and asking_ahead ~= generation then -- its answer would still be acted on
             GameUI.close_menu()
             asking = false
         end
@@ -2454,8 +2735,30 @@ local function second()
             saved.back = "stay"
             remember()
         end
-        rest("Switched off: the last main missions are back on the map.")
+        local was_back = saved.on and saved.back == "done"
+        rest(if was_back then "Switched off: the story's next mission is back on the map. The game saves within a minute." else "Switched off: the last main missions are back on the map. The game saves within a minute.")
+        if was_back then
+            ahead_later = generation
+        end
+        if ahead_later == generation and not asking and walked() then -- as every question: not in the scene after a jump
+            ahead_later, asking_ahead = nil, generation
+            question("Your story went back to the days after VCIA Takedown. Where should it stand without the epilogue?", {
+                { label = "Here: I play the last missions again" },
+                { label = "At the ending, as before", act = function()
+                    asking_ahead, saved.back, tries = nil, "ahead", 0
+                    remember()
+                end },
+            }, function() asking_ahead = nil end)
+        end
         return looks()
+    end
+    ahead_later = nil
+    if asking_ahead then -- switched on again meanwhile
+        asking_ahead = nil
+        if asking then
+            GameUI.close_menu()
+            asking = false
+        end
     end
     if new_story() then
         return
@@ -2506,7 +2809,7 @@ local function second()
     end
     want_back = false
     if saved.back == "wanted" then
-        return go_back()
+        return set_out(WAYS.back)
     end
     -- Only the early start held the story, and it is off again.
     if not (settings.early or over or saved.back == "done") and (saved.on or next(saved.held) ~= nil) then
@@ -2557,7 +2860,7 @@ end
 local bridge = MenuBridge.new()
 local own_page = false -- PengVIn's version has these switches on a page of its own, too
 local page = bridge:add_menu("epilogue_vi", "Epilogue VI", "Life after purgatory " .. VERSION)
-local function set(what: "enabled" | "early" | "free" | "all" | "partner" | "cars", on: boolean)
+local function set(what: "enabled" | "early" | "free" | "all" | "partner" | "extended" | "cars", on: boolean)
     if settings[what] ~= on then
         settings[what] = on
         vise.storage.set(what, on)
@@ -2586,6 +2889,14 @@ page:add_toggle("partner", "Partner at home", "On: your partner lives with you a
         GameUI.hint("EPILOGUE VI", "On PengVIn, switch Partner at home off on the mod's own settings page as well.", 8)
     end
 end)
+page:add_toggle("extended", "Extended Home Life", "On: at Key Lento, the motel and Bayside your partner has the game's own routine, with Head out and more, whichever of the two you play. Needs the mod's library. Off: the script's simpler version.", settings.extended, function(on)
+    set("extended", on)
+    if own_page then
+        GameUI.hint("EPILOGUE VI", "On PengVIn, switch Extended Home Life on or off on the mod's own settings page as well.", 8)
+    elseif on and not by_title then
+        GameUI.hint("EPILOGUE VI", "Extended Home Life needs the mod's library, and it isn't there. Your partner has the simpler version.", 8)
+    end
+end)
 page:add_toggle("cars", "Cars at home", "On: a car you leave at your home stands there again after loading. Off: the game does as it likes with them.", settings.cars, function(on)
     set("cars", on)
 end)
@@ -2601,8 +2912,8 @@ bridge:sync(true)
 -- For launchers with a settings page of their own. Such a page is sent whole at every start (page =
 -- true): only what was changed there since the last time counts, or it would undo this menu's.
 local revision = nil
-local PAGE = { enabled = true, early = false, free = false, all = false, partner = true, cars = true }
-local function from_page(config, what: "enabled" | "early" | "free" | "all" | "partner" | "cars")
+local PAGE = { enabled = true, early = false, free = false, all = false, partner = true, extended = true, cars = true }
+local function from_page(config, what: "enabled" | "early" | "free" | "all" | "partner" | "extended" | "cars")
     local on = config[what]
     if type(on) ~= "boolean" then
         return
@@ -2621,8 +2932,11 @@ local function from_page(config, what: "enabled" | "early" | "free" | "all" | "p
 end
 vise.events.on("epilogue_vi:config", function(config)
     if type(config) == "table" and type(config.house) == "boolean" then
-        by_title = config.house
-        own_page = config.page == true
+        by_title, library = config.house, true
+        bed_by_title = config.bed == true
+    end
+    if type(config) == "table" and config.page == true then
+        own_page = true
     end
     if type(config) == "table" and (config.rev == nil or config.rev ~= revision) then
         revision = config.rev
@@ -2631,6 +2945,7 @@ vise.events.on("epilogue_vi:config", function(config)
         from_page(config, "free")
         from_page(config, "all")
         from_page(config, "partner")
+        from_page(config, "extended")
         from_page(config, "cars")
         for _, home in HOMES do
             if config.home == home.key then
@@ -2693,6 +3008,15 @@ local function cars()
     Parking.second(home, true, x, y, z)
 end
 
+-- So the library knows when to work, and rests once this is gone. Said also before it was heard of: it may
+-- have spoken first, when nobody was listening yet, and a savegame that begins at home has no time to lose.
+local function tell_library()
+    vise.events.emit("epilogue_vi:partner", {
+        on = (by_title or not library) and settings.enabled and settings.partner and settings.extended and saved.on,
+        bed = Bed.title(),
+    })
+end
+
 local since, synced, dark_for = 0, 0, 0
 vise.on_tick(function(dt: number)
     local step = if dt > 0 and dt < 0.25 then dt else 1 / 60
@@ -2700,6 +3024,7 @@ vise.on_tick(function(dt: number)
     GameUI.update()
     in_step(step)
     if vise.native.available() then
+        Bed.watch(step)
         Bed.update(step)
     end
     bridge:poll()
@@ -2714,20 +3039,33 @@ vise.on_tick(function(dt: number)
         dark_for = 0
         if call(N.faded_in, "->b") ~= true and recall() then
             flat_first()
+            tell_library() -- before the house is there: whose the bed is, is settled as it loads
         end
     end
     if since >= 1 and vise.native.available() then
         since = 0
         second()
         Partner.second(settings.enabled and saved.on and saved.home ~= nil and near[saved.home] == true)
-        if by_title then -- so the library knows when to work, and rests once this is gone
-            vise.events.emit("epilogue_vi:partner", { on = settings.enabled and settings.partner and saved.on and Partner.title() })
-        end
+        tell_library()
         cars()
     end
 end)
 if vise.on_unload then
-    vise.on_unload(function()
+    vise.on_unload(function(reason)
+        -- Switched off in VISE's own list, or its file taken away while the game runs: the last chance to put it all back.
+        if reason == "removed" and vise.native.available() then
+            local was_on = saved.on
+            rest("Epilogue VI is gone: the main missions are back on the map. The game saves within a minute.")
+            if was_on then
+                keep_it()
+            end
+        end
+        if reason ~= "removed" then -- loaded anew: the next one asks again
+            for key in DOORS do
+                lock_again(key)
+            end
+        end
+        Bed.unveil()
         Bed.stop()
         Partner.stop()
         Tank.second(false)

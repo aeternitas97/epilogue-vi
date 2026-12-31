@@ -1,0 +1,11 @@
+OPTIONAL: Extended Home Life for Epilogue VI
+
+The mod works without these files. With one of them, your partner has the game's own
+home life at Key Lento, the motel and Bayside, with "Head out" and the heart.
+
+Windows, Proton or Wine:   epilogue_vi_home.asi
+Native Linux runners:      epilogue_vi_home.so
+PengVIn's own package:     neither, it is built in
+
+Close the game and copy the one file into VISE's "plugins" folder.
+Where that is, and how to build it yourself: library/README.md

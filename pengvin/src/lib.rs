@@ -1,14 +1,12 @@
 //! Epilogue VI for PengVIn: hands `scripts/epilogue_vi.luau`, where all of the mod is, to VISE and
-//! passes the settings page's switches on to it.
+//! passes the settings page's switches on to it. `library/epilogue_vi_home.cpp`, the same optional library
+//! that other launchers load as a file of its own, is built in and handed to VISE as a plugin.
 
-mod headout;
-mod house;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use house::House;
 use pengvin_mod::config::ConfigId;
 use pengvin_mod::events::EVENT_EXCLUDE_SELF;
 use pengvin_mod::{Host, NativeMod, Utf8, declare_mod};
@@ -16,7 +14,15 @@ use pengvin_mod::{Host, NativeMod, Utf8, declare_mod};
 /// VISE sends this once it can take scripts, and again after it starts anew.
 const TOPIC_READY: &str = "vise:ready";
 const TOPIC_REGISTER_SCRIPTS: &str = "vise:register_scripts";
+const TOPIC_REGISTER_PLUGIN: &str = "vise:register_plugin";
 const TOPIC_VISE_EMIT_EVENT: &str = "vise:emit_event";
+
+// The library's two entries, as VISE knows them. Only their addresses are used here.
+unsafe extern "C" {
+    fn vise_plugin_init();
+    fn vise_plugin_shutdown();
+}
+
 /// Seconds after which the settings are sent again, for a script that was loaded anew.
 const AGAIN: f64 = 2.0;
 
@@ -29,9 +35,9 @@ struct Settings {
     free: bool,
     all: bool,
     partner: bool,
+    extended: bool,
     cars: bool,
     since: f64,
-    looked: f64,
 }
 
 /// `text` as it goes between the quotes of a JSON string.
@@ -51,7 +57,6 @@ struct Epilogue {
     host: Host,
     settings: Mutex<Settings>,
     ready: AtomicU64,
-    house: House,
 }
 
 impl Epilogue {
@@ -62,8 +67,8 @@ impl Epilogue {
         settings.since = AGAIN;
     }
 
-    /// Tells VISE where the script is. It takes each folder only once, however often it is told.
-    fn offer_script(&self) {
+    /// Tells VISE where the script and the library are. It takes each only once, however often it is told.
+    fn offer(&self) {
         let dir = std::path::Path::new(self.host.mod_dir()).join("scripts");
         let payload = format!(
             r#"{{"name":"epilogue-vi","dir":"{}"}}"#,
@@ -73,19 +78,29 @@ impl Epilogue {
             .host
             .events()
             .emit(TOPIC_REGISTER_SCRIPTS, &payload, EVENT_EXCLUDE_SELF);
+        let payload = format!(
+            r#"{{"name":"epilogue-vi-home","dir":"{}","init":"{:#x}","shutdown":"{:#x}"}}"#,
+            escaped(self.host.mod_dir()),
+            vise_plugin_init as *const () as usize,
+            vise_plugin_shutdown as *const () as usize
+        );
+        let _ = self
+            .host
+            .events()
+            .emit(TOPIC_REGISTER_PLUGIN, &payload, EVENT_EXCLUDE_SELF);
     }
 
     fn send(&self, settings: &Settings) {
         let payload = format!(
-            r#"{{"name":"epilogue_vi:config","payload":{{"rev":{},"page":true,"enabled":{},"early":{},"free":{},"all":{},"partner":{},"cars":{},"house":{}}}}}"#,
+            r#"{{"name":"epilogue_vi:config","payload":{{"rev":{},"page":true,"enabled":{},"early":{},"free":{},"all":{},"partner":{},"extended":{},"cars":{}}}}}"#,
             settings.rev,
             settings.enabled,
             settings.early,
             settings.free,
             settings.all,
             settings.partner,
-            settings.cars,
-            !self.house.failed()
+            settings.extended,
+            settings.cars
         );
         let _ = self
             .host
@@ -129,6 +144,13 @@ unsafe extern "C" fn on_partner(user: usize, _id: ConfigId, value: bool) {
     }));
 }
 
+unsafe extern "C" fn on_extended(user: usize, _id: ConfigId, value: bool) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: as in `on_enabled`.
+        unsafe { &*(user as *const Epilogue) }.change(|s| s.extended = value);
+    }));
+}
+
 unsafe extern "C" fn on_cars(user: usize, _id: ConfigId, value: bool) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: as in `on_enabled`.
@@ -140,7 +162,7 @@ unsafe extern "C" fn on_vise_ready(user: usize, _name: Utf8, _payload: Utf8) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: as in `on_enabled`; it is unsubscribed before the mod goes.
         let this = unsafe { &*(user as *const Epilogue) };
-        this.offer_script();
+        this.offer();
         if let Ok(settings) = this.settings.try_lock() {
             this.send(&settings);
         }
@@ -155,11 +177,11 @@ impl NativeMod for Epilogue {
                 rev: 1,
                 enabled: true,
                 partner: true,
+                extended: true,
                 cars: true,
                 ..Settings::default()
             }),
             ready: AtomicU64::new(0),
-            house: House::new(host),
         })
     }
 
@@ -201,9 +223,17 @@ impl NativeMod for Epilogue {
         let partner = config.register_bool(
             "partner",
             "Partner at home",
-            "On: your partner lives with you in the home you picked and goes about it as in the story.",
+            "On: your partner lives with you at Key Lento, the motel and Bayside. Off: they stay away. The newer homes are the title's own.",
             true,
             Some(on_partner),
+            user,
+        );
+        let extended = config.register_bool(
+            "extended",
+            "Extended Home Life",
+            "On: at Key Lento, the motel and Bayside your partner has the title's own routine, with Head out and more, whichever of the two you play. Off: a simpler version.",
+            true,
+            Some(on_extended),
             user,
         );
         let cars = config.register_bool(
@@ -220,9 +250,10 @@ impl NativeMod for Epilogue {
             s.free = free.is_some_and(|id| config.get_bool(id));
             s.all = all.is_some_and(|id| config.get_bool(id));
             s.partner = partner.is_none_or(|id| config.get_bool(id));
+            s.extended = extended.is_none_or(|id| config.get_bool(id));
             s.cars = cars.is_none_or(|id| config.get_bool(id));
         });
-        self.offer_script();
+        self.offer();
         if let Some(sub) = host.events().subscribe(TOPIC_READY, on_vise_ready, user) {
             self.ready.store(sub, Ordering::Release);
         }
@@ -233,11 +264,6 @@ impl NativeMod for Epilogue {
         let Ok(mut settings) = self.settings.try_lock() else {
             return;
         };
-        settings.looked += dt;
-        if settings.looked >= 1.0 {
-            settings.looked = 0.0;
-            self.house.look(settings.enabled && settings.partner);
-        }
         settings.since += dt;
         if settings.since >= AGAIN {
             settings.since = 0.0;
@@ -246,7 +272,6 @@ impl NativeMod for Epilogue {
     }
 
     fn shutdown(&self) {
-        self.house.stop();
         let sub = self.ready.swap(0, Ordering::AcqRel);
         if sub != 0 {
             self.host.events().unsubscribe(sub);

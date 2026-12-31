@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.2 (2026-12-30)
+
+**Every safehouse of the story is properly unlocked now**, doors and elevators included.
+
+Fixed:
+
+- **Locked doors:** the Y Hotel suite, the Penthouse, the Bayside flat and the motel are unlocked when you pick them, or when all safehouses are open
+  ([#3](https://github.com/aeternitas97/epilogue-vi/issues/3), [#4](https://github.com/aeternitas97/epilogue-vi/issues/4)).
+- **Elevators:** those of the Y Hotel go up to the suite again, and the Penthouse's own pair goes up to its floors.
+- Loading a save that starts at a safehouse: your partner's home life and Lucia's bed no longer depend on which part of the mod starts first.
+- Switching off in the days after VCIA Takedown no longer closes the Y Hotel, which is the story's own home there.
+
+New:
+
+- **Extended Home Life**, a switch for the game's own home life at Key Lento, the motel and Bayside, whichever of the two you play. You interact with your
+  partner through **the game's own interaction prompt**, and **Head out** and the heart work.
+- The optional library it needs comes ready-made for Windows and Linux in the ZIP's `optional` folder. PengVIn's package has it built in.
+- With the library, Lucia uses the game's own bed scene and sleep menu at Key Lento, on her own side.
+- **Switching off leaves a clean save.** After going back to the days after VCIA Takedown, the mod asks whether your story should stand there or at its
+  ending again. Switching the script off in VISE's own list puts everything back too. In each case the mod asks the game for an autosave.
+
+Changed:
+
+- The library is the same on Windows, Linux and PengVIn, built from one file.
+- Tested on Windows 11 with Tequila 1.0.0, and together with Homestead 0.5.3 and ViceGarage 0.6.0 on PengVIn.
+
 ## 0.5.1 (2026-12-30)
 
 Nothing changes in the game. If you have 0.5.0 from GitHub or a mod site, you can keep it.
