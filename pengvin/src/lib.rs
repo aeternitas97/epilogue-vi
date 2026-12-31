@@ -2,7 +2,6 @@
 //! passes the settings page's switches on to it. `library/epilogue_vi_home.cpp`, the same optional library
 //! that other launchers load as a file of its own, is built in and handed to VISE as a plugin.
 
-
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
