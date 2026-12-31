@@ -2,6 +2,7 @@ OPTIONAL: Extended Home Life for Epilogue VI
 
 The mod works without these files. With one of them, your partner has the game's own
 home life at Key Lento, the motel and Bayside, with "Head out" and the heart.
+Lucia gets the game's own bed menu at Key Lento, with the phone and the alarm.
 
 Windows, Proton or Wine:   epilogue_vi_home.asi
 Native Linux runners:      epilogue_vi_home.so

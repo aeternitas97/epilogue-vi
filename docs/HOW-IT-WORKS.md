@@ -25,16 +25,30 @@ that brings nothing, so theirs is put beside the others directly.
 **Key Lento and the motel** get their looks back only while you are near, and are left to the story again when you go. Dolores'
 tank is an object the mod sets over her on its table.
 
-**Lucia's bed** at Key Lento is Jason's alone in the game: its REST prompt asks for him. For Lucia the script puts up a prompt of
-its own, in the game's style, and then uses the game's own functions: she lies down on the side of the bed the game gives her
-when Jason is the one you play, the screen goes dark, the clock moves on, the stamina boost is switched on, the game is asked
-to save, and she gets up.
+**Lucia's bed** at Key Lento is Jason's alone in the game: its REST prompt asks for him, and its scene is made for him. The game also has that scene for
+Lucia, but there she comes and goes on the side where this house has a wall. And it has her own movements for this very bed, from Chapter 1.
 
-With the library it is the game's own bed. The library makes the REST prompt ask for Lucia while she is played, and has the game load the
-lying-down scene it already has for her, on her own side, instead of Jason's. Both have to be settled before the house loads. The scene was not made for this room: getting in and out would
-lead her through the wall, so the script darkens the picture for that moment and puts her beside the bed.
-The game settles whose bed it is while the house loads, and a save can start right there. So the library looks for the prompt while the game is still
-starting, and changes it as soon as the save runs.
+- *With the library* the prompt asks for Lucia while you play her, and the house loads her scene. In the loaded scene, getting in, getting up and waking up lead to
+  her movements from Chapter 1. Those are made around another point of the house than the scene, so the library also tells the game where they belong,
+  for these movements in this scene alone. The camera shots of her waking up are left out, as they would film the empty side. All of it happens
+  only while you are Lucia and near the house, and is put back when you leave. Prompt, menu, phone and alarm are the game's. Jason's bed and those in the other
+  homes are never touched.
+- *Without it* the script puts up a prompt of its own, in the game's style, and plays the same movements. The blanket is part of the bed, and the game sets its
+  own bed right again a moment after anything moves it. So the script hides that one, puts a second bed in its place and moves the blanket of
+  this one with her. While she sleeps the clock moves on, the stamina boost is switched on and the game is asked to save. The same is there with the
+  library when it came too late for the house, until you have been away once. Then the second blanket gets the red cover too, which only the
+  library can give it.
+
+**Waking up.** A savegame notes where you were, and the game looks for a place to wake up near it. If there is none, it takes the home of the present part of the
+story. The library steps in at that one question and answers with your home. Without it, the script sees that you were put somewhere else and brings
+you home before the picture comes back.
+
+**Talk at home.** One of the game's scripts starts all talk between the two at home. It gets a conversation picked by how far the story is, not by the home,
+and hands its number to six of the game's functions: make it, load it, add the two speakers, play it, ask how far it is, stop it. The library looks at the
+number when the conversation is made. If it belongs to the last missions or to another home, another number goes to all six instead: a greeting if you just
+came in, otherwise everyday talk, begun by the same person. It never starts a conversation by itself. Talk while waking up, goodbyes and remarks about
+what somebody does stay as they are. Without the library the script looks ten times a second whether a conversation of a list has been made,
+stops it before the first word and plays another.
 
 **Doors and elevators.** A safehouse the story has closed can have a locked door. The script asks the game to unlock the doors it knows, by their numbers, once a second
 while the home is open and you are near, and takes the request back when the home is closed again and you are away. The Y Hotel's elevators leave out the suite's

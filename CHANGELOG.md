@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.5.3 (2026-12-31)
+
+**You wake up at the home you picked, Lucia goes to bed with her own movements, and the two talk like people who live there.**
+
+Fixed:
+
+- **Loading a save at the wrong safehouse.** When the game finds no place near your save where you can wake up, it takes the story's own home, such as the
+  Penthouse, whichever one you picked. You now wake up at your home instead. With the optional library the game is never sent there at all; with only the
+  script you are brought home while the picture is dark. Reported by **DBCooper** on GTA6-Mods.fr. Load Where Saved keeps working: if it is installed, it
+  decides where you wake up.
+- **The Chapter 2 motel stayed boarded up** and its door locked when it had been open before the mod closed it, both with **All safehouses** on and with
+  the motel picked as your home. It is tidied up now whoever opened it.
+- **Saves changed with a savegame editor**, where safehouses are already unlocked:
+  - With **All safehouses** on, Key Lento is no longer on the map as a burned house. It joins the others once it is rebuilt, and is open again as it was
+    when you switch the epilogue off.
+  - Homes that were open already get their deeds too.
+  - Switching off also takes back the "safehouse unlocked" marks the mod had set there.
+
+New:
+
+- **Talk that fits your home.** The game picks what Jason and Lucia say at home by the story, so after the ending they talked about the Penthouse in
+  every safehouse. What belongs to another home or to the last missions is now exchanged for everyday talk of theirs, in their own voices. Come home, and
+  you may be greeted. With the library this happens before a word is said; with only the script, the talk made for the Penthouse is cut off and exchanged.
+- **Key Lento is no longer talked about as a ruin** once it is rebuilt: 28 of their lines about the state it was in are left out.
+- **Lucia gets in and out of bed at Key Lento with her own movements**, on the room side of the bed: she sits down, lies back, and gets up again in the
+  bedroom. They are the game's, from Chapter 1.
+  - With the library this is the game's own bed from start to finish: its REST prompt, its menu with the phone, sleep and the alarm, and the scene of her
+    waking up.
+  - With only the script she has the mod's REST prompt and picks the time from a list. The picture goes dark while the clock moves on, and the blanket is
+    white while she is in it.
+  - Jason's bed there and the beds in all other homes are the game's own, as before.
+- **No ankle monitor** for Lucia while the epilogue is on.
+
+Changed:
+
+- With the library, the picture no longer goes dark when Lucia gets into or out of bed at Key Lento. That hid how the game's scene took her through the
+  wall; now she doesn't go that way.
+- A good part of the script and the library was tidied up. Nothing works differently because of it.
+
+Not tested:
+
+- The special intimacy prompt (two red hearts, as opposed to the normal single-heart romance prompt) still shows at home and can be triggered. What follows
+  it is the game's own and was not tried.
+- Being woken by the alarm in Lucia's bed at Key Lento. Getting in, getting up, and sleeping until a time you pick were.
+
 ## 0.5.2 (2026-12-30)
 
 **Every safehouse of the story is properly unlocked now**, doors and elevators included.

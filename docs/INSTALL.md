@@ -196,7 +196,7 @@ Your settings and savegames stay as they are. There's no need to switch the mod 
 
 Keep only **one** copy of the script in the folder: VISE runs every script it finds there, so two versions would run at the same time.
 
-**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.5.2.luau`. Rename it to
+**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.5.3.luau`. Rename it to
 `epilogue_vi.luau` when you put it in the folder. It then replaces the old version, and your switches stay as they were. If you
 keep the numbered name, delete the old file and check the switches on the mod's page: VISE keeps them under the file's
 name, so they start from their defaults.
@@ -204,7 +204,7 @@ name, so they start from their defaults.
 **On PengVIn**, update the package in the launcher's **Mods** page. If you copied the script and the library by hand, a VISE update can empty the `plugins`
 folder; copy the library again then.
 
-**From 0.5.1 or older to 0.5.2:** the library now comes ready-made in the ZIP. If you built your own, replace it.
+**From an older version to 0.5.3:** replace the library too, it belongs to the script. It comes ready-made in the ZIP. If you build your own, `talk.inc` is needed as well.
 
 ## Getting a save back to normal
 
@@ -294,7 +294,8 @@ the days after VCIA Takedown.
 | "Your bank account does not hold that much" | The $75,000 come from the **bank**, not from the cash you carry. Pay some in, or switch on **Free Key Lento rebuild**. |
 | An elevator at the Y Hotel or a safehouse door doesn't react | Update to 0.5.2 or newer; older versions left them locked. The home has to be the one you picked, or **All safehouses** has to be on. |
 | The Penthouse isn't in the elevator's list | Use the Penthouse's own pair of elevators, about 25 metres south of the public pair in the lobby. The public one ends at the amenities. Before 0.5.2 the Penthouse floors were locked. |
-| Lucia gets a list of times instead of the game's own sleep menu | That is the script's bed: the library isn't there, it is older than the script, or **Extended Home Life** is off. |
+| Lucia has a list of times at Key Lento instead of the game's bed menu, or a white blanket | The game's menu needs the library: it isn't there, or it is older than the script. If it is there, go away from the house once and come back. |
+| They talk about the Penthouse at another home | Update to 0.5.3. If you use the library, it has to be from the same version as the script. |
 | You moved a save between Windows and PengVIn, and the mod asks its questions again | The mod's notes have another name there. See [Moving a save between Windows and Linux](#moving-a-save-between-windows-and-linux). |
 | Two house icons at Key Lento | Another mod handles the house too. See [Compatibility](COMPATIBILITY.md). |
 | The game doesn't go back to the days after VCIA Takedown | Walk a few steps; the game waits for that. If it still doesn't arrive after about three minutes, load the save you made before. |

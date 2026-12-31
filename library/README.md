@@ -8,8 +8,8 @@ It is the same on every launcher: Windows, Linux and the PengVIn package are all
 
 ## With and without it
 
-You are without it when the library isn't installed, when **Extended Home Life** is off in the menu, or when the library had to leave
-itself out (see [Check that it works](#check-that-it-works)).
+You are without it when the library isn't installed, or when it had to leave itself out (see [Check that it works](#check-that-it-works)).
+**Extended Home Life** in the menu switches your partner's home life; the last three rows of the table stay with the library either way.
 
 | At Key Lento, the motel and Bayside, whichever of the two you play | With the library | Script only |
 | --- | --- | --- |
@@ -18,7 +18,9 @@ itself out (see [Check that it works](#check-that-it-works)).
 | What Lucia does | The game's own routine for each home | Goes round a handful of places: the counter, the sofa, the railing |
 | What Jason does | The game keeps him at home but has little for him to do there, so the script gives him its places | The script's places |
 | Going to bed | By the game's own routine | At Key Lento she walks to it; elsewhere your partner gets in while you aren't looking |
-| Lucia's bed at Key Lento, on her own side | The game's own: she lies down with her phone; sleep, alarm, get up | The script's: a list of times, no alarm |
+| Lucia's bed at Key Lento, with her own movements | The game's own prompt and menu, with the phone and the alarm | The mod's prompt and a list of times; a white blanket |
+| Talk about another home or the last missions | Exchanged before a word is said, at every home but the Penthouse | The talk made for the Penthouse is cut off and exchanged |
+| Loading a save too far from any place to wake up | The game wakes you up at your home | You are brought home while the picture is dark |
 | **Head out** in the partner's menu: they come along with you | Yes | No |
 | The **heart** in the menu, when your partner is in the mood for it | Yes | No |
 | **Talk** in the menu | When your partner is out with you, and at some moments at home | Shown at some places, such as the counter |
@@ -40,7 +42,7 @@ The ZIP has both files ready in the folder `optional`: `epilogue_vi_home.asi` fo
 
 ## What you need from VISE
 
-One file, `vise.h`, next to `epilogue_vi_home.cpp`. In this repository it is there already. The ZIP doesn't have it: get it from
+Two files next to `epilogue_vi_home.cpp`: `talk.inc`, which is always there, and `vise.h`. In this repository that is there already. The ZIP doesn't have it: get it from
 [VISE's repository](https://github.com/letilav0/VISE), in `sdk/include/`.
 
 ## Windows
@@ -94,6 +96,8 @@ Start the game, load your save and go home. `vise.log` should have these lines, 
 ```text
 epilogue_vi: library: ready
 epilogue_vi: library: home life at Bayside: on
+epilogue_vi: library: waking up: ready
+epilogue_vi: library: talk at home 1: ready
 epilogue_vi: library: "head out": leads past the crash
 epilogue_vi: library: "head out": the home lets your partner go
 ```
@@ -112,12 +116,15 @@ epilogue_vi: library: "head out": the home lets your partner go
 
 | | |
 | --- | --- |
+| 0.5.3 on Linux, on PengVIn with VISE 1.2.0 | Waking up at Key Lento; talk at Key Lento as Jason and at the motel as Lucia; Lucia's bed: the game's prompt and menu, getting in, getting up, sleeping and waking up; the motel's bed stays the game's own. Not tried: being woken by the alarm |
 | Linux, on PengVIn with VISE 1.2.0 and 1.2.2 | Built with the command above and tried in the game at all three homes, playing Jason and playing Lucia: Head out and the heart |
-| Windows 11, with Tequila 1.0.0 and VISE 1.2.2 | Tried in the game: loads, home life at all three homes, Head out and the heart as Jason, Lucia's bed, off and on again, ten minutes at home without a hitch. Not seen yet: Head out and the heart as Lucia |
+| 0.5.2 on Windows 11, with Tequila 1.0.0 and VISE 1.2.2. The library of 0.5.3 is built from the same source | Tried in the game: loads, home life at all three homes, Head out and the heart as Jason, Lucia's bed, off and on again, ten minutes at home without a hitch. Not seen yet: Head out and the heart as Lucia |
 
 ## Good to know
 
 - Its switch is **Extended Home Life** in VISE Menu. Off means the library puts everything back and the script takes over.
-- It changes the game's memory only, never a file and never your savegame. What it changes is at the top of the `.cpp`.
+- It works in the game's memory only, never on a file and never on your savegame. It also answers eight of the game's own calls first, through VISE: one for
+  waking up, six for talk at home, one for Lucia's bed. All of it is listed at the top of the `.cpp`. `talk.inc` holds nothing but the
+  numbers of the game's conversations.
 - To remove it, close the game and delete the file from `plugins`.
 - **Head out:** your partner comes along. For the first minute the home leaves the two of you alone; after that, going back in means they are at home again.

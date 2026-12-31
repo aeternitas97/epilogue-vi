@@ -13,7 +13,17 @@
 //   to head out from these homes, and seven more while you two set out, or the home would have your
 //   partner back at once. Both were found by Keys to the Keys (fb6cujo).
 // - Whom the game's own REST at Key Lento's bed asks for, and who lies down there: Lucia, while she is
-//   played. The way is from Keys to the Keys, too.
+//   played. She goes to bed, wakes and gets up with her own movements for this bed, from Chapter 1. The
+//   prompt's place in the game's data was found by Keys to the Keys (fb6cujo).
+// And when the script makes a second bed cover for Lucia to move, it gets the look of the house's own.
+//
+// Eight of the game's calls it answers first, through VISE, and passes on whatever isn't about this:
+// - While a savegame loads: where the player may wake up at one of the story's homes that is not theirs.
+//   The answer is "nowhere", so the script can bring them home. That the game asks this way was learnt
+//   from Load Where Saved (utachiwana); if that mod is there, it keeps the call.
+// - Six for a conversation at home, from making it to stopping it: one that belongs to another home or to
+//   the last missions is exchanged for everyday talk.
+// - Where a movement takes place: for Lucia's own movements in the scene of Key Lento's bed.
 // Every place is found by what stands there. If it isn't exactly as expected, nothing is written.
 
 #include "vise.h"
@@ -27,13 +37,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <functional>
-#include <iterator>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -51,6 +61,7 @@ using Address = std::uint64_t;
 using Clock = std::chrono::steady_clock;
 
 const vise_host_api_v1* host = nullptr;
+Address game = 0; // where the game's program is loaded
 
 void say(const std::string& text)
 {
@@ -193,10 +204,11 @@ constexpr Range NEAR_BY{0xD00000000, 0xE00000000}, FAR_OFF{0x100000000, 0x400000
 // ---- shared by the game's script thread and our own
 
 std::atomic<bool> stopping{false};
-std::atomic<bool> playing{false}; // the game runs its scripts: a savegame is there
 std::array<std::atomic<std::uint32_t>, HOMES.size()> wanted{}; // the chapter each home should run in; 0: as the story has it
 std::array<std::atomic<bool>, HOMES.size()> failed{};
 std::thread worker;
+
+std::atomic<bool> playing{false}; // the game runs its scripts: a savegame is there
 
 // ---- calls of the game's functions, on its script thread only
 
@@ -473,6 +485,208 @@ void go_along(bool want)
 }
 } // namespace head_out
 
+// ---- the game's script thread
+
+// Whether Boobie's things are out of the flat; nothing while the flat isn't there to be asked.
+std::optional<bool> cleared()
+{
+    std::uint32_t x, y, z;
+    std::memcpy(&x, &FLAT[0], 4), std::memcpy(&y, &FLAT[1], 4), std::memcpy(&z, &FLAT[2], 4);
+    const std::uint64_t flat = ask(INTERIOR_AT, {x | static_cast<std::uint64_t>(y) << 32, z}) & 0xFFFFFFFF;
+    if (!flat || !yes(INTERIOR_IS_VALID, {flat}) || !yes(INTERIOR_IS_READY, {flat}))
+        return {};
+    return !yes(HAS_FURNITURE, {flat, BOOBIES_THINGS});
+}
+
+bool script_says = false;   // the epilogue runs and the partner may be at home
+bool bed_says = false;      // the same for Lucia's bed at Key Lento
+double heard = 1e9;         // seconds since the script last said so
+double looked = 0, told = 1e9;
+bool other_library = false; // another one of these is there and does it
+// Tells two of these libraries apart, should both be there: the lower number does the work.
+const std::uint64_t number = reinterpret_cast<std::uint64_t>(&other_library);
+
+namespace talk {
+void hear(std::string_view words);
+}
+namespace bed {
+void search();
+void exchange();
+}
+
+void VISE_CALL on_partner(void*, vise_str_view_t, vise_str_view_t payload)
+{
+    const std::string_view text(payload.data ? payload.data : "", payload.len);
+    script_says = text.find("\"on\":true") != std::string_view::npos;
+    bed_says = text.find("\"bed\":true") != std::string_view::npos;
+    talk::hear(text);
+    if (heard > 5) // the script is new here: it hears of this one at once, and its homes are seen to at once
+        told = looked = 1e9;
+    heard = 0;
+}
+
+// Every library like this one says that it is there; up to 0.5.1 without a number.
+void VISE_CALL on_config(void*, vise_str_view_t, vise_str_view_t payload)
+{
+    const std::string text(payload.data ? payload.data : "", payload.len);
+    if (other_library || text.find("\"house\":") == std::string::npos)
+        return;
+    const auto at = text.find("\"library\":\"");
+    std::uint64_t theirs = 0;
+    if (at != std::string::npos)
+        std::from_chars(text.data() + at + 11, text.data() + text.size(), theirs);
+    if (theirs < number) {
+        other_library = true;
+        say("another one is installed and does this already; this one rests");
+    }
+}
+
+void run()
+{
+    std::array<Work, HOMES.size()> work;
+    while (!stopping) {
+        head_out::search();
+        bed::search();
+        bed::exchange();
+        for (std::size_t i = 0; i < work.size(); ++i)
+            work[i].step(i);
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+    for (std::size_t i = 0; i < work.size(); ++i)
+        work[i].back(HOMES[i]);
+}
+
+vise_str_view_t text(const char* s) { return {s, std::strlen(s)}; }
+
+#ifdef _WIN32
+#    define GAMES_OWN
+#else
+#    define GAMES_OWN __attribute__((ms_abi))
+#endif
+
+// What a native of the title is given.
+struct Call {
+    std::uint64_t* args;
+    std::uint64_t* result;
+    std::int32_t count, reserved;
+};
+using Native = void(GAMES_OWN*)(Call*);
+
+// One of the title's own functions, answered by us first. Whoever cannot have it leaves the work to the script.
+template <std::size_t N>
+bool take_call(const std::string& what, Address place, const std::uint8_t (&starts)[N], void* ours, void** games)
+{
+    if (host->abi_minor < 6 || !host->register_hook)
+        return say(what + ": this VISE has no hooks, the script does it alone"), false;
+    vise_hook_desc_v1 hook{};
+    hook.size = sizeof hook;
+    hook.target_rva = place;
+    hook.detour = ours;
+    hook.original = games;
+    hook.expected = starts;
+    hook.expected_len = N;
+    vise_handle_t handle{};
+    const auto s = host->register_hook(host->ctx, &hook, &handle);
+    say(what + (s == VISE_OK ? ": ready"
+                : s == VISE_ERR_ALREADY_REGISTERED ? ": another mod has this call, the script does it alone"
+                                                  : ": not possible (" + std::to_string(s) + "), the script does it alone"));
+    return s == VISE_OK;
+}
+
+// ---- waking up: the game's search for a prepared place, asked first near the save and then at the story's home
+
+namespace wake {
+
+constexpr std::uint64_t PLAYER_PED = 0x6471F11FF69D8A77, FIND_PLACE = 0x03C18F90;
+constexpr std::uint8_t STARTS[]{0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x70, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x60};
+struct Middle {
+    const char* key;
+    float x, y;
+};
+constexpr std::array<Middle, 5> MIDDLES{{{"keylento", -2350, -5533}, {"motel", -5365, 3481}, {"bayside", -471, 1241}, {"hotel", 2000, 1592}, {"tower", 4, -951}}};
+
+Native games = nullptr;
+bool tried = false;
+std::atomic<unsigned> shut{0}, open{0};       // the homes that are not theirs, by their place in MIDDLES; 0: nothing to do
+std::atomic<std::uint64_t> low{0}, high{0};   // the player
+std::atomic<bool> begun{false};               // the first question of this load was asked, there:
+std::atomic<float> first_x{0}, first_y{0};
+std::atomic<unsigned> turned_down{0};
+
+GAMES_OWN void find(Call* call)
+{
+    const unsigned closed = shut, others = open;
+    if ((closed | others) == 0 || !call || call->count != 10 || !call->args || !call->result || low == 0 || call->args[1] != low || call->args[2] != high)
+        return games(call);
+    float at[2];
+    std::memcpy(at, &call->args[3], sizeof at);
+    if (!begun.exchange(true))
+        first_x = at[0], first_y = at[1];
+    const bool elsewhere = std::hypot(at[0] - first_x, at[1] - first_y) > 300; // not where the game was saved any more
+    for (std::size_t i = 0; i < MIDDLES.size(); ++i)
+        if (((closed >> i & 1) || (elsewhere && (others >> i & 1))) && std::hypot(at[0] - MIDDLES[i].x, at[1] - MIDDLES[i].y) < 100) {
+            *call->result = 0;
+            ++turned_down;
+            return;
+        }
+    games(call);
+}
+
+unsigned homes_in(std::string_view words, std::string_view name)
+{
+    const auto at = words.find(name);
+    if (at == std::string_view::npos)
+        return 0;
+    const auto list = words.substr(at + name.size(), words.find('"', at + name.size()) - at - name.size());
+    unsigned bits = 0;
+    for (std::size_t i = 0; i < MIDDLES.size(); ++i)
+        if (list.find(MIDDLES[i].key) != std::string_view::npos)
+            bits |= 1u << i;
+    return bits;
+}
+
+// Not before the first load, when every other mod has started: only one may have this call.
+void take()
+{
+    tried = true;
+    take_call("waking up", FIND_PLACE, STARTS, reinterpret_cast<void*>(find), reinterpret_cast<void**>(&games));
+}
+
+void look_for_player()
+{
+    const Answer ped = ask_both(PLAYER_PED, {});
+    high = ped[1], low = ped[0];
+}
+
+void VISE_CALL on_wake(void*, vise_str_view_t, vise_str_view_t payload)
+{
+    const std::string_view words(payload.data ? payload.data : "", payload.len);
+    if (other_library)
+        return;
+    const unsigned closed = homes_in(words, "\"shut\":\""), others = homes_in(words, "\"open\":\"");
+    if ((closed | others) != 0) {
+        if (!tried)
+            take();
+        look_for_player();
+        begun = false;
+    }
+    shut = closed, open = others;
+}
+
+void frame()
+{
+    static unsigned told_of = 0;
+    if ((shut | open) != 0)
+        look_for_player();
+    if (const unsigned now = turned_down; now != told_of) {
+        told_of = now;
+        const std::string_view name = "epilogue_vi:config", words = "{\"woke\":true}";
+        host->emit_event(host->ctx, {name.data(), name.size()}, {words.data(), words.size()}, VISE_EVENT_EMIT_EXCLUDE_SELF);
+    }
+}
+
+} // namespace wake
+
 // ---- Key Lento's bed: the game's own REST there asks for Jason; while Lucia is played, for her
 
 namespace bed {
@@ -670,7 +884,6 @@ constexpr std::uint32_t SCENE_JASON = 0xA3D28A62, SCENE_LUCIA = 0xBF75A474;
 struct Row {
     std::uint32_t name, file, next;
 };
-Address game = 0; // where the game's program is loaded
 Address row_jason = 0;
 std::uint32_t file_jason = 0, file_lucia = 0;
 
@@ -717,9 +930,12 @@ bool lead_to(bool hers)
     return true;
 }
 
+bool able = false; // where her movements are placed is ours to say: without that they would be played on the porch
+
 // On the script thread, every frame.
 void frame(bool on)
 {
+    on = on && able;
     static std::uint32_t hero_before = 0;
     static bool near_before = false, inside_before = false;
     static bool used = false;
@@ -755,73 +971,380 @@ void frame(bool on)
     }
     used = on;
 }
+
+// ---- her own movements in that scene
+
+// The game's scene has her come and go on her side of the bed. At Key Lento there is the wall. The game also has her
+// movements for this very bed, from Chapter 1, with the mattress and the pillows. In the loaded scene the names of the
+// first lead to the second, before anything is played. It all stays the game's own: the prompt, the menu, the alarm.
+// Only the shots of her waking up are left out: they are made for the other side and would film the empty bed.
+constexpr std::uint32_t PACK_SCENE = 0xF39C77D1, PACK_HERS = 0x7983D395;
+constexpr const char* SWAPS[][2]{
+    {"stand_to_bed_rest_lf", "bed_sit_trans_bed_rest"}, {"bed_rest_to_stand", "bed_rest_trans_bed_sit"},
+    {"wake_generic_01", "sleep_trans_bed_sit"},         {"wake_generic_02", "sleep_trans_bed_sit"},
+    {"wake_groggy_01", "sleep_trans_bed_sit"},          {"wake_groggy_02", "sleep_trans_bed_sit"},
+    {"wake_alarm_01_stand", "bed_rest_trans_bed_sit"},  {"wake_alarm_02_stand", "bed_rest_trans_bed_sit"},
+};
+constexpr const char* PARTS[][2]{{"_lucia", "_ped_00"}, {"_mattress", "_mattress"}, {"_bedframe", "_bed_frame"},
+    {"_pillow_l_bot", "_pillow_l_bot"}, {"_pillow_l_top", "_pillow_l_top"}, {"_pillow_r_bot", "_pillow_r_bot"}, {"_pillow_r_top", "_pillow_r_top"}};
+
+std::uint32_t number_of(const std::string& name)
+{
+    std::uint32_t h = 0;
+    for (const unsigned char c : name)
+        h += c, h += h << 10, h ^= h >> 6;
+    h += h << 3, h ^= h >> 11;
+    return h + (h << 15);
+}
+
+std::atomic<Address> scene_from{0}, scene_to{0}; // where her scene lies, once it is changed
+
+struct Changed {
+    Address at;
+    std::array<std::uint32_t, 2> games, ours;
+};
+std::vector<Changed> changed; // in the scene that lies at scene_from
+
+// Off the script thread. The list has a header for each loaded file: where it lies and how long it is. 0: not loaded.
+Address loaded(Address& size)
+{
+    Address files = 0, head = 0, from = 0;
+    const bool there_is = file_lucia && read(game + SCENE_LIST + 0x38, &files, sizeof files) && read(files + Address{16} * file_lucia, &head, sizeof head) &&
+        head && read(head + 0x10, &from, sizeof from) && read(head + 0x28, &size, sizeof size) && size >= 0x1000 && size <= 0x1000000;
+    return there_is ? from : 0;
+}
+
+// The game's own movements again, should the scene still be loaded.
+void put_back()
+{
+    Address size = 0;
+    if (const Address from = scene_from.exchange(0); from && from == loaded(size))
+        for (const auto& c : changed) {
+            std::array<std::uint32_t, 2> is{};
+            if (read(c.at, &is, sizeof is) && is == c.ours)
+                write(c.at, &c.games, sizeof c.games);
+        }
+    changed.clear();
+}
+
+// Only for Lucia, and only at the house at Key Lento.
+void exchange()
+{
+    Address size = 0;
+    const Address from = hers && at_home ? loaded(size) : 0;
+    std::array<std::uint32_t, 2> is{};
+    if (from && from == scene_from && !changed.empty() && read(changed[0].at, &is, sizeof is) && is == changed[0].ours)
+        return;
+    put_back(); // gone, away from the house, or loaded anew
+    std::vector<std::uint8_t> all(from ? size : 0);
+    if (!from || !read(from, all.data(), size))
+        return;
+    const auto lead = [&](std::size_t at, std::uint32_t pack, std::uint32_t clip) {
+        const Changed c{from + at, {PACK_SCENE, value<std::uint32_t>(all.data(), at + 4)}, {pack, clip}};
+        if (write(c.at, &c.ours, sizeof c.ours))
+            changed.push_back(c);
+    };
+    for (std::size_t i = 0; i + 8 <= size; i += 4)
+        if (value<std::uint32_t>(all.data(), i) == PACK_SCENE)
+            for (const auto& [scenes, own] : SWAPS) {
+                const auto clip = value<std::uint32_t>(all.data(), i + 4);
+                for (const auto& [part, own_part] : PARTS)
+                    if (clip == number_of(std::string(scenes) + part))
+                        lead(i, PACK_HERS, number_of(std::string(own) + own_part));
+                if (std::string_view(scenes).substr(0, 5) == "wake_" && clip == number_of(std::string(scenes) + "_cam"))
+                    lead(i, PACK_SCENE, 0); // no shot: the usual camera stays, as it does when she gets up without sleeping
+            }
+    if (changed.empty())
+        return;
+    scene_to = from + size, scene_from = from;
+    say("the bed at Key Lento: her own movements, " + std::to_string(changed.size()) + " places");
+}
+
+// Her movements are made around another point of the house than the scene, whose point is the bed: seen from there a
+// quarter turn and a few metres away. The title can place a movement that way, but asks for it only when the scene is
+// made. So it is told while it works out the place, for these movements in this scene alone.
+struct alignas(16) Place {
+    Address kind, parent = 0;
+    float rows[16]{0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 2.563f, -5.679f, 0.008f, 0};
+};
+Place place{};
+struct {
+    Address unused = 0;
+    Place* at = &place;
+} shift;
+using Placing = void(GAMES_OWN*)(Address, void*, char);
+Placing games = nullptr;
+constexpr Address PLACING = 0x3818A0, PLACE_KIND = 0x671C9D0;
+constexpr std::uint8_t STARTS[]{0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0xC0, 0x00, 0x00, 0x00, 0xC5, 0x78, 0x29, 0x94, 0x24, 0xB0, 0x00, 0x00, 0x00};
+
+GAMES_OWN void placing(Address player, void* out, char how)
+{
+    const Address from = at_home ? scene_from.load() : 0, part = from && player ? *reinterpret_cast<const Address*>(player + 8) : 0;
+    auto* const shifted = reinterpret_cast<Address*>(player + 0x178);
+    if (!part || part < from || part + 0x48 >= scene_to || *reinterpret_cast<const std::uint32_t*>(part + 0x40) != PACK_HERS || *shifted)
+        return games(player, out, how);
+    *shifted = reinterpret_cast<Address>(&shift);
+    games(player, out, how);
+    *shifted = 0;
+}
+
+void start()
+{
+    place.kind = game + PLACE_KIND;
+    able = take_call("Lucia's bed at Key Lento", PLACING, STARTS, reinterpret_cast<void*>(placing), reinterpret_cast<void**>(&games));
+}
 } // namespace bed
 
-// ---- the game's script thread
+// ---- what the two talk about at home. One script of the title starts all of it, and picks it by the story: in the
+// ---- epilogue they speak of the Penthouse, wherever they live. Every conversation has a number, and the script hands it
+// ---- to six natives. A number that does not belong at this home is exchanged there for one that does, so the title
+// ---- keeps its own pace and never notices.
 
-// Whether Boobie's things are out of the flat; nothing while the flat isn't there to be asked.
-std::optional<bool> cleared()
+namespace talk {
+
+constexpr std::uint32_t HOME_TALK = 0x66ED5774, RUIN_TALK = 0x44B0B194; // the scripts
+constexpr Address THIS_THREAD = 0x4F61E80, SCRIPT_OF = 0x4F61F30;      // what runs now, by number and as a thing
+constexpr std::size_t NAME = 0x2B8;
+enum { CREATE, PRELOAD, ADD_PED, PLAY, STATE, STOP, CALLS };
+constexpr std::array<Address, CALLS> PLACES{0x4BF3360, 0x4BF7260, 0x4BF0B50, 0x4BF7140, 0x4BF4C90, 0x4BF06D0};
+constexpr std::uint8_t STARTS[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr std::uint8_t STARTS_ADD[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x38, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+enum class Partner { None, Lucia, Jason };
+
+#include "talk.inc"
+using List = std::vector<std::uint32_t>;
+template <std::size_t N>
+void add(List& to, const std::array<std::uint32_t, N>& some) { to.insert(to.end(), some.begin(), some.end()); }
+
+std::array<Native, CALLS> games{};
+bool tried = false, taken = false;
+std::atomic<Partner> partner{Partner::None}; // who is at home with the player; None: it is all left to the title
+std::atomic<std::size_t> home{0};             // by its place in wake::MIDDLES
+std::atomic<bool> came{false};               // the player has just come in
+std::atomic<double> clock{0}, last_word{-1e9};
+std::atomic<unsigned> turn{0}, exchanged{0};
+std::atomic<std::uint64_t> latest{0};
+std::array<std::atomic<std::uint64_t>, 4> pairs{}; // theirs << 32 | ours, as long as they are talked of
+
+std::uint32_t script_now()
 {
-    std::uint32_t x, y, z;
-    std::memcpy(&x, &FLAT[0], 4), std::memcpy(&y, &FLAT[1], 4), std::memcpy(&z, &FLAT[2], 4);
-    const std::uint64_t flat = ask(INTERIOR_AT, {x | static_cast<std::uint64_t>(y) << 32, z}) & 0xFFFFFFFF;
-    if (!flat || !yes(INTERIOR_IS_VALID, {flat}) || !yes(INTERIOR_IS_READY, {flat}))
+    std::uint32_t number = 0;
+    reinterpret_cast<void(GAMES_OWN*)(std::uint32_t*)>(game + THIS_THREAD)(&number);
+    const Address script = number ? reinterpret_cast<Address(GAMES_OWN*)(std::uint32_t)>(game + SCRIPT_OF)(number) : 0;
+    return script ? *reinterpret_cast<const std::uint32_t*>(script + NAME) : 0;
+}
+
+template <std::size_t N>
+bool has(const std::array<std::uint32_t, N>& list, std::uint32_t line)
+{
+    return std::binary_search(list.begin(), list.end(), line);
+}
+
+bool elsewhere(std::uint32_t line, std::string_view at)
+{
+    return has(STORY, line) || (at != "motel" && has(MOTEL_TALK, line)) || (at != "bayside" && has(BAYSIDE_TALK, line)) || (at != "hotel" && has(HOTEL_TALK, line));
+}
+
+// What is to be said in place of this line; the line itself, if it may stay.
+std::uint32_t choose(std::uint32_t line)
+{
+    const Partner who = partner;
+    if (who == Partner::None)
+        return line;
+    const std::string_view at = wake::MIDDLES[home].key;
+    const std::uint32_t script = script_now();
+    List list;
+    if (script == HOME_TALK && elsewhere(line, at)) {
+        const bool hers = who == Partner::Lucia;
+        if (came)
+            hers ? add(list, LUCIA_COMES) : add(list, JASON_COMES);
+        else {
+            hers ? add(list, LUCIA_ANY) : add(list, JASON_ANY);
+            if (at == "motel")
+                hers ? add(list, MOTEL_LUCIA) : add(list, MOTEL_JASON);
+            else if (at == "hotel")
+                hers ? add(list, HOTEL_LUCIA) : add(list, HOTEL_JASON);
+            else if (at == "bayside" && hers)
+                add(list, BAYSIDE_LUCIA);
+        }
+    } else if (script == RUIN_TALK && clock - last_word > 300) { // else the script cuts it off
+        if (has(RUIN_LUCIA, line))
+            add(list, LUCIA_ALONE);
+        else if (has(RUIN_JASON, line))
+            add(list, JASON_ALONE);
+    }
+    if (list.empty())
+        return line;
+    last_word = clock.load();
+    // The one said longest ago; among those never said, not always the same one first.
+    static std::unordered_map<std::uint32_t, unsigned> said; // only the title's script thread comes here
+    static unsigned count = 0;
+    std::rotate(list.begin(), list.begin() + turn++ % list.size(), list.end());
+    const auto next = *std::min_element(list.begin(), list.end(), [](auto a, auto b) { return said[a] < said[b]; });
+    said[next] = ++count;
+    return next;
+}
+
+template <std::size_t I>
+GAMES_OWN void pass(Call* call)
+{
+    std::array<std::uint64_t, 8> args{};
+    if (!call || !call->args || call->count < 1 || static_cast<std::size_t>(call->count) > args.size())
+        return games[I](call);
+    const auto line = static_cast<std::uint32_t>(call->args[0]);
+    std::uint32_t ours = line;
+    if (I == CREATE) {
+        ours = choose(line);
+        for (auto& pair : pairs) // an old exchange of this line is over
+            if (pair >> 32 == line)
+                pair = 0;
+        if (ours != line) {
+            pairs[exchanged++ % pairs.size()] = std::uint64_t{line} << 32 | ours;
+            latest = std::uint64_t{line} << 32 | ours;
+        }
+    } else
+        for (const auto& pair : pairs)
+            if (const std::uint64_t p = pair; p && p >> 32 == line)
+                ours = static_cast<std::uint32_t>(p);
+    if (ours == line)
+        return games[I](call);
+    std::copy_n(call->args, call->count, args.begin());
+    args[0] = (args[0] & ~std::uint64_t{0xFFFFFFFF}) | ours;
+    Call other{args.data(), call->result, call->count, call->reserved};
+    games[I](&other);
+}
+
+template <std::size_t... I>
+bool take(std::index_sequence<I...>)
+{
+    return (... & (I == ADD_PED ? take_call("talk at home " + std::to_string(I + 1), PLACES[I], STARTS_ADD, reinterpret_cast<void*>(pass<I>), reinterpret_cast<void**>(&games[I]))
+                                : take_call("talk at home " + std::to_string(I + 1), PLACES[I], STARTS, reinterpret_cast<void*>(pass<I>), reinterpret_cast<void**>(&games[I]))));
+}
+
+// {"talks":"lucia","place":"motel","came":true}: the partner ("lucia", "jason" or "", when the player is not at home),
+// said by the script once a second.
+void hear(std::string_view words)
+{
+    const auto told = [&](std::string_view what) { return words.find(what) != std::string_view::npos; };
+    const Partner who = other_library       ? Partner::None
+        : told("\"talks\":\"lucia\"") ? Partner::Lucia
+        : told("\"talks\":\"jason\"") ? Partner::Jason
+                                      : Partner::None;
+    for (std::size_t i = 0; i < wake::MIDDLES.size(); ++i)
+        if (told(std::string("\"place\":\"") + wake::MIDDLES[i].key + "\""))
+            home = i;
+    came = told("\"came\":true");
+    if (who != Partner::None && !std::exchange(tried, true)) {
+        turn = static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count() >> 20); // not always the same one first
+        taken = take(std::make_index_sequence<CALLS>{});
+    }
+    partner = taken ? who : Partner::None;
+}
+
+void frame(double seconds, bool heeded)
+{
+    clock = clock + seconds;
+    if (!heeded)
+        partner = Partner::None;
+    if (const std::uint64_t pair = latest.exchange(0)) {
+        char line[64];
+        std::snprintf(line, sizeof line, "talk at home: %08X for %08X", static_cast<unsigned>(pair), static_cast<unsigned>(pair >> 32));
+        say(line);
+    }
+}
+
+} // namespace talk
+
+// ---- the look of a thing: what the house gave this one, such as the red cover of the bed at Key Lento. A second one
+// of the same model comes without it.
+
+namespace look {
+
+using Bytes = std::uint8_t*;
+struct Place {
+    Address at;
+    std::array<std::uint8_t, 12> starts;
+};
+constexpr Place THING{0x350170, {0x56, 0x48, 0x83, 0xEC, 0x20, 0xE8, 0x56, 0x71, 0x0E, 0x00, 0x48, 0x85}};
+constexpr Place BLANK{0x376B2E0, {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x49, 0x08, 0x49, 0xB8, 0x00}};
+constexpr Place LOADED{0xBAD30, {0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0xD0, 0x00, 0x00, 0x00, 0x48, 0x89}};
+constexpr Place ADD{0x5290D80, {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x48, 0x8B}};
+constexpr Place UNDRAW{0x501D330, {0x56, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD3, 0x48, 0x89, 0xCE, 0xE8}};
+constexpr Place DRAW{0xF5EEC0, {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x58}};
+constexpr Address KIND = 0x6504E80, STORE = 0x8FE0FC0; // what a look begins with; where blank ones come from
+// Inside a thing: the list of what it was given, and how it is drawn. A look is known by its middle.
+constexpr std::size_t GIVEN = 0x10, DRAWN = 0x28, MIDDLE = 0x60, HEAD = 8, IS_LOADED = 8;
+
+template <typename Result, typename... Args>
+Result ask(const Place& place, Args... args)
+{
+    return reinterpret_cast<Result(GAMES_OWN*)(Args...)>(game + place.at)(args...);
+}
+
+bool as_expected()
+{
+    if (!game)
+        return false;
+    for (const Place* p : {&THING, &BLANK, &LOADED, &ADD, &UNDRAW, &DRAW})
+        if (std::memcmp(reinterpret_cast<const void*>(game + p->at), p->starts.data(), p->starts.size()) != 0)
+            return false;
+    return true;
+}
+
+Bytes of(Bytes thing)
+{
+    for (auto* node = *reinterpret_cast<Bytes**>(thing + GIVEN); node; node = reinterpret_cast<Bytes*>(node[1]))
+        if (*reinterpret_cast<const Address*>(node[0]) == game + KIND)
+            return node[0];
+    return nullptr;
+}
+
+std::optional<std::array<std::uint64_t, 2>> named(std::string_view words, std::string_view name)
+{
+    const auto at = words.find(name);
+    if (at == std::string_view::npos || words.size() < at + name.size() + 32)
         return {};
-    return !yes(HAS_FURNITURE, {flat, BOOBIES_THINGS});
+    const char* const p = words.data() + at + name.size();
+    std::array<std::uint64_t, 2> id{};
+    if (std::from_chars(p, p + 16, id[0], 16).ptr != p + 16 || std::from_chars(p + 16, p + 32, id[1], 16).ptr != p + 32)
+        return {};
+    return id;
 }
 
-bool script_says = false;   // the epilogue runs and the partner may be at home
-bool bed_says = false;      // the same for Lucia's bed at Key Lento
-double heard = 1e9;         // seconds since the script last said so
-double looked = 0, told = 1e9;
-bool other_library = false; // another one of these is there and does it
-// Tells two of these libraries apart, should both be there: the lower number does the work.
-const std::uint64_t number = reinterpret_cast<std::uint64_t>(&other_library);
-
-void VISE_CALL on_partner(void*, vise_str_view_t, vise_str_view_t payload)
+// {"from":"32 hex digits","to":"32 hex digits"}: the second is to look like the first.
+void VISE_CALL on_look(void*, vise_str_view_t, vise_str_view_t payload)
 {
-    const std::string_view text(payload.data ? payload.data : "", payload.len);
-    script_says = text.find("\"on\":true") != std::string_view::npos;
-    bed_says = text.find("\"bed\":true") != std::string_view::npos;
-    if (heard > 5) // the script is new here: it hears of this one at once, and its homes are seen to at once
-        told = looked = 1e9;
-    heard = 0;
-}
-
-// Every library like this one says that it is there; up to 0.5.1 without a number.
-void VISE_CALL on_config(void*, vise_str_view_t, vise_str_view_t payload)
-{
-    const std::string text(payload.data ? payload.data : "", payload.len);
-    if (other_library || text.find("\"house\":") == std::string::npos)
+    const std::string_view words(payload.data ? payload.data : "", payload.len);
+    static const bool can = as_expected();
+    const auto from = named(words, "\"from\":\""), to = named(words, "\"to\":\"");
+    if (other_library || !can || !from || !to)
         return;
-    const auto at = text.find("\"library\":\"");
-    std::uint64_t theirs = 0;
-    if (at != std::string::npos)
-        std::from_chars(text.data() + at + 11, text.data() + text.size(), theirs);
-    if (theirs < number) {
-        other_library = true;
-        say("another one is installed and does this already; this one rests");
-    }
+    const Bytes model = ask<Bytes>(THING, from->data()), thing = ask<Bytes>(THING, to->data());
+    const Bytes theirs = model ? of(model) : nullptr;
+    if (!theirs || !thing || of(thing))
+        return;
+    const std::array<Address, 2> store{0, *reinterpret_cast<const Address*>(game + STORE)};
+    if (!store[1])
+        return;
+    const Bytes ours = ask<Bytes>(BLANK, store.data());
+    if (!ours)
+        return;
+    std::memcpy(ours - MIDDLE + HEAD, theirs - MIDDLE + HEAD, MIDDLE - HEAD);
+    ours[IS_LOADED] = static_cast<std::uint8_t>(ask<std::uint64_t>(LOADED, ours - MIDDLE));
+    ask<void>(ADD, thing + GIVEN, ours);
+    // It is drawn already, without: once more from the start.
+    ask<void>(UNDRAW, thing, std::uint64_t{1});
+    if (!*reinterpret_cast<void**>(thing + DRAWN))
+        ask<std::uint32_t>(DRAW, thing, std::uint32_t{0});
 }
 
-void run()
-{
-    std::array<Work, HOMES.size()> work;
-    while (!stopping) {
-        head_out::search();
-        bed::search();
-        for (std::size_t i = 0; i < work.size(); ++i)
-            work[i].step(i);
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-    for (std::size_t i = 0; i < work.size(); ++i)
-        work[i].back(HOMES[i]);
-}
+} // namespace look
 
 void VISE_CALL tick(void*, double seconds)
 {
     playing = true;
     heard += seconds, looked += seconds, told += seconds;
+    const bool heeded = heard < 5 && !other_library;
     static bool bed_before = false;
     const bool bed_now = bed::hers && bed::for_her && !bed::missed;
     if (!other_library && (told >= 3 || bed_now != bed_before)) {
@@ -831,9 +1354,9 @@ void VISE_CALL tick(void*, double seconds)
         const std::string text = std::string("{\"house\":") + (well ? "true" : "false") + ",\"bed\":" + (bed_now ? "true" : "false") + ",\"library\":\"" + std::to_string(number) + "\"}";
         host->emit_event(host->ctx, {name.data(), name.size()}, {text.data(), text.size()}, VISE_EVENT_EMIT_EXCLUDE_SELF);
     }
-    const bool heeded = heard < 5 && !other_library;
-    const bool for_her = bed_says && heeded;
-    bed::frame(for_her);
+    wake::frame();
+    bed::frame(bed_says && heeded);
+    talk::frame(seconds, heeded);
     if (looked < 1)
         return;
     looked = 0;
@@ -854,8 +1377,6 @@ void VISE_CALL tick(void*, double seconds)
     }
 }
 
-vise_str_view_t text(const char* s) { return {s, std::strlen(s)}; }
-
 } // namespace
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
@@ -868,23 +1389,28 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     info->abi_major = api->abi_major;
     info->abi_minor = std::min<std::uint16_t>(api->abi_minor, VISE_ABI_MINOR);
     info->name = text("Epilogue VI home life");
-    info->version = text("0.5.2");
+    info->version = text("0.5.3");
     info->author = text("aeternitas97");
 
     vise_target_image_info_v1 image{};
     image.size = sizeof image;
     if (api->target_image(api->ctx, &image) == VISE_OK) {
-        bed::game = image.base_address;
+        game = image.base_address;
         const std::string build(image.build.data ? image.build.data : "", image.build.len);
         if (build.find("1.0.2.1") == std::string::npos) {
             say("made for game version 1.0.2.1, this is " + build + ": left out");
             return VISE_ERR_NOT_SUPPORTED;
         }
+        bed::start();
     }
     vise_handle_t handle{};
     if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:partner"), on_partner, nullptr, &handle); s != VISE_OK)
         return s;
     if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:config"), on_config, nullptr, &handle); s != VISE_OK)
+        return s;
+    if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:wake"), wake::on_wake, nullptr, &handle); s != VISE_OK)
+        return s;
+    if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:look"), look::on_look, nullptr, &handle); s != VISE_OK)
         return s;
     if (const auto s = api->register_tick(api->ctx, tick, nullptr, &handle); s != VISE_OK)
         return s;
@@ -899,6 +1425,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*)
     if (worker.joinable())
         worker.join();
     bed::asks_for = bed::JASON, bed::hers = false;
+    bed::put_back();
     bed::apply();
     bed::set_record();
     bed::lead_to(false);

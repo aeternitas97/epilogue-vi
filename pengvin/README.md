@@ -76,8 +76,7 @@ The same switches are in VISE Menu under **Extensions & Custom Menus → Epilogu
 - **Not together with** other mods for the story's safehouses (Keys to the Keys, Home Sweet Home, Jason's House, Bayside,
   Y Hotel or Starlet Motel Safehouse) or with The World Is Yours: they change the same things. The
   [full list](https://github.com/aeternitas97/epilogue-vi/blob/main/docs/COMPATIBILITY.md) is on the project page.
-- Lucia's bed at Key Lento is the game's own, on her side. The picture goes dark for a moment while she gets in and out, as the game's scene would take her
-  through the wall. With **Extended Home Life** off, she has a simpler REST with a list of times.
+- At Key Lento, Lucia gets in and out of bed with her own movements from Chapter 1, and has the game's own bed menu, with the phone and the alarm.
 - **Something doesn't work?** Please open an [issue](https://github.com/aeternitas97/epilogue-vi/issues/new/choose). The form asks for the versions, the home, who you
   played, the steps and `vise.log` (`.pengvin/logs/vise.log` in your mods folder).
 - Tested on PengVIn on copies of one savegame; the script and the library also on Windows 11 with Tequila. Not tested yet: living in the homes over a long time, and playing the
@@ -111,7 +110,6 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **ViceGarage** | [ViceGarage](https://github.com/vicegarage/vicegarage) | Where the game lists the cars the characters own |
 | **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 
-Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, to **miheev97-bot** and **unyolevi-create**, whose reports
-led to the working elevators and doors in 0.5.2, and to everyone who tests it.
+Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, and to everyone who tests it.
 
 Did we miss you, or get something wrong? Please open an issue, and it will be put right.

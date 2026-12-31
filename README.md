@@ -42,10 +42,12 @@ This page names the story's safehouses and one mission, VCIA Takedown. Otherwise
   you installed the mod.
 - **Lets you pick your home** among the story's safehouses. Only that one is on the map. A switch opens all of them instead.
 - **Rebuilds Key Lento**, for $75,000 from your bank account or for free. Dolores is back in her tank; feed her once a day for a small focus boost.
-- **Lets Lucia sleep at Key Lento.** The story only ever lets Jason use that bed. She has her own side and gets the same stamina boost.
+- **Lets Lucia sleep at Key Lento.** The story only ever lets Jason use that bed. She has her own movements there and gets the same stamina
+  boost. The beds in all other homes are the game's own, for both of them.
 - **Tidies up the Chapter 2 motel** and gives **Bayside** the couple's furniture back.
 - **Your partner lives with you** at Key Lento, the motel and Bayside, whichever of the two you play. With the [optional library](library/README.md)
   this is the game's own routine, **Extended Home Life**; with only the script it is a simpler version.
+- **They talk like people who live there.** What Jason and Lucia say about another home, the ruin or the last missions is exchanged for everyday talk.
 - **Your cars stay at home.** Park near your home, and the car stands there again after loading, up to three at each home.
 - **Can start early.** Many players like the time right after VCIA Takedown best. One switch holds the story there.
 
@@ -126,9 +128,9 @@ home** and **Extended Home Life** on the mod's own settings page.
 ## Good to know
 
 - **Before you delete the mod**, switch **Epilogue** off in each save it ran in, and give it a minute: the mod asks the game for an autosave.
-- **Where you wake up:** loading a save puts you where the game decides, not always at the home you chose. A mod such as Load Where Saved changes that.
-- **Lucia's bed at Key Lento:** with the library it is the game's own scene, and the picture goes dark for a moment while she gets in and out. The scene was
-  made for the other side of the bed and would take her through the wall. With only the script she gets a list of times and no alarm.
+- **Where you wake up:** near the place you saved at, or else at the home you chose. For the exact spot, use a mod such as Load Where Saved.
+- **Lucia's bed at Key Lento:** with the library she has the game's own bed menu, with the phone and the alarm. With only the script she picks how long to
+  sleep from a list, there is no alarm, and the blanket is white while she is in it. Jason's bed there and the beds in all other homes are the game's own.
 - **Cars:** Jason's and Lucia's own cars are never copied, the game's own car is put back in its spot. Cars from the street are rebuilt if the game hasn't
   kept them, with parts and paint, but without damage or what lies in the trunk.
 - **Moving a save between Windows and Linux (PengVIn):** the mod's notes in the save have another name there and have to be renamed by hand, or the mod
@@ -144,7 +146,7 @@ would like to hear about.
 | Setup | |
 | --- | --- |
 | PengVIn on Linux, VISE 1.2.0, more briefly 1.2.2 | Works, with PengVIn's package, with the library, and with only the script |
-| Tequila 1.0.0 on Windows 11, VISE 1.2.2 | Works, with the library and with only the script |
+| Tequila 1.0.0 on Windows 11, VISE 1.2.2 | Works, with the library and with only the script (tried with 0.5.2) |
 | Every other launcher | Not tested by us yet |
 
 | What | |
@@ -153,6 +155,8 @@ would like to hear about.
 | Restarting the game: finale still held, home still open, nothing asked again | Works |
 | Each of the story's homes picked as yours, and all of them at once | Works, on the map too |
 | The doors, and the elevators of the Y Hotel and the Penthouse | Work since 0.5.2 |
+| Waking up at your home when the game would take another one | Works at Key Lento with the library; with only the script at Key Lento, the motel, the Y Hotel and the Penthouse |
+| Talk that fits the home | Works with the library, at Key Lento and the motel. With only the script: works at Key Lento, tried with one conversation started by hand |
 | The beds in all five homes, for Jason and for Lucia | Work |
 | The wardrobe in all five homes | Works for Jason; not tried with Lucia |
 | Your partner at Key Lento, the motel and Bayside, playing either of the two | Works |
@@ -230,7 +234,6 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **ViceGarage** | [ViceGarage](https://github.com/vicegarage/vicegarage) | Where the game lists the cars the characters own |
 | **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 
-Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, to **miheev97-bot** and **unyolevi-create**, whose reports
-led to the working elevators and doors in 0.5.2, and to everyone who tests it.
+Thanks also to **gw1337**, who reviewed the mod for GTAHub and found faults we had missed, and to everyone who tests it.
 
 Did we miss you, or get something wrong? Please open an issue, and it will be put right.

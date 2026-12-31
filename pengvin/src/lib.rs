@@ -25,17 +25,65 @@ unsafe extern "C" {
 /// Seconds after which the settings are sent again, for a script that was loaded anew.
 const AGAIN: f64 = 2.0;
 
-#[derive(Default)]
+/// One switch of the settings page: its name for the script, too.
+struct Switch {
+    key: &'static str,
+    label: &'static str,
+    text: &'static str,
+    on: bool,
+}
+
+/// In the order of the mod's own menu.
+const SWITCHES: [Switch; 7] = [
+    Switch {
+        key: "enabled",
+        label: "Epilogue",
+        text: "Once the story is over, the last main missions leave the map and you choose where to live. Switch it off to get them back.",
+        on: true,
+    },
+    Switch {
+        key: "early",
+        label: "Start after VCIA Takedown",
+        text: "Free play already from there on. The story waits until you switch this off.",
+        on: false,
+    },
+    Switch {
+        key: "free",
+        label: "Free Key Lento rebuild",
+        text: "On: the house is rebuilt for nothing. Off: it costs $75,000 from the bank account.",
+        on: false,
+    },
+    Switch {
+        key: "all",
+        label: "All safehouses",
+        text: "On: every safehouse of the story is open and on the map while the epilogue runs. Off: only the home you picked.",
+        on: false,
+    },
+    Switch {
+        key: "partner",
+        label: "Partner at home",
+        text: "On: your partner lives with you at Key Lento, the motel and Bayside. Off: they stay away. The newer homes are the title's own.",
+        on: true,
+    },
+    Switch {
+        key: "extended",
+        label: "Extended Home Life",
+        text: "On: at Key Lento, the motel and Bayside your partner has the title's own routine, with Head out and more, whichever of the two you play. Off: a simpler version.",
+        on: true,
+    },
+    Switch {
+        key: "cars",
+        label: "Cars at home",
+        text: "On: a car you leave at your home stands there again after loading. Off: the game does as it likes with them.",
+        on: true,
+    },
+];
+
 struct Settings {
     /// Goes up with every change: the script takes each only once, so its own menu counts too.
     rev: u64,
-    enabled: bool,
-    early: bool,
-    free: bool,
-    all: bool,
-    partner: bool,
-    extended: bool,
-    cars: bool,
+    on: [bool; SWITCHES.len()],
+    ids: [Option<ConfigId>; SWITCHES.len()],
     since: f64,
 }
 
@@ -90,16 +138,13 @@ impl Epilogue {
     }
 
     fn send(&self, settings: &Settings) {
+        let mut switches = String::new();
+        for (switch, on) in SWITCHES.iter().zip(settings.on) {
+            switches.push_str(&format!(r#","{}":{on}"#, switch.key));
+        }
         let payload = format!(
-            r#"{{"name":"epilogue_vi:config","payload":{{"rev":{},"page":true,"enabled":{},"early":{},"free":{},"all":{},"partner":{},"extended":{},"cars":{}}}}}"#,
-            settings.rev,
-            settings.enabled,
-            settings.early,
-            settings.free,
-            settings.all,
-            settings.partner,
-            settings.extended,
-            settings.cars
+            r#"{{"name":"epilogue_vi:config","payload":{{"rev":{},"page":true{switches}}}}}"#,
+            settings.rev
         );
         let _ = self
             .host
@@ -108,58 +153,20 @@ impl Epilogue {
     }
 }
 
-unsafe extern "C" fn on_enabled(user: usize, _id: ConfigId, value: bool) {
+unsafe extern "C" fn on_switch(user: usize, id: ConfigId, value: bool) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: `user` is the mod, which outlives its settings.
-        unsafe { &*(user as *const Epilogue) }.change(|s| s.enabled = value);
-    }));
-}
-
-unsafe extern "C" fn on_early(user: usize, _id: ConfigId, value: bool) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: as in `on_enabled`.
-        unsafe { &*(user as *const Epilogue) }.change(|s| s.early = value);
-    }));
-}
-
-unsafe extern "C" fn on_free(user: usize, _id: ConfigId, value: bool) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: as in `on_enabled`.
-        unsafe { &*(user as *const Epilogue) }.change(|s| s.free = value);
-    }));
-}
-
-unsafe extern "C" fn on_all(user: usize, _id: ConfigId, value: bool) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: as in `on_enabled`.
-        unsafe { &*(user as *const Epilogue) }.change(|s| s.all = value);
-    }));
-}
-
-unsafe extern "C" fn on_partner(user: usize, _id: ConfigId, value: bool) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: as in `on_enabled`.
-        unsafe { &*(user as *const Epilogue) }.change(|s| s.partner = value);
-    }));
-}
-
-unsafe extern "C" fn on_extended(user: usize, _id: ConfigId, value: bool) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: as in `on_enabled`.
-        unsafe { &*(user as *const Epilogue) }.change(|s| s.extended = value);
-    }));
-}
-
-unsafe extern "C" fn on_cars(user: usize, _id: ConfigId, value: bool) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: as in `on_enabled`.
-        unsafe { &*(user as *const Epilogue) }.change(|s| s.cars = value);
+        unsafe { &*(user as *const Epilogue) }.change(|s| {
+            if let Some(at) = s.ids.iter().position(|known| *known == Some(id)) {
+                s.on[at] = value;
+            }
+        });
     }));
 }
 
 unsafe extern "C" fn on_vise_ready(user: usize, _name: Utf8, _payload: Utf8) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: as in `on_enabled`; it is unsubscribed before the mod goes.
+        // SAFETY: as in `on_switch`; it is unsubscribed before the mod goes.
         let this = unsafe { &*(user as *const Epilogue) };
         this.offer();
         if let Ok(settings) = this.settings.try_lock() {
@@ -174,11 +181,9 @@ impl NativeMod for Epilogue {
             host,
             settings: Mutex::new(Settings {
                 rev: 1,
-                enabled: true,
-                partner: true,
-                extended: true,
-                cars: true,
-                ..Settings::default()
+                on: SWITCHES.map(|switch| switch.on),
+                ids: [None; SWITCHES.len()],
+                since: 0.0,
             }),
             ready: AtomicU64::new(0),
         })
@@ -187,70 +192,22 @@ impl NativeMod for Epilogue {
     fn register(&self, host: Host) -> Result<(), String> {
         let user = std::ptr::from_ref(self) as usize;
         let config = host.config();
-        let enabled = config.register_bool(
-            "enabled",
-            "Epilogue",
-            "Once the story is over, the last main missions leave the map and you choose where to live. Switch it off to get them back.",
-            true,
-            Some(on_enabled),
-            user,
-        );
-        let early = config.register_bool(
-            "early",
-            "Start after VCIA Takedown",
-            "Free play already from there on. The story waits until you switch this off.",
-            false,
-            Some(on_early),
-            user,
-        );
-        let free = config.register_bool(
-            "free",
-            "Free Key Lento rebuild",
-            "On: the house is rebuilt for nothing. Off: it costs $75,000 from the bank account.",
-            false,
-            Some(on_free),
-            user,
-        );
-        let all = config.register_bool(
-            "all",
-            "All safehouses",
-            "On: every safehouse of the story is open and on the map while the epilogue runs. Off: only the home you picked.",
-            false,
-            Some(on_all),
-            user,
-        );
-        let partner = config.register_bool(
-            "partner",
-            "Partner at home",
-            "On: your partner lives with you at Key Lento, the motel and Bayside. Off: they stay away. The newer homes are the title's own.",
-            true,
-            Some(on_partner),
-            user,
-        );
-        let extended = config.register_bool(
-            "extended",
-            "Extended Home Life",
-            "On: at Key Lento, the motel and Bayside your partner has the title's own routine, with Head out and more, whichever of the two you play. Off: a simpler version.",
-            true,
-            Some(on_extended),
-            user,
-        );
-        let cars = config.register_bool(
-            "cars",
-            "Cars at home",
-            "On: a car you leave at your home stands there again after loading. Off: the game does as it likes with them.",
-            true,
-            Some(on_cars),
-            user,
-        );
+        // Not under the lock: a change may be told of at once.
+        let ids = SWITCHES.map(|switch| {
+            config.register_bool(
+                switch.key,
+                switch.label,
+                switch.text,
+                switch.on,
+                Some(on_switch),
+                user,
+            )
+        });
         self.change(|s| {
-            s.enabled = enabled.is_none_or(|id| config.get_bool(id));
-            s.early = early.is_some_and(|id| config.get_bool(id));
-            s.free = free.is_some_and(|id| config.get_bool(id));
-            s.all = all.is_some_and(|id| config.get_bool(id));
-            s.partner = partner.is_none_or(|id| config.get_bool(id));
-            s.extended = extended.is_none_or(|id| config.get_bool(id));
-            s.cars = cars.is_none_or(|id| config.get_bool(id));
+            s.ids = ids;
+            for (on, id) in s.on.iter_mut().zip(ids) {
+                *on = id.map_or(*on, |id| config.get_bool(id));
+            }
         });
         self.offer();
         if let Some(sub) = host.events().subscribe(TOPIC_READY, on_vise_ready, user) {

@@ -27,8 +27,8 @@ N["PAD::IS_CONTROL_PRESSED"] = function(_, what) return W.stick == what end
 N["HUD::_SET_ENTITY_LIST_MENU_HIGHLIGHT"] = function(row) W.lit = row end
 N["PLAYER::PLAYER_PED_ID"] = function() return "player" end
 N["PED::GET_VEHICLE_PED_IS_USING"] = function() return nil end
-N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return h == "player" or h == "them" or W.props ~= nil and W.props[h] ~= nil end
-N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) W.props[h].frozen = on end
+N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return h == "player" or h == "them" or h == "HER" or W.props ~= nil and W.props[h] ~= nil end
+N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) if h == "player" then W.frozen = on return end W.props[h].frozen = on end
 N["OBJECT::DELETE_OBJECT"] = function(b) W.props[buffer.tostring(b)] = nil end
 N["VISE::_CREATE_OBJECT_TRACKED"] = function(model, x, y, z) W.asked_for = (W.asked_for or 0) + 1 if W.noprops then return 0 end W.coming = { model = model, x = x, y = y, z = z, wait = 2 } return 5 end
 N["VISE::_CREATE_RESULT"] = function() local c = W.coming if c == nil then return 0, nil end c.wait -= 1 if c.wait > 0 then return 1, nil end W.coming = nil W.made = (W.made or 0) + 1 local h = string.format("prop%012d", W.made) W.props = W.props or {} W.props[h] = c return 2, h end
@@ -81,7 +81,36 @@ local PLACE = { ["bedplace00000001"] = 0xB83C2322, ["bedplace00000002"] = 0xA5EF
 N["PLAYER::_GET_PLAYER_CHARACTER_HASH"] = function() return W.who end
 N["PLAYER::GET_PLAYER_WANTED_LEVEL"] = function() return W.wanted or 0 end
 N["PED::IS_PED_ON_FOOT"] = function() return true end
+-- What the partner wears: W.worn, nil without a partner. A copy is a list of its own; putting one on needs it loaded.
+N["PLAYER::_GET_PARTNER_PED"] = function() return if W.worn then "HER" else nil end
+N["ENTITY::GET_ENTITY_MODEL"] = function(h) return if h == "HER" then 0x3F959856 else 0x9DE96B49 end
+W.copies, W.copied, W.dressed = {}, 0, 0
+N["MISC::_REQUEST_OUTFIT_COLLECTION"] = function() W.copied += 1 W.copies[W.copied] = {} return W.copied end
+N["MISC::_RELEASE_OUTFIT_COLLECTION"] = function(c) W.copies[c] = nil end
+N["MISC::_COPY_PED_OUTFIT_TO_COLLECTION"] = function(h, c) if h ~= "HER" then return false end W.copies[c] = table.clone(W.worn) return true end
+N["MISC::_REMOVE_OUTFIT_COLLECTION_ITEM"] = function(c, item) for i, x in W.copies[c] do if tonumber(string.sub(x, -8), 16) == item then table.remove(W.copies[c], i) break end end return true end
+N["VISE::_GET_OUTFIT_COLLECTION_ITEM"] = function(c, i) return (W.copies[c] or {})[i + 1] or "0x0000000000000000" end
+N["VISE::_LOAD_OUTFIT_COLLECTION"] = function(c) return W.copies[c] ~= nil end
+N["MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION"] = function(c) return "LOOK" .. c end
+N["MISC::_HAS_OUTFIT_REQUEST_LOADED"] = function() return true end
+N["INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED"] = function(h, look) W.worn = table.clone(W.copies[tonumber(string.sub(look, 5)) :: number]) W.dressed += 1 return true end
+-- What is said: W.talk = the conversations asked for by the title or by us; W.said = those played.
+W.talk, W.said = {}, {}
+N["AUDIO::_IS_SCRIPTED_CONVERSATION_CREATED"] = function(c) return W.talk[c] == true end
+N["AUDIO::CREATE_NEW_SCRIPTED_CONVERSATION"] = function(c) W.talk[c] = true end
+N["AUDIO::_PRELOAD_SCRIPTED_CONVERSATION"] = function() end
+N["AUDIO::IS_SCRIPTED_CONVERSATION_LOADED"] = function(c) return W.talk[c] == true end
+N["AUDIO::_PLAY_SCRIPTED_CONVERSATION"] = function(c) table.insert(W.said, c) end
+N["AUDIO::ADD_PED_TO_CONVERSATION"] = function() end
+N["AUDIO::STOP_SCRIPTED_CONVERSATION"] = function(c) W.talk[c] = nil end
+N["STREAMING::REQUEST_ANIM_DICT"] = function() end N["STREAMING::HAS_ANIM_DICT_LOADED"] = function() return W.clips == true end
 N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(_, _, _, _, out) if not W.nobed then buffer.writeu32(out, 0, 0x20000) end return 2 end
+-- Clips on people and things: W.moves = every clip begun; each runs for 2 s. W.broken = the clip is broken off.
+W.moves = {}
+N["TASK::PLAY_ENTITY_SCRIPTED_ANIM"] = function(h, b) assert(buffer.len(b) == 0x90) W.clip, W.clip_at = buffer.readu32(b, 12), W.ticks or 0 table.insert(W.moves, W.clip) end
+N["ENTITY::GET_ENTITY_ANIM_CURRENT_TIME"] = function(_, _, clip) return if W.broken or clip ~= W.clip then 0 else math.min(1, 0.01 + ((W.ticks or 0) - W.clip_at) / 20) end
+N["TASK::TASK_GO_STRAIGHT_TO_COORD"] = function() W.walks = (W.walks or 0) + 1 end
+N["SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE"] = function() return 0 end
 N["TASK::DOES_SCENARIO_POINT_EXIST"] = function(p) return PLACE[p] ~= nil end
 N["TASK::_GET_SCENARIO_TYPE_OF_POINT"] = function(p) return if W.house then (if W.px < -5000 then (if p == "bedplace00000001" then 0x9825E48B else 0x7E1043F0) elseif W.px > -1000 then (if p == "bedplace00000001" then 0x978F91CC else 0xDFDDCBB6) elseif p == "bedplace00000001" then 0xBCD362C5 else 0x1A9338C9) else PLACE[p] end
 N["TASK::_SCENARIO_POINT_GET_COORDS"] = function() return -2353.2, -5535.1, 6.6 end
@@ -92,7 +121,7 @@ N["TASK::TASK_START_SCENARIO_AT_POSITION"] = function(h, kind, x, y, z, head, ms
 N["CAMERA::CREATE_CAMERA"] = function() W.cam = true return 3 end
 N["CAMERA::DESTROY_CAM"] = function() W.cam = nil end
 for _, n in { "SET_CAM_COORD", "POINT_CAM_AT_COORD", "SET_CAM_FOV", "SET_CAM_ACTIVE" } do N["CAMERA::" .. n] = function() assert(W.cam) end end
-N["CAMERA::RENDER_SCRIPT_CAMS"] = function(on) W.view = on end
+N["CAMERA::RENDER_SCRIPT_CAMS"] = function(on) W.view = on if not on then W.eye = nil end end
 N["TASK::CLEAR_PED_TASKS"] = function() W.lies = nil end
 W.day = 4
 N["CLOCK::GET_CLOCK_MONTH"] = function() return 5 end N["CLOCK::GET_CLOCK_DAY_OF_MONTH"] = function() return W.day end
@@ -122,6 +151,10 @@ N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) return if h == "them" then W.them.s
 N["ENTITY::IS_ENTITY_DEAD"] = function() return W.dead == true end
 N["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(h) if h == "them" then W.them.bed = nil else W.lies = nil W.rose = (W.rose or 0) + 1 end end
 N["ENTITY::SET_ENTITY_HEADING"] = function() end
+N["ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY"] = function() return W.nofloor ~= true end
+N["CAMERA::GET_FINAL_RENDERED_CAM_COORD"] = function() if W.eye then return W.eye[1], W.eye[2], 5 end return W.x, W.y, 5 end
+N["CAMERA::_RESET_GAMEPLAY_CAM_HEADING_AND_PITCH"] = function() end
+N["STREAMING::REQUEST_COLLISION_AT_COORD"] = function() end
 N["ENTITY::SET_ENTITY_COLLISION"] = function() end
 N["ENTITY::SET_ENTITY_VISIBLE"] = function() end
 N["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(h, x, y, z) if h ~= "them" then W.x, W.y, W.z = x, y, z return end assert(not W.looking, "moved in plain sight") W.them.x, W.them.y, W.them.z = x, y, z end
