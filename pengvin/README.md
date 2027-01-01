@@ -61,7 +61,7 @@ He lies in his crib while the epilogue runs. Playing Lucia, stand (not crouched)
 | Cars at home | on | A car you leave near your home stands there again after loading |
 | Tomas at Key Lento (experimental) | off | Experimental. Only at Key Lento, only with Lucia, and only after you turn this on. Expect glitchy animations until further work and patches are done. With True Canon Endings on, only where it fits your ending. When Key Lento becomes your home and this is still off, the mod asks once in that savegame |
 | Feeding | off | For Tomas: with him in her arms, Lucia can give him the bottle |
-| True Canon Endings | off | Free play follows the way your own story ended. For finished stories only. The Penthouse stays closed and damaged while this is on. Off: nothing changes. Choose **Set your ending** in VISE Menu; a spoiler warning comes first, and your answer switches this on for all your savegames; the ending itself is set for each. Part of it takes effect a moment later. It rests if you go back to the days after VCIA Takedown. [What it does, with spoilers](https://github.com/aeternitas97/epilogue-vi/blob/main/docs/SPOILERS-True-Canon-Endings.md) |
+| True Canon Endings | off | Free play follows the way your own story ended. For finished stories only. Off: nothing changes. Choose **Set your ending** in VISE Menu; a spoiler warning comes first, and your answer switches this on for all your savegames; the ending itself is set for each. Part of it takes effect a moment later. It rests if you go back to the days after VCIA Takedown. [What it does, with spoilers](https://github.com/aeternitas97/epilogue-vi/blob/main/docs/SPOILERS-True-Canon-Endings.md) |
 
 The same switches are in VISE Menu under **Extensions & Custom Menus → Epilogue VI**, with **Choose your home**,
 **Set your ending** and **Start the epilogue now**. Until the epilogue runs on a save, **Choose your
@@ -76,7 +76,7 @@ again in a savegame where you have answered them, so use the mod's menu: **VISE 
 
 1. Nothing more is needed: the library the option uses is built into this package.
 2. Load a savegame with a finished story and choose **Set your ending**. A spoiler warning comes first. Your answer switches **True Canon Endings** on.
-3. The switch counts for all your savegames: in every finished one the Penthouse is closed from then on, and left damaged on purpose. The ending itself is set for each savegame, so do step 2 in each.
+3. The switch counts for all your savegames. The ending itself is set for each savegame, so do step 2 in each.
 
 To undo it, turn **True Canon Endings** off in the menu: what it changed goes back. Only money paid for Key Lento stays spent.
 

@@ -222,7 +222,7 @@ again in a savegame where you have answered them, so use the mod's menu: **VISE 
 
 1. Replace the [library](#optional-the-library) too, or add it: the option needs it for all of it. With only the script, just a part works.
 2. Load a savegame with a finished story and choose **Set your ending**. A spoiler warning comes first. Your answer switches **True Canon Endings** on.
-3. The switch counts for all your savegames: in every finished one the Penthouse is closed from then on, and left damaged on purpose. The ending itself is set for each savegame, so do step 2 in each.
+3. The switch counts for all your savegames. The ending itself is set for each savegame, so do step 2 in each.
 
 To undo it, turn **True Canon Endings** off in the menu: what it changed goes back. Only money paid for Key Lento stays spent.
 
@@ -371,7 +371,7 @@ the days after VCIA Takedown.
 | You moved a save between Windows and PengVIn, and the mod asks its questions again | The mod's notes have another name there. See [Moving a save between Windows and Linux](#moving-a-save-between-windows-and-linux). |
 | The pause menu opens, but takes no presses | Restart the game, and update to 0.5.5 or newer: in older versions two messages of the mod could come up at the same moment, which can cause this. If it happens with 0.5.5, please open an issue and name your other mods. |
 | Key Lento is rebuilt, but still has a tarp on the roof | Update to 0.5.5 or newer. |
-| The Penthouse is not in the list of homes | **True Canon Endings** is on. The Penthouse stays closed and damaged then, on purpose. |
+| The Penthouse is not in the list of homes | **True Canon Endings** is on. That is on purpose: see [the page with spoilers](SPOILERS-True-Canon-Endings.md). |
 | The other character starts at the Penthouse when you switch | That needs the library of 0.5.5 or newer. If you switch back after a short while, they are where you left them, as the game has it. |
 | Two house icons at Key Lento | Another mod handles the house too. See [Compatibility](COMPATIBILITY.md). |
 | The game doesn't go back to the days after VCIA Takedown | Walk a few steps; the game waits for that. If it still doesn't arrive after about three minutes, load the save you made before. |

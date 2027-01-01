@@ -15,9 +15,9 @@ New:
   - He has a script of his own, `epilogue_vi_tomas.luau`. Put it beside `epilogue_vi.luau`. It comes only with the ZIP and with PengVIn's package, not with the single script file.
 - **True Canon Endings**, off by default: free play follows the way your own story ended. It is for finished stories only.
   - After the ending the mod asks where life should go on, and this is now one of the answers, if you have the library. Or choose **Set your ending** in the mod's menu. A spoiler warning
-    comes first, and your answer switches the option on. The switch counts for all your savegames: in every finished one the Penthouse is then closed. The ending itself is set for each savegame. You can change it or switch it off at any time, and what it changed goes back. Only money you paid for Key Lento stays spent.
+    comes first, and your answer switches the option on. The switch counts for all your savegames. The ending itself is set for each savegame. You can change it or switch it off at any time, and what it changed goes back. Only money you paid for Key Lento stays spent.
   - Your choice can change who you can play and where you live. Behind the warning, the list says where you would start, and a hint afterwards says who can be played. You can still choose another home.
-  - While it is on, the Penthouse stays closed and damaged, on purpose. Part of the option takes effect a moment after you switch it on. If Key Lento has to be rebuilt for it, the mod asks
+  - Part of the option takes effect a moment after you switch it on. If Key Lento has to be rebuilt for it, the mod asks
     before it takes the $75,000.
   - If you go back to the days after VCIA Takedown, the whole option rests.
   - You need the optional library for all of it; with only the script, just a part works.
