@@ -98,7 +98,7 @@ again in a savegame where you have answered them, so use the mod's menu: **VISE 
 
 1. Replace the [library](library/README.md) too, or add it: the option needs it for all of it. With only the script, just a part works.
 2. Load a savegame with a finished story and choose **Set your ending**. A spoiler warning comes first. Your answer switches **True Canon Endings** on.
-3. The switch counts for all your savegames: in every finished one the Penthouse is closed from then on, and left damaged on purpose. The ending itself is set for each savegame, so do step 2 in each.
+3. The switch counts for all your savegames. The ending itself is set for each savegame, so do step 2 in each.
 
 To undo it, turn **True Canon Endings** off in the menu: what it changed goes back. Only money paid for Key Lento stays spent.
 
@@ -150,7 +150,7 @@ happens within a minute, open the mod's menu page and choose **Start the epilogu
 | **Cars at home** | A car you leave near your home stands there again after loading. | On |
 | **Tomas at Key Lento (experimental)** | Experimental. Only at Key Lento, only with Lucia, and only after you turn this on. Expect glitchy animations until further work and patches are done. Lucia can pick him up, carry him and lay him down. [More](#tomas-at-key-lento) | Off |
 | **Feeding** | For Tomas: with him in her arms, Lucia can give him the bottle. | Off |
-| **True Canon Endings** | Free play follows the way your own story ended. For finished stories only. The Penthouse stays closed and damaged while this is on. Off: nothing changes. [More](#true-canon-endings) | Off |
+| **True Canon Endings** | Free play follows the way your own story ended. For finished stories only. Off: nothing changes. [More](#true-canon-endings) | Off |
 | **Set your ending** | For True Canon Endings. Opens a spoiler warning first. | |
 | **Start the epilogue now** | In case the mod didn't notice that your story has ended. Asks first. | |
 | **Choose your home** | Asks again where you want to live. Before the epilogue runs on a save, it only says: "This is set when the mod is activated on your save." | |
@@ -163,9 +163,8 @@ home** and **Extended Home Life** on the mod's own settings page.
 After the ending the game goes on as if nothing had happened. With this option, free play follows the way your own story ended.
 
 1. Finish the story first. The option does nothing before that.
-2. Choose **Set your ending** in the mod's menu, or, with the library, pick "Here, the way my own ending left it" when the mod first asks where life should go on. A spoiler warning comes first. Your answer also switches **True Canon Endings** on, if it was off. The switch counts for all your savegames: in every finished one the Penthouse is then closed. The ending itself is set for each savegame.
+2. Choose **Set your ending** in the mod's menu, or, with the library, pick "Here, the way my own ending left it" when the mod first asks where life should go on. A spoiler warning comes first. Your answer also switches **True Canon Endings** on, if it was off. The switch counts for all your savegames. The ending itself is set for each savegame.
 
-- While it is on, the Penthouse stays closed and is deliberately left in its damaged state. That is not a fault. If you live there, the mod asks for another home.
 - Part of the option takes effect a moment after you switch it on. A hint says so.
 - Your choice can change who you can play and where you live. The list of endings says where you would start, and a hint tells you afterwards.
 - The mod may pick a home that fits. You can choose another one afterwards. If Key Lento has to be rebuilt for that, it asks before it takes the $75,000.
