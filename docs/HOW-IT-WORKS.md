@@ -1,7 +1,7 @@
 # How it works
 
 For the curious, and for anyone who wants to build on it. Almost all of it is in
-`scripts/epilogue_vi.luau`, which is the same for every launcher; Tomas has a [script of his own](#tomas-at-key-lento). A small [optional library](../library/README.md) adds the game's own home life at
+`scripts/epilogue_vi.luau`, which is the same for every launcher; the experimental feature has a [script of its own](#an-experimental-feature-at-key-lento-spoiler). A small [optional library](../library/README.md) adds the game's own home life at
 Key Lento, the motel and Bayside. The PengVIn package has that library built in, and a settings page. Its source is in the folder
 [`pengvin`](https://github.com/aeternitas97/epilogue-vi/tree/main/pengvin).
 
@@ -71,7 +71,10 @@ take back: a few buttons and a few map pieces from the script, and six of the ga
 The answer "Here, the way my own ending left it" asks the same question as **Set your ending**. An ending that comes with a home moves you there once. What you pick afterwards with
 **Choose your home** is noted and stays.
 
-### Tomas at Key Lento
+### An experimental feature at Key Lento (spoiler)
+
+<details>
+<summary>⚠️ <b>Spoiler: how the experimental feature works</b> (click to show)</summary>
 
 **Experimental.** It works **only at Key Lento**, **only with Lucia**, and **only after you turn on his switch**, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. **Expect glitchy animations** until further work and patches are done: he can sit low in her arm and pass through it.
 
@@ -81,6 +84,8 @@ message that says whether he should be there and whether he can be fed, and the 
 
 The crib is the house's own. The game hides it and the plant at their places, and the script puts the same things where there is room to stand. Lucia's and Tomas' movements and sounds are the game's own. While she walks,
 her movement covers only the upper body, and he is tied to her back bone, so that he goes along with her chest. Switched off, unloaded or away from home, everything goes back.
+
+</details>
 
 **Messages.** Two messages of the game's hint kind that come up at the very same moment leave the pause menu without its buttons: it opens, but takes
 no presses. So the script keeps its own in a line, at least a second apart, and its questions wait for them too. It can't see those of other mods.
@@ -129,6 +134,6 @@ Boats, aircraft and cars that belong to a running mission are left alone.
 | --- | --- |
 | VISE's storage, for all saves | The switches |
 | `epilogue_vi_home.off`, an empty file beside the library | That **Epilogue** is switched off. The library reads it before the first save is loaded, when the script can't speak yet. It is gone once you switch the epilogue on |
-| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, which elevator floors were locked, the day Dolores was last fed, the cars left at each home, where you last were, your answer for True Canon Endings, whether you were asked about Tomas, the home you had before that option moved you, and the one you picked while the Penthouse was closed |
+| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, which elevator floors were locked, the day Dolores was last fed, the cars left at each home, where you last were, your answer for True Canon Endings, whether you were asked about the experimental feature, the home you had before that option moved you, and the one you picked while the Penthouse was closed |
 
 **Game version.** The numbers in the script belong to game version 1.0.2.1. Another version needs new ones.

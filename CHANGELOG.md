@@ -2,17 +2,23 @@
 
 ## 0.5.5 (2027-01-01)
 
-**0.5.5 Update: Tomas Is Home**
+**0.5.5 Update**
 
-Tomas can be at home at Key Lento, free play can follow the way your own story ended, your savegames stay right even without the mod, and a fault with the pause menu is fixed.
+Free play can follow the way your own story ended, your savegames stay right even without the mod, and a fault with the pause menu is fixed. One more new feature is experimental and sits behind a spoiler fold below.
 
 New:
+
+<details>
+<summary>⚠️ <b>Spoiler: an experimental new feature at Key Lento</b> (click to show)</summary>
 
 - **Tomas at Key Lento (experimental).** It works **only at Key Lento**, **only with Lucia**, and **only after you turn on his switch**, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. **Expect glitchy animations** until further work and patches are done: he can sit low in her arm and pass through it.
   He lies in his crib while the epilogue runs. Lucia can pick him up, walk around the house and its decks with him and lay him down
   again, and with **Feeding** on she can give him the bottle.
   - While she holds him she can only walk, only inside the home and on its decks, and she cannot crouch. After ten minutes she lays him down by herself.
   - He has a script of his own, `epilogue_vi_tomas.luau`. Put it beside `epilogue_vi.luau`. It comes only with the ZIP and with PengVIn's package, not with the single script file.
+
+</details>
+
 - **True Canon Endings**, off by default: free play follows the way your own story ended. It is for finished stories only.
   - After the ending the mod asks where life should go on, and this is now one of the answers, if you have the library. Or choose **Set your ending** in the mod's menu. A spoiler warning
     comes first, and your answer switches the option on. The switch counts for all your savegames. The ending itself is set for each savegame. You can change it or switch it off at any time, and what it changed goes back. Only money you paid for Key Lento stays spent.
@@ -50,7 +56,13 @@ Fixed:
 Tested in the game with this version, on PengVIn:
 
 - Starting at the picked home from a save made at a home that is closed now, with Key Lento whole from the first frame, and, with **Epilogue** switched off, starting where the game was saved.
+
+<details>
+<summary>⚠️ <b>Spoiler: how the experimental feature was tested</b> (click to show)</summary>
+
 - Tomas, built into 0.5.5, was seen in the game on PengVIn: the question about him, answered with yes (it comes once Lucia has walked a few steps), picking him up, carrying him, his sounds, and laying him down at the crib. Feeding, and that she cannot crouch with him, were tried only earlier, as a test mod of his own. The answer "Not now" was tested outside the game only.
+
+</details>
 
 Not tested:
 

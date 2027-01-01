@@ -53,12 +53,17 @@ One file alone, always in this order: the pretend game, the script, the checks.
 
 Some files are run several times with different settings, for example with and without the library. `test/run.sh` lists them.
 
+<details>
+<summary>⚠️ <b>Spoiler: how the experimental feature's script is tested</b> (click to show)</summary>
+
 Tomas' script has a pretend game of its own, and is made of two parts. `pengvin/tomas` has both: `head.luau` takes the word from `epilogue_vi.luau`, `tomas.luau` is the rest, and `join.sh` puts them together.
 
 ```
 /tmp/luau-check test/world-tomas.luau scripts/epilogue_vi_tomas.luau test/cases-tomas.luau
 /tmp/luau-check test/world-tomas.luau scripts/epilogue_vi_tomas.luau test/tomas-switch.luau test/cases-tomas-crouch.luau
 ```
+
+</details>
 
 ## Reading the result
 

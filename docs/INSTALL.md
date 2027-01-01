@@ -14,10 +14,17 @@
 - [Troubleshooting](#troubleshooting)
 - [Reporting a problem](../README.md#reporting-a-problem)
 
-Epilogue VI is one file, `epilogue_vi.luau` (as a single download with the version in its name). A second one, `epilogue_vi_tomas.luau`, is only for [Tomas at Key Lento](../README.md#tomas-at-key-lento) and goes into the same folder. He is experimental: it works only at Key Lento, only with Lucia, and only after you turn on his switch, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. Expect glitchy animations until further work and patches are done: he can sit low in her arm and pass through it. Tomas comes only with the ZIP and with PengVIn's package, not with the single script file. There is also a small [library](#optional-the-library) you can add if
+Epilogue VI is one file, `epilogue_vi.luau` (as a single download with the version in its name). A second script, in the ZIP's `scripts` folder beside it, is only for [the experimental feature](../README.md#an-experimental-feature-at-key-lento-spoiler), which is off by default, and goes into the same folder. That feature comes only with the ZIP and with PengVIn's package, not with the single script file. There is also a small [library](#optional-the-library) you can add if
 you like. It runs inside **VISE**, so VISE has to be installed first. PengVIn on Linux
 and Tequila on Windows 11 have been tested. The steps for the other launchers follow VISE's own guide; if something differs on yours, please
 open an issue.
+
+<details>
+<summary>⚠️ <b>Spoiler: what the second script is for</b> (click to show)</summary>
+
+A second one, `epilogue_vi_tomas.luau`, is only for [Tomas at Key Lento](../README.md#an-experimental-feature-at-key-lento-spoiler) and goes into the same folder. He is experimental: it works only at Key Lento, only with Lucia, and only after you turn on his switch, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. Expect glitchy animations until further work and patches are done: he can sit low in her arm and pass through it. Tomas comes only with the ZIP and with PengVIn's package, not with the single script file.
+
+</details>
 
 ## Before you start
 
@@ -27,7 +34,7 @@ open an issue.
 3. **Download Epilogue VI.** Get `EpilogueVI-x.y.z.zip` from this repository's **Releases** page, not the
    "Source code" archive. Unzip it. You need `scripts/epilogue_vi.luau` from the folder inside.
 
-With the mod manager **aVIary**: it places only `epilogue_vi.luau` until its list is updated. For Tomas, copy `epilogue_vi_tomas.luau` from the ZIP beside it.
+With the mod manager **aVIary**: it places only `epilogue_vi.luau` until its list is updated. For the experimental feature, copy the second script from the ZIP's `scripts` folder beside it.
 
 ## Windows
 
@@ -65,7 +72,7 @@ It is the folder with the `.exe` that runs the game, which isn't always the laun
 ### 3. Add Epilogue VI
 
 1. Close the game.
-2. Copy `epilogue_vi.luau` and `epilogue_vi_tomas.luau` into the `scripts` folder there. The result looks like this:
+2. Copy both files from the ZIP's `scripts` folder, `epilogue_vi.luau` and the second script, into the `scripts` folder there. The result looks like this:
 
    ```text
    <runner folder>\
@@ -75,7 +82,7 @@ It is the folder with the `.exe` that runs the game, which isn't always the laun
    ├── vise.log
    └── scripts\
        ├── epilogue_vi.luau        <- here
-       ├── epilogue_vi_tomas.luau  <- and here
+       ├── (the second script)      <- and here
        └── lib\                    (belongs to VISE, leave it as it is)
    ```
 
@@ -99,7 +106,7 @@ refuses their `.so` files.
 ### 2. Add Epilogue VI
 
 1. Find your PengVIn mods folder. Unless you changed it in the settings, it is `~/.local/share/pengvin/mods`.
-2. Copy `epilogue_vi.luau` and `epilogue_vi_tomas.luau` into `.pengvin/data/vise/user-scripts/` in that folder. `.pengvin` starts with a dot, so
+2. Copy both files from the ZIP's `scripts` folder, `epilogue_vi.luau` and the second script, into `.pengvin/data/vise/user-scripts/` in that folder. `.pengvin` starts with a dot, so
    file managers hide it; **Ctrl+H** shows it in most of them. Or run this in the folder where you unzipped the mod:
 
    ```bash
@@ -137,7 +144,7 @@ two ways, not both: delete the copied files from `user-scripts` first.
 ## Linux: Windows runners through Proton or Wine
 
 1. Install VISE's **Windows** bundle into your runner's folder, as described under [Windows](#windows).
-2. Copy `epilogue_vi.luau` and `epilogue_vi_tomas.luau` into the `scripts` folder there.
+2. Copy both files from the ZIP's `scripts` folder, `epilogue_vi.luau` and the second script, into the `scripts` folder there.
 3. Wine has to load VISE's `xinput1_4.dll`. For a game started from Steam, set these launch options:
 
    ```text
@@ -190,7 +197,7 @@ What happens next depends on your save:
 ## Updating
 
 1. Close the game.
-2. Replace `epilogue_vi.luau` and `epilogue_vi_tomas.luau` with the new ones. Before 0.5.5 there was no second file; put it beside the first.
+2. Replace `epilogue_vi.luau` and the second script beside it with the new ones from the ZIP's `scripts` folder. Before 0.5.5 there was no second file; put it beside the first.
 3. If you use the library, replace `epilogue_vi_home.asi` or `epilogue_vi_home.so` in the `plugins` folder too. Script and library belong together: use
    both from the same ZIP.
 4. Start the game and look at the version at the top of the mod's menu page.
@@ -215,7 +222,7 @@ folder; copy the library again then.
 
 ### Updating from 0.5.3 or older: turning on the new features
 
-Nothing new switches itself on when you update: **True Canon Endings** and **Tomas** are off until you turn them on. The questions after the ending don't come
+Nothing new switches itself on when you update: **True Canon Endings** and the experimental feature are off until you turn them on. The questions after the ending don't come
 again in a savegame where you have answered them, so use the mod's menu: **VISE Menu → Extensions & Custom Menus → Epilogue VI**.
 
 **True Canon Endings** (for finished stories only)
@@ -226,6 +233,9 @@ again in a savegame where you have answered them, so use the mod's menu: **VISE 
 
 To undo it, turn **True Canon Endings** off in the menu: what it changed goes back. Only money paid for Key Lento stays spent.
 
+<details>
+<summary>⚠️ <b>Spoiler: turning on the experimental feature</b> (click to show)</summary>
+
 **Tomas** (experimental: only at Key Lento, only with Lucia, and only after you turn on his switch; expect glitchy animations until further work and patches are done)
 
 1. Put `epilogue_vi_tomas.luau` from the ZIP beside `epilogue_vi.luau`. PengVIn's package has it already.
@@ -234,6 +244,8 @@ To undo it, turn **True Canon Endings** off in the menu: what it changed goes ba
 4. Playing Lucia, stand at the crib and face it: **PICK UP**. Back at the crib: **LAY DOWN**.
 
 To undo it, turn his switch off.
+
+</details>
 
 **The library:** replace the old file with the new one. Starting at your home after loading needs it. That Key Lento is whole when the picture comes needs only the script.
 
@@ -312,11 +324,20 @@ PengVIn to Windows was tested in the game this way. From Windows to PengVIn the 
 | File | Where | What it is |
 | --- | --- | --- |
 | `epilogue_vi.luau`, or `epilogue_vi-0.5.5.luau` if you kept the name of the single download | VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/user-scripts/` in your mods folder | The mod |
-| `epilogue_vi_tomas.luau` | The same folder | Tomas |
+| The second script beside it (both file names start with `epilogue_vi`) | The same folder | The experimental feature |
 | `epilogue_vi_home.asi` or `epilogue_vi_home.so` | VISE's `plugins` folder; on PengVIn `mods/vise/plugins/` | The library, if you added it |
 | `epilogue_vi_home.off` | Beside the library | Made by the library while the mod is switched off, so after step 1 it is there. It is empty |
 | `epilogue_vi.json` (or `epilogue_vi-0.5.5.json`) | `.data` inside VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/scripts/.data/` in your mods folder. Folders with a dot can be hidden | The mod's settings, kept by VISE. If you leave it and install the mod again one day, it starts with the old switches, so switched off |
 | Files that begin with `epilogue_vi_home` in `plugins/.vise-hot/`, if that folder is there | In VISE's `plugins` folder | Copies of the library made by VISE, which also clears them itself |
+
+<details>
+<summary>⚠️ <b>Spoiler: the second script's file name</b> (click to show)</summary>
+
+| File | Where | What it is |
+| --- | --- | --- |
+| `epilogue_vi_tomas.luau` | The same folder | Tomas |
+
+</details>
 
 On PengVIn, VISE also keeps working copies of the scripts in `.pengvin/data/vise/scripts/`. It clears them at the next start.
 
@@ -355,9 +376,6 @@ the days after VCIA Takedown.
 | `vise.log` shows an error with `epilogue_vi` | Check that VISE is 1.2.0 or newer and the game is 1.0.2.1. If both are right, please open an issue with the log. |
 | The story is over, but nothing happens | Walk a few steps; the mod waits for that. If it still stays quiet after a minute, use **Start the epilogue now**. |
 | "This savegame has not reached the finale yet" | **Start the epilogue now** is only for finished stories. For free roam before that, use **Start after VCIA Takedown**. |
-| Tomas isn't there | He is experimental, and there only after you turn on **Tomas at Key Lento (experimental)**. Key Lento has to be rebuilt, and only Lucia can pick him up. Glitchy animations are to be expected until further work and patches are done. With **True Canon Endings** on he is there only where it fits your ending. |
-| Tomas sits low in Lucia's arm, passes through it or moves oddly | Known. He is experimental, and glitchy animations are to be expected until further work and patches are done. |
-| "Tomas comes with the full download (the ZIP), not with the single script file. Put its epilogue_vi_tomas.luau beside epilogue_vi.luau." | Copy `epilogue_vi_tomas.luau` from the ZIP's `scripts` folder into the folder where `epilogue_vi.luau` is. |
 | **Choose your home** only says "This is set when the mod is activated on your save." | The epilogue doesn't run on this save yet. Until it does, your homes are the story's. |
 | The mod asks something, but there is no list to pick from | The game's idle camera is running. Move a stick, and the list is there. |
 | With the list of **Set your ending** open, the D-pad also moves the mod's menu behind it | Close VISE Menu first, then answer. |
@@ -375,3 +393,14 @@ the days after VCIA Takedown.
 | The other character starts at the Penthouse when you switch | That needs the library of 0.5.5 or newer. If you switch back after a short while, they are where you left them, as the game has it. |
 | Two house icons at Key Lento | Another mod handles the house too. See [Compatibility](COMPATIBILITY.md). |
 | The game doesn't go back to the days after VCIA Takedown | Walk a few steps; the game waits for that. If it still doesn't arrive after about three minutes, load the save you made before. |
+
+<details>
+<summary>⚠️ <b>Spoiler: help with the experimental feature</b> (click to show)</summary>
+
+| What you see | What to do |
+| --- | --- |
+| Tomas isn't there | He is experimental, and there only after you turn on **Tomas at Key Lento (experimental)**. Key Lento has to be rebuilt, and only Lucia can pick him up. Glitchy animations are to be expected until further work and patches are done. With **True Canon Endings** on he is there only where it fits your ending. |
+| Tomas sits low in Lucia's arm, passes through it or moves oddly | Known. He is experimental, and glitchy animations are to be expected until further work and patches are done. |
+| "Tomas comes with the full download (the ZIP), not with the single script file. Put its epilogue_vi_tomas.luau beside epilogue_vi.luau." | Copy `epilogue_vi_tomas.luau` from the ZIP's `scripts` folder into the folder where `epilogue_vi.luau` is. |
+
+</details>

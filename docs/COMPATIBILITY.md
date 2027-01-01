@@ -66,11 +66,21 @@ closes again. Changing from one to the other? Get the save back to normal with t
 ## For mod authors
 
 - The mod's own changes to Key Lento are ordered under the name `epiloguevi`, so they can be told apart from yours.
-- It listens to `epilogue_vi:config`, with a table: `enabled`, `early`, `free`, `all`, `partner`, `extended`, `cars`, `tomas`, `feeding` and
-  `canon` (true or false) and `home` (a home's key). All other fields are for its library only. It emits events for the library, whether that is there or
+- It listens to `epilogue_vi:config`, with a table: `enabled`, `early`, `free`, `all`, `partner`, `extended`, `cars` and
+  `canon` (true or false), the experimental feature's two switches, and `home` (a home's key). All other fields are for its library only. It emits events for the library, whether that is there or
   not: `epilogue_vi:partner` once a second, and more often while the picture is dark, and now and then `epilogue_vi:saves`, `epilogue_vi:wake` and
-  `epilogue_vi:look`. To Tomas' script it sends `epilogue_vi:tomas` once a second, which answers with `epilogue_vi:tomas_here`.
+  `epilogue_vi:look`. It also exchanges two messages with the experimental feature's script.
 - With **True Canon Endings** on, it changes a few map pieces. During missions and when it is switched off they are the game's.
 - Two messages through `GameUI.hint` in the very same tick leave the pause menu without its buttons. A question of VISE's with a title posts such a message too.
   Epilogue VI keeps its own apart, but no script can see another's.
 - Its notes are in the savegame under a name of their own, through `vise.gameui.save_set`.
+
+<details>
+<summary>⚠️ <b>Spoiler: the experimental feature's messages, for mod authors</b> (click to show)</summary>
+
+- It listens to `epilogue_vi:config`, with a table: `enabled`, `early`, `free`, `all`, `partner`, `extended`, `cars`, `tomas`, `feeding` and
+  `canon` (true or false) and `home` (a home's key). All other fields are for its library only. It emits events for the library, whether that is there or
+  not: `epilogue_vi:partner` once a second, and more often while the picture is dark, and now and then `epilogue_vi:saves`, `epilogue_vi:wake` and
+  `epilogue_vi:look`. To Tomas' script it sends `epilogue_vi:tomas` once a second, which answers with `epilogue_vi:tomas_here`.
+
+</details>

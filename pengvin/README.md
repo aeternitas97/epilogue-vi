@@ -42,11 +42,16 @@ spoiler warning first); or back in the days after VCIA Takedown. The last answer
 story on from there yet, so **make a manual save first**. Your money is put back afterwards. With the other
 two, the story is not moved.
 
-## Tomas at Key Lento (experimental)
+## An experimental feature at Key Lento (spoiler)
+
+<details>
+<summary>⚠️ <b>Spoiler: an experimental new feature at Key Lento</b> (click to show)</summary>
 
 Tomas is experimental. It works **only at Key Lento**, **only with Lucia**, and **only after you turn on his switch**, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. **Expect glitchy animations** until further work and patches are done: he can sit low in her arm and pass through it.
 
 He lies in his crib while the epilogue runs. Playing Lucia, stand (not crouched) at the crib and face it: **PICK UP**. Back at the crib: **LAY DOWN**. With **Feeding** on, **FEED** comes up while she holds him. While she holds him she can only walk, only inside the home and on its decks, and she cannot crouch.
+
+</details>
 
 ## Settings
 
@@ -59,9 +64,17 @@ He lies in his crib while the epilogue runs. Playing Lucia, stand (not crouched)
 | Partner at home | on | You live together at Key Lento, the motel and Bayside. The newer homes are the game's own |
 | Extended Home Life | on | Your partner has the game's own routine at these three homes. Off: the script's simpler version |
 | Cars at home | on | A car you leave near your home stands there again after loading |
+| True Canon Endings | off | Free play follows the way your own story ended. For finished stories only. Off: nothing changes. Choose **Set your ending** in VISE Menu; a spoiler warning comes first, and your answer switches this on for all your savegames; the ending itself is set for each. Part of it takes effect a moment later. It rests if you go back to the days after VCIA Takedown. [What it does, with spoilers](https://github.com/aeternitas97/epilogue-vi/blob/main/docs/SPOILERS-True-Canon-Endings.md) |
+
+<details>
+<summary>⚠️ <b>Spoiler: the experimental feature's settings</b> (click to show)</summary>
+
+| Setting | Default | What it does |
+| --- | --- | --- |
 | Tomas at Key Lento (experimental) | off | Experimental. Only at Key Lento, only with Lucia, and only after you turn this on. Expect glitchy animations until further work and patches are done. With True Canon Endings on, only where it fits your ending. When Key Lento becomes your home and this is still off, the mod asks once in that savegame |
 | Feeding | off | For Tomas: with him in her arms, Lucia can give him the bottle |
-| True Canon Endings | off | Free play follows the way your own story ended. For finished stories only. Off: nothing changes. Choose **Set your ending** in VISE Menu; a spoiler warning comes first, and your answer switches this on for all your savegames; the ending itself is set for each. Part of it takes effect a moment later. It rests if you go back to the days after VCIA Takedown. [What it does, with spoilers](https://github.com/aeternitas97/epilogue-vi/blob/main/docs/SPOILERS-True-Canon-Endings.md) |
+
+</details>
 
 The same switches are in VISE Menu under **Extensions & Custom Menus → Epilogue VI**, with **Choose your home**,
 **Set your ending** and **Start the epilogue now**. Until the epilogue runs on a save, **Choose your
@@ -69,7 +82,7 @@ home** only says: "This is set when the mod is activated on your save."
 
 ## Updating from 0.5.3 or older: turning on the new features
 
-Nothing new switches itself on when you update: **True Canon Endings** and **Tomas** are off until you turn them on. The questions after the ending don't come
+Nothing new switches itself on when you update: **True Canon Endings** and the experimental feature are off until you turn them on. The questions after the ending don't come
 again in a savegame where you have answered them, so use the mod's menu: **VISE Menu → Extensions & Custom Menus → Epilogue VI**.
 
 **True Canon Endings** (for finished stories only)
@@ -80,6 +93,9 @@ again in a savegame where you have answered them, so use the mod's menu: **VISE 
 
 To undo it, turn **True Canon Endings** off in the menu: what it changed goes back. Only money paid for Key Lento stays spent.
 
+<details>
+<summary>⚠️ <b>Spoiler: turning on the experimental feature</b> (click to show)</summary>
+
 **Tomas** (experimental: only at Key Lento, only with Lucia, and only after you turn on his switch; expect glitchy animations until further work and patches are done)
 
 1. His script is in this package already.
@@ -88,6 +104,8 @@ To undo it, turn **True Canon Endings** off in the menu: what it changed goes ba
 4. Playing Lucia, stand at the crib and face it: **PICK UP**. Back at the crib: **LAY DOWN**.
 
 To undo it, turn his switch off.
+
+</details>
 
 ## Good to know
 
@@ -119,9 +137,16 @@ To undo it, turn his switch off.
 - **Something doesn't work?** Please open an [issue](https://github.com/aeternitas97/epilogue-vi/issues/new/choose). The form asks for the versions, the home, who you
   played, the steps and `vise.log` (`.pengvin/logs/vise.log` in your mods folder).
 - Tested on PengVIn on copies of our own savegames; the script and the library of 0.5.2 also on Windows 11 with Tequila. Not tested yet: living in the homes over a long time, and playing the
-  last chapters after switching the mod off. Tested outside the game only: the new answer after the ending, the hint after it, and the fixes for **Choose your home** and for paying for Key Lento. A few parts of True Canon Endings have not been seen yet. Tomas, built into 0.5.5, was seen in the game on PengVIn: the question about him, answered with yes (it comes once Lucia has walked a few steps), picking him up, carrying him, his sounds, and laying him down at the crib. Feeding, and that she cannot crouch with him, were tried only earlier, as a test mod of his own. The answer "Not now" was tested outside the game only. Also seen with this version: starting at the picked home from a save made at a home that is closed now, with Key Lento whole from the first frame, and, with **Epilogue** switched off, starting where the game was saved. The very first start after updating can still begin at the home you picked, because the older version left no such file. After one start with 0.5.5 it is right.
+  last chapters after switching the mod off. Tested outside the game only: the new answer after the ending, the hint after it, and the fixes for **Choose your home** and for paying for Key Lento. A few parts of True Canon Endings have not been seen yet. Also seen with this version: starting at the picked home from a save made at a home that is closed now, with Key Lento whole from the first frame, and, with **Epilogue** switched off, starting where the game was saved. The very first start after updating can still begin at the home you picked, because the older version left no such file. After one start with 0.5.5 it is right.
 
-Nearly all of the mod is in `scripts/epilogue_vi.luau`, and Tomas in `scripts/epilogue_vi_tomas.luau`, the same files as in the version for other launchers. The Rust part
+<details>
+<summary>⚠️ <b>Spoiler: how the experimental feature was tested</b> (click to show)</summary>
+
+Tomas, built into 0.5.5, was seen in the game on PengVIn: the question about him, answered with yes (it comes once Lucia has walked a few steps), picking him up, carrying him, his sounds, and laying him down at the crib. Feeding, and that she cannot crouch with him, were tried only earlier, as a test mod of his own. The answer "Not now" was tested outside the game only.
+
+</details>
+
+Nearly all of the mod is in `scripts/epilogue_vi.luau`, and the experimental feature in the second script beside it, the same files as in the version for other launchers. The Rust part
 hands them to VISE and passes the settings on. `library/epilogue_vi_home.cpp`, the same optional library other launchers load as a file, is built in: it lets
 the game's own routine run in your home, by changing a few numbers in the game's memory while you live there and putting them back afterwards.
 The scripts are copies of those in the project's main folder: <https://github.com/aeternitas97/epilogue-vi>
@@ -133,7 +158,7 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | Who | Work | What Epilogue VI owes to it |
 | --- | --- | --- |
 | **letilav0** and contributors | [VISE](https://github.com/letilav0/VISE) | Runs the script, and its menu holds the switches |
-| **Ethan Aldrich** | [ViceHook](https://github.com/0x000NULL/vicehook) and its save editor | How the game's story is built, step by step. Also the numbers of Tomas and of his crib |
+| **Ethan Aldrich** | [ViceHook](https://github.com/0x000NULL/vicehook) and its save editor | How the game's story is built, step by step. Also numbers used by the experimental feature |
 | **vake** | Fully Unfucked | Research into the story's missions and what keeps them on the map |
 | **boink821-ux** | [The World Is Yours](https://github.com/boink821-ux/TheWorldIsYours) | How the game marks its endings, how the character wheel can be shut, and how places have several looks |
 | **seven** | [Homestead](https://git.gtahub.st/seven/homestead) | The idea of paying to rebuild Key Lento |
@@ -143,13 +168,13 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **sjackp** | [Bayside Safehouse](https://github.com/sjackp/bayside-safehouse) | How to let a home's own routine run after its chapter: your partner's life at Key Lento, the motel and Bayside. Also which furniture belongs to the two at Bayside, and which doors are the flat's |
 | **sjackp** | [Y Hotel Safehouse](https://github.com/sjackp/y-hotel-safehouse) | Which floor of the Y Hotel the elevators leave out once the story has moved on |
 | **OHHIM**, **AR.Levis** | Better Crims and its PengVIn port | How the game puts the partner away and brings them back. Also the game's prompts for each button |
-| **Leering** | [PandaMart](https://github.com/Leering/PandaMart) | How the game's own lying scenes can be used for sleeping in a bed. Also the size of the crib |
+| **Leering** | [PandaMart](https://github.com/Leering/PandaMart) | How the game's own lying scenes can be used for sleeping in a bed. Also a size used by the experimental feature |
 | **keiranross** | [Help Me! – Call 911](https://github.com/keiranross/HelpMe) | How to list the cars near a place |
 | **utachiwana** | [Load Where Saved](https://github.com/utachiwana/gta6-load-where-saved) | How the game saves its cars, and how to know one again by its number. Also where the game asks for a place to wake up |
 | **obfuscated-loop** | Do Not Disturb, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How the phone's calls wait, and how to tell which of the game's scripts is asking |
 | **ZazaTsar** | The Contractor | How a prompt of a mod gets into the corner, beside the game's own |
 | **ACDevkit** | [Kerosene](https://github.com/ACDevkit/Kerosene) | How the game's scripts ask for a character |
-| **OpenVI-CE** | [GTA6-StringsDatabase](https://github.com/OpenVI-CE-Team/GTA6-StringsDatabase) | The names of the map's pieces, and of Tomas' movements and sounds |
+| **OpenVI-CE** | [GTA6-StringsDatabase](https://github.com/OpenVI-CE-Team/GTA6-StringsDatabase) | The names of the map's pieces, and of movements and sounds used by the experimental feature |
 | **ViceGarage** | [ViceGarage](https://github.com/vicegarage/vicegarage) | Where the game lists the cars the characters own |
 | **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 
