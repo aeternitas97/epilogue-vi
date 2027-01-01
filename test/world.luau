@@ -1,5 +1,5 @@
 -- A pretend title for scripts/epilogue_vi.luau. Run first, then the script, then cases.luau.
-World = { faded = true, mission = false, tags = {}, on = {}, flags = {}, homes = {}, places = {}, bank = 100000, x = 0, y = 0, blob = nil, gen = 0, store = {}, hints = {}, unknown = {} }
+World = { faded = true, mission = false, tags = {}, on = {}, flags = {}, homes = {}, places = {}, bank = 100000, x = 0, y = 0, blob = nil, gen = 0, store = {}, hints = {}, pages = {}, unknown = {} }
 local W = World
 local function joaat(s) local h = 0
   for i = 1, #s do h = bit32.band(h + string.byte(string.lower(s), i), 0xFFFFFFFF) h = bit32.band(h + bit32.lshift(h, 10), 0xFFFFFFFF) h = bit32.bxor(h, bit32.rshift(h, 6)) end
@@ -16,9 +16,29 @@ N["0x8E1A2837A38068D9"] = function(id) return W.homes[id] == true end
 N["0x3A5FF20611E0852E"] = function(b, n) assert(n == 1) W.homes[buffer.readu32(b, 0)] = true end
 N["0x95B2FC8B4221753B"] = function(b, n) assert(n == 1) W.homes[buffer.readu32(b, 0)] = false end
 N["0xDB9375109C264048"] = function(b) W.tags[buffer.readu32(b, 0)] = true end
-N["0xEB259A73699446F5"] = function(_, place, way) W.places[place] = way end
-N["0xE52EA7D1124F58AF"] = function(_, place) W.places[place] = nil end
-N["0xD27A19DCD53DA5DB"] = function(place) return W.places[place] or 0 end
+-- Orders for a map state. W.partsfor: as the title has it, read from its program: an order (with "at once") is taken in the next frame, and its
+-- parts are there W.partsfor seconds later. A place the title has not loaded yet (W.unloaded) keeps the order; once it is loaded, the order is
+-- taken only when the title's own test agrees (here: half a second after the picture) or in a frame in which it is forced.
+-- W.never: a state whose parts never come. W.loading: the loading picture is up.
+W.targets, W.begun, W.timid, W.forced, W.bright = {}, {}, {}, 0, 0
+N["0xEB259A73699446F5"] = function(_, place, way, _, now) assert(now == true) if W.partsfor then W.targets[place] = way W.begun[place] = nil W.timid[place] = W.unloaded == true else W.places[place] = way end end
+N["0xE52EA7D1124F58AF"] = function(_, place) W.targets[place], W.begun[place], W.places[place] = nil, nil, nil end
+N["0xD27A19DCD53DA5DB"] = function(place) return (if W.begun[place] then W.targets[place] else W.places[place]) or 0 end
+-- "Still to come" is only true from the moment an order is taken: one that is merely listed is not told of. Read from the title's program.
+N["0x6D433D5A67282592"] = function(place) return W.begun[place] ~= nil and W.places[place] ~= W.targets[place] end
+N["0xB3F14DF572966FCA"] = function() assert(W.loading or W.black, "forced in plain sight") W.force = true W.forced += 1 end
+N["0x13280013DA93A704"] = function(place) return W.targets[place] or W.places[place] or 0 end
+N["0x6F9A64F38E2B40A7"] = function() return W.loading == true end
+local function map_states(step)
+  W.bright = if W.loading or W.black then 0 else W.bright + step
+  for place, way in W.targets do
+    if W.begun[place] then W.begun[place] += step if W.begun[place] >= W.partsfor and place ~= W.never then W.places[place] = way end
+    elseif not W.unloaded and not (W.idle and W.loading) and (not W.timid[place] or W.force or W.bright > 0.5) then W.begun[place] = 0 end
+  end
+  W.force = false
+  -- The title is done loading (W.ending): its picture goes once nobody asks for the dark any more, ours included. W.hasty: it does not wait.
+  if W.ending and (W.hasty or not W.black) then W.loading, W.ending = false, false end
+end
 N["0x622C67FF3C2BDB16"] = function(n) assert(type(n) == "number") W.tags[n] = nil end -- the number itself; the title does nothing with a block
 W.seen = {}
 N["0xABB2FEE2751F2952"] = function(id) return W.seen[id] == true end
@@ -39,9 +59,12 @@ N["VISE::_ADD_CASH"] = function(bucket, add) if add ~= 0 and W.nocash then retur
 N["VISE::_BANK_CREDIT"] = function(n) if W.nocredit then return -1 end W.cash[0x545AA73A] = (W.cash[0x545AA73A] or 0) + n return n end
 W.cash = {}
 W.ipl = { lo_int1_01_boarded_windows = true, lo_int1_01_const_closed = true }
-N["STREAMING::IS_IPL_ACTIVE_HASH"] = function(n) return W.ipl[n] == true end
-N["STREAMING::REQUEST_IPL_HASH"] = function(n) W.ipl[n] = true end
-N["STREAMING::REMOVE_IPL_HASH"] = function(n) W.ipl[n] = nil end
+for _, n in { "pent_intact_balc_a", "pent_intact_balc_b", "pent_intact_balc_c", "pent_intact_balc_d", "pent_intact_helicrash", "sky_intact" } do W.ipl["bk_04_ext_" .. n] = true end
+W.iplcalls = 0 -- all of them, also only asking; W.stuck: a piece that never takes
+N["STREAMING::IS_IPL_ACTIVE_HASH"] = function(n) if string.sub(n, 1, 5) == "bk_04" then W.iplcalls += 1 end return W.ipl[n] == true end
+local function ipl(n, on) if string.sub(n, 1, 5) == "bk_04" then W.iplcalls += 1 W.iplasked = (W.iplasked or 0) + 1 end if n ~= W.stuck then W.ipl[n] = on end end
+N["STREAMING::REQUEST_IPL_HASH"] = function(n) ipl(n, true) end
+N["STREAMING::REMOVE_IPL_HASH"] = function(n) ipl(n, nil) end
 N["MISC::_CONDITION_GET_DATA"] = function(n, b) buffer.writeu32(b, 0, n) buffer.writeu32(b, 8, 0x72F9FD0C) end
 -- As the title has it: a door goes by its number, a text of 18 signs; a request opens it, withdrawn it is as before.
 W.shut, W.asked = { ["0xF2E266B20EA2A426"] = true, ["0x82B13E826C872C4B"] = true, ["0xC9AA803793A5E682"] = true }, {}
@@ -138,30 +161,50 @@ W.sent = {}
 W.them = { x = 4000, y = 4000, z = 2500, seen = false, holder = 254 }
 N["PERSCHAR::_QUERY_PERSCHAR_INDEX_FROM_HASH"] = function(who) return "person" .. who end
 N["PERSCHAR::_GET_PERSCHAR_PED_INDEX"] = function(p) return if W.alone then nil else "them" end
-N["PERSCHAR::_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED"] = function(_, _, how) return how < W.them.holder end
-N["PERSCHAR::_TRY_TO_CLAIM_PERSCHAR_OWNERSHIP"] = function(_, _, how) if how >= W.them.holder then return false end W.them.holder = how W.them.seen = true return true end
+N["PERSCHAR::_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED"] = function(_, how, more) assert(more == nil and (how == 0x12 or how == 9 or how == 1), "the person and how strongly, nothing else") return how < W.them.holder end
+N["PERSCHAR::_TRY_TO_CLAIM_PERSCHAR_OWNERSHIP"] = function(_, _, how) if how >= W.them.holder then return false end W.them.holder = how W.them.seen = true W.took = (W.took or 0) + (if how == 9 or how == 1 then 1 else 0) return true end
 N["PERSCHAR::_DOES_THREAD_OWN_PERSCHAR"] = function(_, _, how) return W.them.holder == how end
-N["PERSCHAR::_GET_OWNING_THREAD_OF_PERSCHAR"] = function(_, thread, how) buffer.writeu32(thread, 0, if W.them.holder == 254 then 0 else 7) buffer.writeu32(how, 0, W.them.holder) end
+N["PERSCHAR::_GET_OWNING_THREAD_OF_PERSCHAR"] = function(_, thread, how) buffer.writeu32(thread, 0, if W.them.holder == 254 then 0 else 7) buffer.writeu8(how, 0, W.them.holder) end
 N["PERSCHAR::_RELEASE_PERSCHAR_OWNERSHIP"] = function(_, _, how) assert(W.them.holder == how, "let go of what is not ours") W.them.holder = 254 return true end
 N["STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS"] = function() return W.switching == true end
+N["PAD::DISABLE_CONTROL_ACTION"] = function(p, action, on) assert(p == 0 and on == false) W.off = W.off or {} W.off[action] = (W.off[action] or 0) + 1 end
 N["PLAYER::_IS_SWITCH_PARTNER_ACTIVE"] = function() return W.together == true end
 N["SCRIPT::GET_ID_OF_THIS_THREAD"] = function() return 6 end
 N["CAMERA::IS_SPHERE_VISIBLE"] = function() return W.looking == true end
-N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) return if h == "them" then W.them.seen else true end
+-- seen: shown by the title. hid: hidden by a script, which the title never takes back.
+function W.visible() return W.them.seen and not W.them.hid end
+N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) return if h == "them" then W.visible() else true end
 N["ENTITY::IS_ENTITY_DEAD"] = function() return W.dead == true end
 N["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(h) if h == "them" then W.them.bed = nil else W.lies = nil W.rose = (W.rose or 0) + 1 end end
 N["ENTITY::SET_ENTITY_HEADING"] = function() end
 N["ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY"] = function() return W.nofloor ~= true end
-N["CAMERA::GET_FINAL_RENDERED_CAM_COORD"] = function() if W.eye then return W.eye[1], W.eye[2], 5 end return W.x, W.y, 5 end
+N["CAMERA::GET_FINAL_RENDERED_CAM_COORD"] = function() if W.film then return W.film[1], W.film[2], 5 end if W.eye then return W.eye[1], W.eye[2], 5 end return W.x, W.y, 5 end
 N["CAMERA::_RESET_GAMEPLAY_CAM_HEADING_AND_PITCH"] = function() end
 N["STREAMING::REQUEST_COLLISION_AT_COORD"] = function() end
 N["ENTITY::SET_ENTITY_COLLISION"] = function() end
-N["ENTITY::SET_ENTITY_VISIBLE"] = function() end
-N["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(h, x, y, z) if h ~= "them" then W.x, W.y, W.z = x, y, z return end assert(not W.looking, "moved in plain sight") W.them.x, W.them.y, W.them.z = x, y, z end
+N["ENTITY::SET_ENTITY_VISIBLE"] = function(h, on) if h == "them" then W.them.hid = not on end end
+N["PED::IS_PED_IN_ANY_VEHICLE"] = function(h) if h == "them" then return W.them.car == true end return W.car == true end
+-- W.group: a companion, as the title's own script deals with them (0E8E47D1, 4490B9) and as a run in the game showed it. Held at 0 or 1: it ends the
+-- company (group, "together", its claim) after W.slow s. Held at 2 to 0xE: kept in the group, for as long as it lasts. Held by nobody: it takes
+-- them back, unless W.refused (the library says no to it): then they stay in the group all the same. And as long as they are in the group,
+-- whoever put them elsewhere, they are back near the player. W.deaf: that script does not answer at all.
+N["PED::_ARE_BOTH_PEDS_IN_SAME_BUDDY_GROUP"] = function(a, b) assert(a == "player" and b == "them") return W.group == true end
+function W.companion(step)
+  local t = W.them
+  if not (W.group or W.together) then return end
+  t.held = if t.holder <= 1 then (t.held or 0) + step else 0
+  if t.held > (W.slow or 0) and not W.deaf then W.group, W.together, W.splits = false, false, (W.splits or 0) + 1 return end
+  if t.holder == 254 and not W.refused and not W.deaf then t.holder, t.seen = 0xF, true W.fetched = (W.fetched or 0) + 1 end
+  if t.x == 4000 then t.x, t.y, t.z = W.x + 65, W.y, W.z W.pulled = (W.pulled or 0) + 1 end
+end
+N["STREAMING::IS_LOAD_SCENE_ACTIVE"] = function() return W.loads == true end
+N["ANIMSCENE::_IS_CUTSCENE_PLAYING"] = function() return W.scene == true end
+N["PLAYER::_SET_IS_SWITCH_PARTNER_ACTIVE"] = function(on) W.together = on W.byhand = (W.byhand or 0) + 1 end
+N["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(h, x, y, z) if h ~= "them" then W.x, W.y, W.z = x, y, z return end if x == 4000 then W.them.car = nil W.parked = (W.parked or 0) + 1 else assert(not W.looking, "moved in plain sight") end W.them.x, W.them.y, W.them.z = x, y, z end
 do
   local mine, freeze, use, list = N["ENTITY::GET_ENTITY_COORDS"], N["ENTITY::FREEZE_ENTITY_POSITION"], N["TASK::TASK_USE_SCENARIO_POINT"], N["TASK::GET_SCENARIO_POINTS_IN_AREA"]
   N["ENTITY::GET_ENTITY_COORDS"] = function(h, b) if h == "them" then return W.them.x, W.them.y, W.them.z end return mine(h, b) end
-  N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) if h ~= "them" then freeze(h, on) end end
+  N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) if h ~= "them" then freeze(h, on) else W.them.frozen = on if on then W.froze = (W.froze or 0) + 1 end end end -- W.froze: by a script, not by the title
   N["TASK::TASK_USE_SCENARIO_POINT"] = function(h, ...) if h == "them" then W.them.tasks = (W.them.tasks or 0) + 1 else use(h, ...) end end
   N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(x, y, z, r, out) W.house, W.px = x ~= -2352.46, x if x == -2352.46 then return list(x, y, z, r, out) end buffer.writeu32(out, 0, 0x20000) return 2 end
 end
@@ -171,18 +214,37 @@ local function bed_list(at, size)
   buffer.writestring(b, 0, if at == 0x20028 then "bedplace00000001" else "bedplace00000002") return b
 end
 local KINDS = { [0x143EABFF1] = { 0x9322BA5B, 0xC2C57075 }, [0x143EAE9ED] = { 0xDF027728, 0xD21B3990 } }
-vise = { joaat = joaat, memory = { read = function(at, size) if at >= 0x20000 and at < 0x20100 then return bed_list(at, size) end local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m end,
+vise = { joaat = joaat, memory = { read = function(at, size) if at >= 0x20000 and at < 0x20100 then return bed_list(at, size) end if at == 0x141BFA991 then if W.queue == nil then return nil end local b = buffer.create(6) buffer.writestring(b, 0, "\x8B\x05\xD1\x23\xCD\x05") return b elseif at == 0x1478CCD68 then local b = buffer.create(4) buffer.writeu32(b, 0, W.queue) return b end local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m W.logs = W.logs or {} table.insert(W.logs, tostring(m)) end,
   native = { available = function() return true end, handle_valid = function(h) return h ~= nil end, call = function(id, sig, ...) local f = N[id] if f == nil then W.unknown[id] = true error("unknown native " .. id) end return f(...) end },
   storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
   gameui = { save_get = function(name) if string.find(name, "^Epilogue VI cars") then W.carblobs = W.carblobs or {} return W.gen, W.carblobs[name] end if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(name, g, t) if string.find(name, "^Epilogue VI cars") then W.carblobs[name] = t return true end if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
   story = { run_flow = function(node) if W.busy then return false, "cooldown" end W.jumped = node W.flow = "running" return true end, flow_status = function() return W.flow or "idle", 0 end, is_mission_active = function() return W.mission end },
-  on_unload = function(f) W.unload = f end, events = { on = function(_, f) W.config = f end, emit = function(name, what) W.sent[name] = what end }, on_tick = function(f) W.tick = f end }
-local page = { add_toggle = function() end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }
+  on_unload = function(f) W.unload = f end, events = { on = function(name, f) if name == "epilogue_vi:tomas_here" then W.tomas_here = f elseif name == "epilogue_vi:config" then W.config = f else error("nobody sends " .. tostring(name)) end end, emit = function(name, what) W.sent[name] = what if name == "epilogue_vi:tomas" and W.tomas_script then W.tomas_here({ here = true }) end end }, on_tick = function(f) W.tick = f end }
+local page = { add_toggle = function(_, id, label, _, _, f) W.rows = W.rows or {} W.rows[id] = label W[id .. "_toggle"] = f end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }
 local bridge = { add_menu = function() return page end, sync = function() end, poll = function() end, is_dirty = function() return false end }
 require = function(n)
   if n == "menu_bridge" then return { new = function() return bridge end } end
   if n == "list_menu_helpers" then return { is_open = function() return W.ask ~= nil end, highlighted = function() return W.row or 1 end } end
   assert(n == "game_ui", n)
-  return { prompt_at = function(_, _, _, text, press) W.prompt = { text = text, press = press, remove = function() W.prompt = nil end } return W.prompt end, update = function() end, hint = function(_, text) table.insert(W.hints, text) end, close_menu = function() W.ask = nil end, ask = function(o) W.ask = o return true end }
+  return { prompt_at = function(_, _, _, text, press) W.prompt = { text = text, press = press, remove = function() W.prompt = nil end } return W.prompt end, update = function() end, hint = function(_, text) table.insert(W.hints, text) table.insert(W.pages, "hint: " .. text) end, close_menu = function() W.ask = nil end, ask = function(o) if o.body then table.insert(W.pages, "question: " .. o.body) end if W.noask then return false, "no free label" end W.ask = o return true end }
 end
-function W.seconds(n) for _ = 1, n * 10 do W.ticks = (W.ticks or 0) + 1 W.tick(0.1) end end
+-- W.parks: the title puts away whoever is held by nobody and over a kilometre from the player, within 4 s, and holds them still
+-- there. Once the library refuses nothing any more, it brings them back itself 4 s later, as a companion: W.returned.
+local function title_parks(step)
+  local t = W.them
+  local said = W.sent["epilogue_vi:partner"]
+  local free = t.holder == 254 and not t.seen and t.x == 4000 and not W.mission and not W.switching and not (said and said.canon)
+  t.back = if free then (t.back or 0) + step else 0
+  if t.back > 4 then
+    t.x, t.y, t.z, t.seen, t.frozen, t.holder, t.back = W.x + 3, W.y, W.z, true, false, 0xF, 0
+    W.group, W.together, W.returned = true, true, (W.returned or 0) + 1
+  end
+  t.free = if t.holder == 254 and t.seen and math.sqrt((t.x - W.x) ^ 2 + (t.y - W.y) ^ 2) > 1000 then (t.free or 0) + step else 0
+  if t.free > 4 then t.x, t.y, t.z, t.seen, t.frozen, t.free = 4000, 4000, 2500, false, true, 0 end
+end
+-- FPS = 60 before this file: 60 frames a second instead of 10; the pretend title's own clock (W.ticks) goes on ten times a second all the same.
+local frame = 0
+function W.seconds(n)
+  local step = 1 / (FPS or 10)
+  for _ = 1, n * (FPS or 10) do frame += 1 if FPS == nil or frame % (FPS // 10) == 0 then W.ticks = (W.ticks or 0) + 1 end W.tick(step) map_states(step) if W.parks then W.companion(step) title_parks(step) end end
+end

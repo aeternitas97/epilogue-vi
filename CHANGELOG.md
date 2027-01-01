@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.5.5 (2027-01-01)
+
+**0.5.5 Update: Tomas Is Home**
+
+Tomas can be at home at Key Lento, free play can follow the way your own story ended, your savegames stay right even without the mod, and a fault with the pause menu is fixed.
+
+New:
+
+- **Tomas at Key Lento (experimental).** It works **only at Key Lento**, **only with Lucia**, and **only after you turn on his switch**, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. **Expect glitchy animations** until further work and patches are done: he can sit low in her arm and pass through it.
+  He lies in his crib while the epilogue runs. Lucia can pick him up, walk around the house and its decks with him and lay him down
+  again, and with **Feeding** on she can give him the bottle.
+  - While she holds him she can only walk, only inside the home and on its decks, and she cannot crouch. After ten minutes she lays him down by herself.
+  - He has a script of his own, `epilogue_vi_tomas.luau`. Put it beside `epilogue_vi.luau`. It comes only with the ZIP and with PengVIn's package, not with the single script file.
+- **True Canon Endings**, off by default: free play follows the way your own story ended. It is for finished stories only.
+  - After the ending the mod asks where life should go on, and this is now one of the answers, if you have the library. Or choose **Set your ending** in the mod's menu. A spoiler warning
+    comes first, and your answer switches the option on. The switch counts for all your savegames: in every finished one the Penthouse is then closed. The ending itself is set for each savegame. You can change it or switch it off at any time, and what it changed goes back. Only money you paid for Key Lento stays spent.
+  - Your choice can change who you can play and where you live. Behind the warning, the list says where you would start, and a hint afterwards says who can be played. You can still choose another home.
+  - While it is on, the Penthouse stays closed and damaged, on purpose. Part of the option takes effect a moment after you switch it on. If Key Lento has to be rebuilt for it, the mod asks
+    before it takes the $75,000.
+  - If you go back to the days after VCIA Takedown, the whole option rests.
+  - You need the optional library for all of it; with only the script, just a part works.
+  - What exactly it does, and its limits, is in a file of its own, because it gives the endings away: `docs/SPOILERS-True-Canon-Endings.md`.
+- **Clean savegames.** What the game writes into a save about its homes is now what the story has there, while you play on in the home you picked. So the
+  homes in a save are right even if the mod is gone one day. **Saves from 0.5.3 or older:** load and save each one once with 0.5.5.
+- **Loading starts at your home.** A save made at a home that isn't yours any more now starts at the one you picked. Before, the game could begin at the old one and move you afterwards. Needs the library.
+  With Load Where Saved installed, that mod decides. With **Epilogue** switched off, the game starts where the save says; the library keeps an empty file, `epilogue_vi_home.off`, beside itself for that. The very first start after updating can still begin at the home you picked, because the older version left no such file. After one start with 0.5.5 it is right.
+- **Removing the mod:** the install guide now lists every file to delete.
+- **Switching character starts at home.** Switch to the other one after a while apart, and they start at the home you picked, not at the story's own. Needs the
+  library.
+- **Phone texts that fit your home.** The two no longer write from the Penthouse when you live somewhere else, and a few reminders of the missions the mod
+  holds back are not delivered. Needs the library.
+- **For contributors:** contributing guidelines and a form for pull requests.
+
+Fixed:
+
+- **The pause menu could stop reacting:** it opened, but took no presses. This could happen when two messages came up at the same moment. The mod's messages now
+  come one after the other.
+- **Key Lento looked destroyed for a moment after loading.** The picture now waits, for a few seconds at most, until the house is whole.
+- **Choose your home before the story was over.** The menu row already worked then, although the epilogue wasn't running. Picking a home could close the one the
+  story had given you, and Key Lento could cost $75,000 and still stay a ruin. Until the epilogue runs on a save, the row now only
+  says: "This is set when the mod is activated on your save."
+- **Key Lento is never paid for without asking.** If another mod had rebuilt the house and was gone later, switching the epilogue on again took the $75,000
+  without a question.
+- **Waking up with All safehouses on.** On the first load after starting the game, a save made at another open home could put you at the home you had
+  picked. The mod now leaves you where you saved.
+- **The roof of Key Lento** is mended on the outside too. It still had the tarp on it after the rebuild.
+
+Tested in the game with this version, on PengVIn:
+
+- Starting at the picked home from a save made at a home that is closed now, with Key Lento whole from the first frame, and, with **Epilogue** switched off, starting where the game was saved.
+- Tomas, built into 0.5.5, was seen in the game on PengVIn: the question about him, answered with yes (it comes once Lucia has walked a few steps), picking him up, carrying him, his sounds, and laying him down at the crib. Feeding, and that she cannot crouch with him, were tried only earlier, as a test mod of his own. The answer "Not now" was tested outside the game only.
+
+Not tested:
+
+- 0.5.5 on Windows. It was tested on Linux with PengVIn; the scripts and the library are built from the same source for both.
+- In the game: the new answer after the ending, the hint after it, and the fixes for **Choose your home** and for paying for Key Lento. They were tested outside the game.
+- Waking up with **All safehouses** on: seen with a save made at the Penthouse and with Load Where Saved installed, not yet at the other homes or without that mod.
+- A few parts of True Canon Endings. They are listed in its file.
+- Whether rain still comes in at Key Lento.
+
 ## 0.5.3 (2026-12-31)
 
 **You wake up at the home you picked, Lucia goes to bed with her own movements, and the two talk like people who live there.**

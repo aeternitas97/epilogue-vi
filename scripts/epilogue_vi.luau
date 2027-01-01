@@ -2,13 +2,14 @@
 -- Once the story is over it stays over: the last main missions leave the map and the mission list,
 -- and the player picks the home to live in from here on. Everything can be switched back.
 -- Runs on VISE (game 1.0.2.1). Nothing of the story is skipped or passed: its waiting step stays
--- where it is, only not on offer, and what was held back is noted in the savegame itself.
+-- where it is, only not on offer, and what was held back is noted in the savegame itself. Only the player's own
+-- choice to go back to the days after VCIA Takedown, and on to the ending again, moves it.
 
 local GameUI = require("game_ui")
 local MenuBridge = require("menu_bridge")
 local ListMenu = require("list_menu_helpers")
 
-local VERSION = "0.5.3"
+local VERSION = "0.5.5"
 local SAVE_NAME = "Epilogue VI"
 
 -- ---------------------------------------------------------------- the title's own calls
@@ -20,8 +21,9 @@ local N = {
     mark_on = "0xDB9375109C264048", mark_off = "0x622C67FF3C2BDB16",
     on_map = "0xABB2FEE2751F2952", map_set = "0x480014E54CD33903",
     place_is = "0xD27A19DCD53DA5DB", place_order = "0xEB259A73699446F5", place_leave = "0xE52EA7D1124F58AF",
+    place_waits = "0x6D433D5A67282592", places_now = "0xB3F14DF572966FCA", loading = "0x6F9A64F38E2B40A7",
 }
-local ON_OFFER, LISTED = 6, 8
+local UNSEEN, LISTED = 6, 8 -- "not looked at yet", and that it is in the list at all
 local OURS = vise.joaat("epiloguevi")
 local WEIGHT = 20000
 
@@ -106,8 +108,8 @@ local STEPS = {
     { key = "vcia", node = 0x905FCFFC, name = vise.joaat("rob_death"), lo = "0x614F35181DC93968", hi = "0x44D18DD94E6196B4" },
     { key = "last", node = 0xF729F426, name = vise.joaat("bil_preci"), lo = "0x4D0E3FF1A1FCBC11", hi = "0x468A8EEBA39C6198" },
 }
--- "Once the finale is over" as The World Is Yours reads it: chapter 5 complete, or one of the two
--- endings begun and none of the finale's parts left.
+-- "Once the finale is over" as The World Is Yours reads it: chapter 5 complete, or an ending
+-- begun and none of the finale's parts left.
 local COMPLETE = vise.joaat("FlowChapter5Complete")
 local ENDINGS = { 0x1438F539, 0x944EB491 }
 local LAST_PARTS = {
@@ -146,18 +148,21 @@ local HOMES: { Home } = {
 -- (as The World Is Yours has them). Ordered only while the player is near.
 local LENTO = {
     { vise.joaat("jasonsafehousekeys"), 0xE453D511 }, { vise.joaat("jasonsafehousekeysambient"), vise.joaat("luciamovedin") }, -- with her things, not the "base" of the first days
-    { vise.joaat("jasonsafehouseroof"), 0xE4DF46D5 }, { vise.joaat("jasonsafehousekeysvehicles"), 0x5B12990F },
-    { vise.joaat("jasonsafehouseflowers"), 0x994EDFE1 },
+    { vise.joaat("jasonsafehouseroof"), vise.joaat("fixed") }, -- "default" is the leaking one of the first days, under a tarp
+    { vise.joaat("jasonsafehousekeysvehicles"), vise.joaat("enabled") }, { vise.joaat("jasonsafehouseflowers"), vise.joaat("disabled") },
 }
 
 -- Parts of the house that may be left broken: stairs, boards and the punching bag below. Only asked
 -- for when they are (as Keys to the Keys does).
-local MENDED, WHOLE = { 0x8E4FEEEE, 0x9080E5E3, 0x0620E0A4 }, 0xB8F96923
+local MENDED, WHOLE = { vise.joaat("jasonsafehousesteps"), vise.joaat("jasonsafehouserail"), vise.joaat("jasonsafehouseheavybag") }, vise.joaat("fixed")
 
+-- Homes that are closed for the moment of a save only (Handing, below): for all of this script they are open.
+local lent: { [number]: boolean } = {}
 local function estate_on(id: number): boolean
-    return call(N.home_is, "u32,b->b", id, true) == true
+    return lent[id] == true or call(N.home_is, "u32,b->b", id, true) == true
 end
 local function estate_set(id: number, on: boolean)
+    lent[id] = nil
     local list = buffer.create(16)
     buffer.writeu32(list, 0, id)
     call(if on then N.home_on else N.home_off, "buf,i32,b->", list, 1, true)
@@ -240,18 +245,27 @@ local settings = {
     partner = vise.storage.get("partner") ~= false, -- the other one lives at Key Lento too
     extended = vise.storage.get("extended") ~= false, -- the title's own home routine, where the library is
     cars = vise.storage.get("cars") ~= false, -- what the player leaves by the home stands there after a load
+    canon = vise.storage.get("canon") == true, -- free play follows the way the player's own story ended
+    tomas = vise.storage.get("tomas") == true, -- he is at home at Key Lento (the second script, epilogue_vi_tomas.luau)
+    feeding = vise.storage.get("feeding") == true, -- and can be given the bottle
 }
--- In the savegame: on (the epilogue runs), held (steps held back, with their old flags), homes
--- (opened by us), closed (the story's, closed by us), rebuilt (Key Lento paid for), home (the one picked), icons
+-- In the savegame: on (the epilogue runs), asked (a home was asked for), over (the story is over), held (steps held back,
+-- with their old flags), homes (opened by us), marks (the story's marks set by us, by home; also standing: Key Lento is
+-- ordered by us, lift and towerlift: the lifts opened by us), fed (the day Dolores was last fed), closed (the story's, closed by us), rebuilt (Key Lento paid for), home (the one picked), icons
 -- (homes put on or off the map by us, as they were), back (the way back after the ending: "stay",
--- "going", "done"; "ahead" and "coming" on the way to the ending again), wallet and bank (the money from before going back).
-type Saved = { on: boolean, asked: boolean, over: boolean, home: string?, rebuilt: boolean, back: string?, wallet: number, bank: number, held: { [string]: number }, homes: { [string]: boolean }, closed: { [string]: boolean }, marks: { [string]: boolean }, icons: { [string]: string }, fed: number? }
+-- "going", "done"; "ahead" and "coming" on the way to the ending again), wallet and bank (the money from before going back),
+-- fate and washome (what the player said about the ending, a letter, and the home before that; see Fate),
+-- barhome (the home picked because the Penthouse was closed; see Tower),
+-- tomas (whether he should be there: "due" once Key Lento has become the home, "asked" when that is settled),
+-- atx and aty (where the player was, plus NO_MINUS so that they are never below zero: after a load, where the game was saved).
+local NO_MINUS = 100000
+type Saved = { on: boolean, asked: boolean, over: boolean, home: string?, rebuilt: boolean, back: string?, wallet: number, bank: number, held: { [string]: number }, homes: { [string]: boolean }, closed: { [string]: boolean }, marks: { [string]: boolean }, icons: { [string]: string }, fate: string?, washome: string?, barhome: string?, tomas: string?, fed: number?, atx: number?, aty: number? }
 local function fresh(): Saved
     return { on = false, asked = false, over = false, home = nil, rebuilt = false, back = nil, wallet = 0, bank = 0, held = {}, homes = {}, closed = {}, marks = {}, icons = {} }
 end
 local generation = -1
 local saved = fresh()
-local asking, tries = false, 0
+local asking, tries, blocked = false, 0, 0 -- of the way back or on: how often the title would not begin, and how often it broke off
 local seen: { [string]: number } = {}
 
 local function encode(s: Saved): string
@@ -264,11 +278,26 @@ local function encode(s: Saved): string
     if s.back then
         table.insert(out, "back=" .. s.back)
     end
+    if s.fate then
+        table.insert(out, "fate=" .. s.fate)
+    end
+    if s.washome then
+        table.insert(out, "washome=" .. s.washome)
+    end
+    if s.barhome then
+        table.insert(out, "barhome=" .. s.barhome)
+    end
+    if s.tomas then
+        table.insert(out, "tomas=" .. s.tomas)
+    end
     if s.wallet > 0 or s.bank > 0 then
         table.insert(out, string.format("wallet=%d;bank=%d", s.wallet, s.bank))
     end
     if s.fed then
         table.insert(out, "fed=" .. s.fed)
+    end
+    if s.atx and s.aty then
+        table.insert(out, string.format("atx=%d;aty=%d", s.atx, s.aty))
     end
     for key, flags in s.held do
         table.insert(out, "held." .. key .. "=" .. flags)
@@ -301,9 +330,9 @@ local function decode(text: string): Saved
             s.marks[string.match(key, "^mark%.(%w+)$") :: string] = true
         elseif string.match(key, "^icon%.(%w+)$") then
             s.icons[string.match(key, "^icon%.(%w+)$") :: string] = value
-        elseif key == "home" or key == "back" then
+        elseif key == "home" or key == "back" or key == "fate" or key == "washome" or key == "barhome" or key == "tomas" then
             (s :: any)[key] = value
-        elseif key == "wallet" or key == "bank" or key == "fed" then
+        elseif key == "wallet" or key == "bank" or key == "fed" or key == "atx" or key == "aty" then
             (s :: any)[key] = tonumber(value) or 0
         elseif key == "on" or key == "asked" or key == "over" or key == "rebuilt" then
             (s :: any)[key] = value == "1"
@@ -311,17 +340,104 @@ local function decode(text: string): Saved
     end
     return s
 end
+-- A savegame has the homes as the story has them, never as this mod does: so it is right however the mod is taken
+-- out, also by deleting its files. The library puts that right in what is written, and is told here which homes. While
+-- the way back or on is under way the game sets its homes itself, and a new story has none of these notes.
+local FIRST = vise.joaat("FlowChapter1Complete")
+local hands_back = false -- the library does this
+local known = false -- the notes at hand are those of this savegame
+local function in_order(): boolean
+    return known and saved.back ~= "going" and saved.back ~= "coming" and tag(FIRST)
+end
+local function tell_saves()
+    local on, off = {}, {}
+    if in_order() then
+        for key in saved.closed do
+            table.insert(on, key)
+        end
+        for key in saved.homes do
+            table.insert(off, key)
+        end
+    end
+    vise.events.emit("epilogue_vi:saves", { on = table.concat(on, " "), off = table.concat(off, " "), enabled = settings.enabled })
+end
+-- Without the library the story's own home is left open, only off the map: nobody could give it back in a savegame.
+-- The library is asked with the first message to it and answers at once; five seconds are enough to know.
+local clock = 0
+-- One hint at a time, and never a hint and a question at once: both use the title's hint page, and opened twice in
+-- one moment it leaves the pause menu without its buttons until the game is started again.
+local Hint = { waiting = {} :: { { title: string, body: string, seconds: number, still: (() -> boolean)? } }, free_at = 0, page = -10, shown = "", open = nil :: (() -> ())? }
+function Hint.show(title: string, body: string, seconds: number)
+    Hint.free_at, Hint.page, Hint.shown = clock + seconds + 1.5, clock, body
+    GameUI.hint(title, body, seconds)
+end
+-- The last word of a script that ends: nothing that waits is said any more. Left out within a second of another page.
+function Hint.last(title: string, body: string, seconds: number)
+    if clock - Hint.page >= 1 then
+        Hint.show(title, body, seconds)
+    end
+end
+-- still: whether it is true yet, asked once more if it had to wait.
+function Hint.say(title: string, body: string, seconds: number, still: (() -> boolean)?)
+    if clock >= Hint.free_at and clock - Hint.page >= 1 and not asking and #Hint.waiting == 0 then
+        Hint.show(title, body, seconds)
+        return
+    end
+    if clock < Hint.free_at and Hint.shown == body then -- it is still up
+        return
+    end
+    for _, one in Hint.waiting do
+        if one.body == body then
+            return
+        end
+    end
+    table.insert(Hint.waiting, { title = title, body = body, seconds = seconds, still = still })
+end
+-- A question's page: a second after the last one.
+function Hint.question(open: () -> ())
+    if clock - Hint.page >= 1 then
+        Hint.page = clock
+        open()
+    else
+        Hint.open = open
+    end
+end
+function Hint.tick()
+    local open = Hint.open
+    if open and not asking then
+        Hint.open = nil -- withdrawn meanwhile
+    elseif open and clock - Hint.page >= 1 then
+        Hint.open, Hint.page = nil, clock
+        open()
+    end
+    if clock >= Hint.free_at and clock - Hint.page >= 1 and not asking then
+        while #Hint.waiting > 0 do
+            local one = table.remove(Hint.waiting, 1) :: any
+            if one.still == nil or one.still() then
+                return Hint.show(one.title, one.body, one.seconds)
+            end
+        end
+    end
+end
+local spoken: number? = nil
+local function alone(): boolean
+    return not hands_back and spoken ~= nil and clock - spoken > 5
+end
+
 local function remember(): boolean
+    tell_saves()
     local ok, why = vise.gameui.save_set(SAVE_NAME, generation, encode(saved))
     if ok == false then
         log("not noted in the savegame: " .. tostring(why))
     end
     return ok ~= false
 end
+local deed_wait: { [string]: number } = {} -- seconds a deed has been missing, by home
 local near: { [string]: boolean } = {} -- the homes the player is close to, whose look is ours
 -- False until the savegame's own notes are read.
 local function recall(): boolean
     local gen, text, why = vise.gameui.save_get(SAVE_NAME)
+    known = false
     if type(gen) ~= "number" then
         return false
     end
@@ -335,11 +451,15 @@ local function recall(): boolean
         if asking then
             GameUI.close_menu()
         end
-        asking, tries, seen = false, 0, {}
+        asking, tries, blocked, seen = false, 0, 0, {}
+        table.clear(Hint.waiting) -- of the savegame before
+        table.clear(deed_wait)
+        table.clear(lent) -- closed for a save of the one before: nothing is opened for that here
         table.clear(near) -- the world is new: what is wanted there is asked for again, nothing taken back
         saved = if type(text) == "string" then decode(text) else fresh()
         log("savegame " .. gen .. ": " .. encode(saved))
     end
+    known = true
     return true
 end
 
@@ -364,7 +484,7 @@ local function hold(step): boolean
         end
     end
     call(N.offer, "u64,u64,b->", step.lo, step.hi, false)
-    for _, flag in { ON_OFFER, LISTED } do
+    for _, flag in { UNSEEN, LISTED } do
         if bit32.btest(flags, bit32.lshift(1, flag)) then
             call(N.flag_off, "u32,i32->", step.name, flag)
         end
@@ -380,7 +500,7 @@ local function give_back(step)
         return
     end
     local now = call(N.flags, "u32->u32", step.name) or 0
-    for _, flag in { LISTED, ON_OFFER } do
+    for _, flag in { LISTED, UNSEEN } do
         local bit = bit32.lshift(1, flag)
         if bit32.btest(was, bit) and not bit32.btest(now, bit) then
             call(N.flag_on, "u32,i32->", step.name, flag)
@@ -395,9 +515,16 @@ end
 -- ---------------------------------------------------------------- moving in
 -- Repaired without us: another mod has the house in hand (Homestead sells it, for one). Then there is
 -- nothing to pay here and nothing to put back; two mods never order the same house. The place's state
--- may be saved with the game, so our own order is noted too.
+-- may be saved with the game, so our own order is noted too; as it stands across a load of another savegame, whose
+-- notes know nothing of it, it is remembered here as well. Seen by the roof: other mods order the leaking one of the
+-- first days, or the mended one. The story has it at neither once Chapter 1 is over: burnt, "posthouseattack".
+local lento_ours = false
 local function lento_by_other(): boolean
-    return not saved.marks.standing and call(N.place_is, "u32->u32", LENTO[3][1]) == LENTO[3][2]
+    if saved.marks.standing or lento_ours then
+        return false
+    end
+    local roof = call(N.place_is, "u32->u32", LENTO[3][1])
+    return roof == vise.joaat("fixed") or roof == vise.joaat("default")
 end
 
 local function pay(price: number): "paid" | "short" | "busy"
@@ -418,6 +545,41 @@ end
 -- A home is on the map while the title has it as "discovered"; closing one does not change that. So the
 -- picked home is, whichever it is, and the others are not (with "all safehouses": all that are open). What
 -- was changed is noted: it is the story's again once the mod is off.
+-- "True Canon Endings" closes the Penthouse once the story is over, whichever ending is set. Whoever lives there is asked
+-- for another home first: it stays theirs until there is one. Said to the player only then, never before the ending.
+local Tower = { home = HOMES[5], x = -28.6, y = -939.3, asked = -1, tell = nil :: number? } -- asked: the savegame of that question; tell: when to say that it is closed
+function Tower.back() end -- see "True Canon Endings", as Tower.watch
+function Tower.watch(_: number) end
+function Tower.stop(_: boolean) end
+local TOWER_SHUT = "The Penthouse is closed while True Canon Endings is on."
+-- Whether "True Canon Endings" has anything to do at all: free play after the ending. After going back to the days after
+-- VCIA Takedown all of it rests, until the story is over again.
+local function canon_now(): boolean
+    return settings.canon and settings.enabled and saved.on and saved.over and (saved.back == nil or saved.back == "stay")
+end
+-- Not to be lived in.
+function Tower.barred(home: Home): boolean
+    return home == Tower.home and canon_now()
+end
+-- And closed.
+function Tower.shut(home: Home): boolean
+    return Tower.barred(home) and saved.home ~= nil and saved.home ~= home.key
+end
+-- Never with the player in it: then it waits until they are down again.
+function Tower.waits(home: Home): boolean
+    if not Tower.barred(home) then
+        return false
+    end
+    local x, y, z = where(me())
+    return x ~= nil and z > 100 and math.abs(x - Tower.x) < 90 and math.abs(y - Tower.y) < 90
+end
+-- For a hint that is shown anyway.
+function Tower.told(): string
+    local is = Tower.tell ~= nil
+    Tower.tell = nil
+    return if is then " " .. TOWER_SHUT else ""
+end
+local ruin_for = 0 -- how long Key Lento has been open without having been rebuilt
 local function icons()
     local picked = settings.enabled and saved.on and (saved.home ~= nil or settings.all)
     for _, home in HOMES do
@@ -428,7 +590,7 @@ local function icons()
         local was = saved.icons[home.key] -- as the story had it, "on" or "off"; nil: not changed
         local want = is
         if picked then
-            want = saved.home == home.key or (settings.all and estate_on(home.estate))
+            want = saved.home == home.key or (settings.all and estate_on(home.estate) and not Tower.shut(home) and not (home.key == "keylento" and ruin_for >= 10))
         elseif was ~= nil then
             want = was == "on"
         end
@@ -475,8 +637,7 @@ end
 
 -- With "all safehouses" every home is open. Key Lento is a ruin until it is rebuilt: it joins them
 -- then, and nothing is paid here. A savegame changed with an editor can have the ruin open: it waits too,
--- and is open again once the mod is off. Another mod's house needs a moment to be there after a load.
-local ruin_for = 0
+-- and is open again once the mod is off. Without the library it is only taken off the map. Another mod's house needs a moment to be there after a load.
 local function open_all()
     local changed = false
     if settings.free and not saved.rebuilt and not lento_by_other() then
@@ -484,7 +645,7 @@ local function open_all()
         log("Key Lento rebuilt, paid nothing")
     end
     for _, home in HOMES do
-        if (home.key ~= "keylento" or saved.rebuilt or lento_by_other()) and open(home) then
+        if not Tower.shut(home) and (home.key ~= "keylento" or saved.rebuilt or lento_by_other()) and open(home) then
             changed = true
             log(string.format("home %s opened with the others: on %s", home.key, tostring(estate_on(home.estate))))
         end
@@ -494,7 +655,7 @@ local function open_all()
         ruin_for = 0
     else
         ruin_for += 1
-        if ruin_for >= 10 then
+        if ruin_for >= 10 and hands_back then
             ruin_for = 0
             estate_set(lento.estate, false)
             saved.closed[lento.key], changed = true, true
@@ -509,16 +670,21 @@ end
 -- One home at a time, as in the story: the others leave the map. Those the story had open are
 -- noted, and open again when the mod is switched off; their deeds and the marks of the story stay.
 -- (The title refuses to take a deed back: both its calls for it skip property. A deed of a closed home shows nowhere.)
--- Without a home picked yet, only those opened by us are closed.
+-- Without a home picked yet, only those opened by us are closed. The story's own only where the library sees to it that
+-- a savegame has them open; without it they stay open, and icons() takes them off the map.
 local function close_others(home: Home?)
-    if settings.all then
-        return
-    end
     local changed = false
     for _, other in HOMES do
-        if (if home then other.key ~= home.key else saved.homes[other.key] == true) and estate_on(other.estate) then
+        if settings.all and not Tower.shut(other) or Tower.waits(other) then
+            continue
+        end
+        local not_picked = home == nil or other.key ~= home.key
+        if not_picked and (saved.homes[other.key] or home ~= nil and hands_back) and estate_on(other.estate) then
             estate_set(other.estate, false)
             changed = true
+            if Tower.barred(other) and (settings.all or not saved.closed[other.key]) then
+                Tower.tell = clock + 10 -- behind the hint about the new home, or with it
+            end
             if saved.homes[other.key] then
                 saved.homes[other.key] = nil
                 unmark(other)
@@ -533,16 +699,20 @@ local function close_others(home: Home?)
     end
 end
 
+-- Key Lento, not rebuilt yet and nobody else's: that costs, unless it is free.
+local function to_be_paid(home: Home): boolean
+    return home.key == "keylento" and not saved.rebuilt and not lento_by_other()
+end
 local function move_in(home: Home): boolean
     if home.key == "keylento" and not saved.rebuilt and lento_by_other() then
         log("Key Lento stands already, by another mod: nothing to pay")
     elseif home.key == "keylento" and not saved.rebuilt then
         local paid = pay(if settings.free then 0 else home.price)
         if paid == "busy" then
-            GameUI.hint("EPILOGUE VI", "The bank does not answer just now, and nothing was paid. Pick again from the mod menu in a moment.", 10)
+            Hint.say("EPILOGUE VI", "The bank does not answer just now, and nothing was paid. Pick again from the mod menu in a moment.", 10)
             return false
         elseif paid == "short" then
-            GameUI.hint("EPILOGUE VI", "Rebuilding Key Lento costs $75,000, and your bank account does not hold that much. Pick again from the mod menu, or switch on the free rebuild there.", 10)
+            Hint.say("EPILOGUE VI", "Rebuilding Key Lento costs $75,000, and your bank account does not hold that much. Pick again from the mod menu, or switch on the free rebuild there.", 10)
             return false
         end
         saved.rebuilt = true
@@ -551,10 +721,24 @@ local function move_in(home: Home): boolean
     open(home)
     close_others(home)
     hand_deed(home)
+    if home.key == "keylento" and saved.home ~= home.key and saved.tomas == nil then
+        saved.tomas = "due" -- see Fate.second
+    end
     saved.home = home.key
     remember()
     log(string.format("home %s: on %s, mark %s, deed %s", home.key, tostring(estate_on(home.estate)), tostring(home.mark ~= nil and tag(home.mark)), tostring(owns(home))))
     return true
+end
+
+-- The player picks a home themselves.
+local function pick_home(home: Home): boolean
+    local from_there = saved.home == Tower.home.key and Tower.barred(Tower.home)
+    local done = move_in(home)
+    if done and from_there then
+        saved.barhome = home.key -- the Penthouse is theirs again once it is open
+        remember()
+    end
+    return done
 end
 
 local function move_out()
@@ -579,12 +763,17 @@ local function move_out()
     remember()
 end
 
+-- "True Canon Endings", see there, and Tomas. now: what the option says at the moment, as last told; news: the savegame in which
+-- an ending was just set; again: the savegame in which its question did not open and is asked again; said: false as long as it is to be
+-- said that the option is on; tomas_at: when his script last answered; tomas_look: when it is looked at whether it did.
+local Fate: any = { now = "", news = -1, again = -1, tomas_at = -1e9 }
+
 -- A question of ours. An answer within its first second is no answer: a button still held down as
 -- the list opens can count as a press. It is asked again then, three times at most. The first
 -- answer is always the one that changes nothing.
-local clock = 0
 type Answer = { label: string, act: (() -> ())? }
-local function question(body: string, answers: { Answer }, later: () -> (), early: number?, bare: boolean?)
+local ask_after = 0 -- after a list that did not open: nothing is asked by itself before this
+local function question(body: string, answers: { Answer }, later: () -> (), early: number?, bare: boolean?, shut: (() -> ())?)
     local opened, labels = clock, {}
     for i, answer in answers do
         labels[i] = answer.label
@@ -595,7 +784,7 @@ local function question(body: string, answers: { Answer }, later: () -> (), earl
         if after < 1 then
             local count = (early or 0) + 1
             if count < 3 then
-                return question(body, answers, later, count, bare)
+                return question(body, answers, later, count, bare, shut)
             end
             index = nil
         end
@@ -607,42 +796,64 @@ local function question(body: string, answers: { Answer }, later: () -> (), earl
             later()
         end
     end
+    local function open()
+        opened = clock
+        local ok, why = GameUI.ask({
+            title = if bare then nil else "EPILOGUE VI", body = if bare then nil else body, options = labels,
+            on_select = function(index: number) given(index) end,
+            on_cancel = function() given(nil) end,
+        })
+        if not ok then
+            asking, ask_after = false, clock + 10
+            log("a question did not open: " .. tostring(why))
+            if shut then
+                shut()
+            end
+        end
+    end
     asking = true
-    local ok, why = GameUI.ask({
-        title = if bare then nil else "EPILOGUE VI", body = if bare then nil else body, options = labels,
-        on_select = function(index: number) given(index) end,
-        on_cancel = function() given(nil) end,
-    })
-    if not ok then
-        asking = false
-        log("a question did not open: " .. tostring(why))
+    if bare then -- the list alone, without a page
+        open()
+    else
+        Hint.question(open)
     end
 end
 
+local function ask_rebuild(yes: () -> (), no: () -> ())
+    question("Rebuild Key Lento for $75,000 from your bank account?", { { label = "Not now" }, { label = "Rebuild it", act = yes } }, no)
+end
 local function ask_home()
+    local barred = Tower.barred(Tower.home)
     local function settle(home: Home?)
         saved.asked = true
+        if barred then
+            Tower.asked = generation -- once it is answered, not before: the list may not open
+        end
+        if home then
+            Fate.kept()
+        end
         remember()
-        if home and move_in(home) then
-            GameUI.hint("EPILOGUE VI", home.label .. " is your home now.", 8)
+        if home and pick_home(home) then
+            Hint.say("EPILOGUE VI", home.label .. " is your home now." .. Tower.told(), 8)
         end
     end
     local answers: { Answer } = { { label = "Decide later" } }
     for _, home in HOMES do
-        local rebuild = home.key == "keylento" and not saved.rebuilt and not lento_by_other()
+        if Tower.barred(home) then
+            continue
+        end
+        local rebuild = to_be_paid(home)
         table.insert(answers, {
             label = home.label .. (if not rebuild then "" elseif settings.free then " (rebuild: free)" else " (rebuild: $75,000)"),
             act = function()
                 if not rebuild or settings.free then -- nothing to pay, nothing to ask twice
                     return settle(home)
                 end
-                question("Rebuild Key Lento for $75,000 from your bank account?", {
-                    { label = "Not now" }, { label = "Rebuild it", act = function() settle(home) end },
-                }, function() settle(nil) end)
+                ask_rebuild(function() settle(home) end, function() settle(nil) end)
             end,
         })
     end
-    question("Where do you want to live from here on?", answers, function() settle(nil) end)
+    question((if barred then TOWER_SHUT .. " " else "") .. "Where do you want to live from here on?", answers, function() settle(nil) end)
 end
 
 -- ---------------------------------------------------------------- going back
@@ -692,6 +903,7 @@ local function set_out(way)
     if wallet < 0 or bank < 0 then
         return tell(way.what, "the money can't be read yet")
     end
+    Tower.back() -- before the title is asked
     -- Asked for again after it failed: what was there the first time still counts.
     saved.back, saved.wallet, saved.bank = way.under, math.max(wallet, saved.wallet), math.max(bank, saved.bank)
     remember()
@@ -702,10 +914,11 @@ local function set_out(way)
         tell(way.what, "not yet: " .. tostring(why))
         if tries > 60 and money_back() then
             saved.back = way.failed
-            GameUI.hint("EPILOGUE VI", way.no, 10)
+            Hint.say("EPILOGUE VI", way.no, 10)
         end
         return remember()
     end
+    tries = 0
     tell(way.what, "asked for")
 end
 
@@ -720,14 +933,14 @@ local function under_way(way): boolean
         return true
     end
     if state == "blocked" or state == "faulted" or state == "unavailable" then
-        tries += 1
-        if tries <= 5 then
+        blocked += 1
+        if blocked <= 5 then
             saved.back = way.wanted
             remember()
         elseif money_back() then
             saved.back = way.failed
             remember()
-            GameUI.hint("EPILOGUE VI", way.no, 10)
+            Hint.say("EPILOGUE VI", way.no, 10)
         end
         return true
     end
@@ -738,7 +951,7 @@ local function under_way(way): boolean
             saved.back = way.failed
             remember()
             log(way.what .. " did not finish; staying")
-            GameUI.hint("EPILOGUE VI", way.no .. " Load your last save.", 10)
+            Hint.say("EPILOGUE VI", way.no .. " Load your last save.", 10)
             return false
         end
         return true -- arrived, but the step is not open yet
@@ -746,7 +959,7 @@ local function under_way(way): boolean
     if not money_back() then
         return true
     end
-    going_for = 0
+    going_for, blocked = 0, 0
     -- The title has put its homes in order for that day: those that are open now are the story's own.
     for _, home in HOMES do
         if estate_on(home.estate) then
@@ -760,7 +973,7 @@ local function under_way(way): boolean
         saved.back = nil
         move_out()
         save_soon = 4
-        GameUI.hint("EPILOGUE VI", "Your story stands at its ending again, with the last main missions on the map. The game saves within a minute.", 12)
+        Hint.say("EPILOGUE VI", "Your story stands at its ending again, with the last main missions on the map. The game saves within a minute.", 12)
         return false
     end
     -- The story no longer waits at its finale, so there is nothing of it to give back: switching off
@@ -769,7 +982,7 @@ local function under_way(way): boolean
     local last = STEPS[2]
     if offered(last) then
         call(N.offer, "u64,u64,b->", last.lo, last.hi, false)
-        for _, flag in { ON_OFFER, LISTED } do
+        for _, flag in { UNSEEN, LISTED } do
             call(N.flag_off, "u32,i32->", last.name, flag)
         end
     end
@@ -780,15 +993,20 @@ local function under_way(way): boolean
     return false
 end
 
-local function ask_back()
+local function ask_back(with_library: boolean)
     local function choose(what: string)
         saved.back = what
         remember()
     end
-    question("The story is told. Where should life go on? Going back is experimental: save the game first. Your money stays yours.", {
-        { label = "Here, where the story ended" },
-        { label = "Back in the days after VCIA Takedown (experimental)", act = function() choose("wanted") end },
-    }, function() choose("stay") end)
+    local answers: { Answer } = { { label = "Here, where the story ended (Recommended)" } }
+    if with_library then -- True Canon Endings needs it for all of it. Whoever turns back at its warning stays as with the first answer.
+        table.insert(answers, { label = "Here, the way my own ending left it (True Canon Endings)", act = function()
+            choose("stay")
+            Fate.ask()
+        end })
+    end
+    table.insert(answers, { label = "Back in the days after VCIA Takedown (experimental)", act = function() choose("wanted") end })
+    question("The story is told. Where should life go on? Going back is experimental: save the game first. Your money stays yours.", answers, function() choose("stay") end)
 end
 
 -- ---------------------------------------------------------------- how a home looks
@@ -939,7 +1157,7 @@ local function furnish(ours: boolean): boolean
             local x, y = where(ped)
             if x ~= nil and math.sqrt((x + 475) ^ 2 + (y - 1235) ^ 2) < 60 then
                 told_held = generation
-                GameUI.hint("EPILOGUE VI", "Boobie's things are still in the flat. They are gone once you load a savegame, or come back from far away.", 10)
+                Hint.say("EPILOGUE VI", "Boobie's things are still in the flat. They are gone once you load a savegame, or come back from far away.", 10)
             end
         end
         if ours and not made() then
@@ -966,7 +1184,11 @@ local LOOKS = {
         x = -2350.01, y = -5536.57,
         wanted = function() return saved.rebuilt and not lento_by_other() end,
         come = function()
-            saved.marks.standing = true
+            -- Still standing from a version that ordered the leaking roof.
+            if saved.marks.standing and call(N.place_is, "u32->u32", LENTO[3][1]) == vise.joaat("default") then
+                call(N.place_leave, "u32,u32,b->", OURS, LENTO[3][1], true)
+            end
+            saved.marks.standing, lento_ours = true, true
             remember()
             for _, part in LENTO do
                 call(N.place_order, "u32,u32,u32,u32,b,i32,i32,i32->", OURS, part[1], part[2], WEIGHT, true, 0, 0, 0)
@@ -979,9 +1201,14 @@ local LOOKS = {
                 end
             end
         end,
-        stay = function() end,
+        stay = function()
+            if not saved.marks.standing then -- another savegame was loaded in the house
+                saved.marks.standing = true
+                remember()
+            end
+        end,
         go = function()
-            saved.marks.standing = nil
+            saved.marks.standing, lento_ours = nil, false
             remember()
             for _, part in LENTO do
                 call(N.place_leave, "u32,u32,b->", OURS, part[1], true)
@@ -1026,7 +1253,7 @@ local LOOKS = {
     },
     tower = {
         x = -28.6, y = -939.3,
-        wanted = function() return estate_on(0xE8E19F36) end,
+        wanted = function() return estate_on(0xE8E19F36) and not Tower.shut(Tower.home) end, -- closed: the lifts and doors are the story's
         come = function() end,
         stay = function()
             lift("tower", true)
@@ -1119,7 +1346,7 @@ do
         remember()
         mouse.put()
         call("PLAYER::_SET_PLAYER_SPECIAL_ABILITY_BOOST_ACTIVE", "h,b,b->", me(), true, false) -- focus, as in Chapter 1
-        GameUI.hint("DOLORES", "Dolores has her mouse. You get a small focus boost. She is hungry again tomorrow.", 5)
+        Hint.say("DOLORES", "Dolores has her mouse. You get a small focus boost. She is hungry again tomorrow.", 5)
     end
 
     -- Once a second: at = whether the house stands by our doing and the player is near it.
@@ -1158,6 +1385,19 @@ do
 end
 
 local NEAR, FAR = 250, 290
+-- How many seconds our dark may last longer, so that the house at Key Lento is whole when it is first seen: 4 seconds in all without the
+-- loading picture, 4 + this while the picture waits with it. 0: no longer at all.
+local HOUSE_HOLD = 4.0
+-- Whether something ordered for the house at Key Lento is not there yet. The title says "still to come" only from the moment it has
+-- taken an order, until its parts are in; of one that is merely listed it says nothing. So it is also asked what the place is now.
+local function lento_waits(): boolean
+    for _, part in LENTO do
+        if call(N.place_is, "u32->u32", part[1]) ~= part[2] or call(N.place_waits, "u32->b", part[1]) == true then
+            return true
+        end
+    end
+    return false
+end
 local function looks()
     icons()
     local ped = me()
@@ -1174,7 +1414,7 @@ local function looks()
         if now and not near[key] then
             log(key .. ": the player is near, it looks as it did")
             look.come()
-        elseif not now and (near[key] or (key == "keylento" and saved.marks.standing)) then
+        elseif not now and (near[key] or (key == "keylento" and (saved.marks.standing or lento_ours))) then
             log(key .. ": left to the story")
             look.go()
         end
@@ -1205,6 +1445,18 @@ local function looks()
     Tank.second(near.keylento == true)
 end
 
+-- The script is taken out while the game runs: what was ordered near a home goes back now, as by walking away. Only the
+-- furniture at Bayside stays until the next load: the title puts things in only once others are gone, a moment later.
+local function leave_looks()
+    for key, look in LOOKS do
+        if near[key] or (key == "keylento" and (saved.marks.standing or lento_ours)) then
+            log(key .. ": left to the story")
+            look.go()
+        end
+        near[key] = false
+    end
+end
+
 -- A savegame made at Bayside starts at its door. Soon after the picture comes the title holds what is in
 -- the flat and nothing can be taken out any more until the player leaves: so it is done in the dark.
 local function flat_first()
@@ -1214,6 +1466,83 @@ local function flat_first()
     if flat_for == 0 and settings.enabled and saved.on and LOOKS.bayside.wanted() and not vise.story.is_mission_active() then
         his_again, ours_now = false, true
         furnish(true)
+    end
+end
+
+-- A savegame has the story's homes. The game picks the place to wake up while it is still dark, so they are changed to
+-- the picked one before that; again and again, as the game may still be reading its own list. Nothing new is noted.
+local function homes_first()
+    if not (settings.enabled and saved.on and in_order()) or vise.story.is_mission_active() then
+        return
+    end
+    for _, home in HOMES do
+        local want = nil
+        if saved.homes[home.key] then
+            want = true
+        elseif saved.closed[home.key] and hands_back and (not settings.all or Tower.shut(home) or home.key == "keylento" and not saved.rebuilt) then
+            want = false
+        end
+        if want ~= nil and estate_on(home.estate) ~= want then
+            estate_set(home.estate, want)
+            log(string.format("home %s %s in the dark: on %s", home.key, if want then "opened" else "closed", tostring(estate_on(home.estate))))
+        end
+    end
+end
+
+-- Without the library a home of ours is closed for as long as the game has a save to write: it is copied as the story
+-- has it. Read from the length of the game's list of saves, where that is; looked at first, as with the deeds.
+local Handing = {}
+do
+    -- mov eax, [rip + 0x5CD23D1]: the length, in the function that puts a save on the list.
+    local CODE, STARTS, LENGTH, MOST = 0x141BFA991, "\x8B\x05\xD1\x23\xCD\x05", 0x1478CCD68, 24
+    local there: boolean? = nil
+    local since, over = 0, false
+    local function waiting(): boolean
+        if there == nil then
+            local ok, code = pcall(vise.memory.read, CODE, 6)
+            there = ok and code ~= nil and buffer.readstring(code, 0, 6) == STARTS
+            log("saves without the library: " .. (if there then "the game's list is watched" else "the game's list is not where it was, a home opened here stays open in the savegame"))
+        end
+        local ok, length = false, nil
+        if there then
+            ok, length = pcall(vise.memory.read, LENGTH, 4)
+        end
+        local n = if ok and length ~= nil then buffer.readu32(length, 0) else 0
+        return n > 0 and n <= MOST
+    end
+    function Handing.back()
+        for id in table.clone(lent) do
+            estate_set(id, true)
+        end
+        if since > 0 then
+            log(string.format("saves without the library: open again after %.2f s", since))
+        end
+        since = 0
+    end
+    -- Every frame.
+    function Handing.watch(step: number)
+        if not (alone() and settings.enabled and saved.on and in_order() and next(saved.homes) ~= nil) or not waiting() then
+            over = false
+            return if next(lent) ~= nil then Handing.back() else nil
+        end
+        if over then
+            return
+        end
+        if next(lent) == nil then
+            since = 0
+            for _, home in HOMES do
+                if saved.homes[home.key] and estate_on(home.estate) then
+                    estate_set(home.estate, false)
+                    lent[home.estate] = true
+                end
+            end
+            log("saves without the library: a save waits, the homes are as the story has them")
+        end
+        since += step
+        if since > 30 then -- no save takes this long
+            over = true
+            Handing.back()
+        end
     end
 end
 
@@ -2475,9 +2804,9 @@ do
             end
         end
     end
-    function Parking.second(home: string?, active: boolean, x: number, y: number, z: number)
+    function Parking.second(home: string?, x: number, y: number, z: number)
         now += 1
-        if active and home ~= nil and PLACES[home] ~= nil and not recall(home) then
+        if home ~= nil and PLACES[home] ~= nil and not recall(home) then
             return
         end
         for _, car in cars do
@@ -2491,7 +2820,7 @@ do
                 end
             end
         end
-        if not active or home == nil or PLACES[home] == nil then
+        if home == nil or PLACES[home] == nil then
             cancel()
             driving, left = nil, nil
             return
@@ -2530,10 +2859,6 @@ do
                 tell("the cars' note", key .. (if books[key] then ": written" else ": not written: " .. tostring(why)))
             end
         end
-    end
-    -- Another savegame: the note is read again, nothing is made before the world has settled.
-    function Parking.reset()
-        clear()
     end
     -- Not at work: our cars are the title's to clear away, none is deleted. off: by the player's switch.
     function Parking.leave(off: boolean?)
@@ -2608,6 +2933,7 @@ do
             },
         },
     }
+    Partner.PARKED = { 4000.0, 4000.0, 2500.0 } -- where the title keeps the one who is not played
     local held: { who: number, thread: number, key: string, place: Place, home: boolean, since: number, left: number, spot: number, asleep: boolean, put: boolean, titled: boolean? }? = nil
 
     local function person(who: number): any
@@ -2693,14 +3019,23 @@ do
         end
     end
 
-    -- Whether the title has him at home, and not out with her or in a mission: how strongly he is held tells.
-    local function at_home_by_title(who: number): boolean
+    Partner.person, Partner.body = person, body
+    -- Whether that is where the title keeps the one who is not played, however far they may have fallen there.
+    function Partner.away(x: number, y: number): boolean
+        return (x - Partner.PARKED[1]) ^ 2 + (y - Partner.PARKED[2]) ^ 2 < 2500
+    end
+    -- How strongly the title holds them: the lower, the stronger. 0xFE: nobody has them. Nil: not known.
+    function Partner.holder(who: number): number?
         local one = person(who)
         local thread, strength = buffer.create(16), buffer.create(16)
         if one == nil or not pcall(vise.native.call, "PERSCHAR::_GET_OWNING_THREAD_OF_PERSCHAR", "h,buf,buf->", one, thread, strength) then
-            return false
+            return nil
         end
-        return buffer.readu32(thread, 0) ~= 0 and buffer.readu32(strength, 0) == HOLD
+        return if buffer.readu32(thread, 0) == 0 then 0xFE else buffer.readu8(strength, 0)
+    end
+    -- Whether the title has him at home, and not out with her or in a mission: how strongly he is held tells.
+    local function at_home_by_title(who: number): boolean
+        return Partner.holder(who) == HOLD
     end
 
     -- Jason, held by the title: only what he does comes from here. Not while she is next to him: then they may be talking.
@@ -2783,7 +3118,7 @@ do
             end
             local one, thread = person(who), call("SCRIPT::GET_ID_OF_THIS_THREAD", "->u32")
             if one == nil or type(thread) ~= "number" or thread == 0
-                or call("PERSCHAR::_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED", "h,u32,i32->b", one, thread, HOLD) ~= true
+                or call("PERSCHAR::_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED", "h,i32->b", one, HOLD) ~= true
                 or call("PERSCHAR::_TRY_TO_CLAIM_PERSCHAR_OWNERSHIP", "h,u32,i32->b", one, thread, HOLD) ~= true then
                 return tell("partner", "not ours to have")
             end
@@ -2872,7 +3207,6 @@ end
 
 -- New Game from the pause menu loads no savegame, so the notes of the old one would go into the
 -- new story. Nobody gets here without the first chapter; ten seconds without it: a new story.
-local FIRST = vise.joaat("FlowChapter1Complete")
 local new_for = 0
 local function new_story(): boolean
     -- Only a clear no counts, not a call that failed.
@@ -2889,20 +3223,555 @@ local function new_story(): boolean
     return true
 end
 
+-- ---------------------------------------------------------------- "True Canon Endings"
+-- Free play as the player's own story left it. The game keeps no word of how it ended, so the player says it, behind a
+-- warning. Off unless switched on. Everything here lasts only while the mod runs, except three notes in the savegame:
+-- fate (a letter), washome (the home before it: its key, "none", or "kept": the player has chosen for themselves) and
+-- barhome (see Tower).
+-- SPOILERS from here on. Texts that name anybody or anything are in FATES, and are shown after the warning only.
+-- The character wheel doesn't open while somebody is gone: all it has is about them (switching, MEET UP, CHECK IN).
+local want_fate = false -- Fate itself stands further up: the first question needs it
+do
+    type Way = { label: string, left: string?, home: string? }
+    local ORDER = { "a", "b", "c", "d" }
+    local FATES: { [string]: Way } = {
+        a = { label = "Both of them made it" },
+        b = { label = "Only Lucia made it", left = "lucia", home = "motel" },
+        c = { label = "They parted, and Jason got away", left = "jason", home = "keylento" },
+        d = { label = "Another way" },
+    }
+    -- The tower goes with it, whichever way is set and also with none set (Tower.barred decides). Map pieces, seen in the
+    -- game on 31 December; the shapes for far away follow by themselves. The names are from OpenVI-CE.
+    local WHOLE = { -- on, as the title has it
+        "bk_04_ext_pent_intact_balc_a", "bk_04_ext_pent_intact_balc_b", "bk_04_ext_pent_intact_balc_c", "bk_04_ext_pent_intact_balc_d",
+        "bk_04_ext_pent_intact_helicrash", "bk_04_ext_sky_intact",
+    }
+    local DESTROYED = { -- off
+        "bk_04_ext_pent_des_balc_a", "bk_04_ext_pent_des_balc_b", "bk_04_ext_pent_des_balc_c", "bk_04_ext_pent_des_balc_d",
+        "bk_04_ext_pent_des_helicrash", "bk_04_ext_sky_wrecked", "bk_04_ext_sky_fallenrubble_destroyed", "bk_04_craneend",
+    }
+    local WHEEL, SWITCH = 0xF72F6DE8, 0x970EED9E -- INPUT_SHOW_SWITCH_CHARACTER, INPUT_SWITCH_CHARACTER
+
+    local function chosen(): Way?
+        return if canon_now() and saved.fate then FATES[saved.fate] else nil
+    end
+    -- Whether it counts now: free play, and nobody is just being switched to.
+    local function counts(way: Way?): boolean
+        return way ~= nil and way.left ~= nil and in_order() and not vise.story.is_mission_active()
+            and call("STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS", "->b") ~= true
+    end
+    -- Who is left, while the player is them. Is it the other one, all rests until the player has switched.
+    function Fate.left(): string
+        local way = chosen()
+        Fate.now = if counts(way) and played() == (if (way :: Way).left == "lucia" then LUCIA else JASON) then (way :: Way).left :: string else ""
+        return Fate.now
+    end
+    -- Every frame: the button of the wheel is off, so it does not open.
+    function Fate.wheel()
+        if Fate.now ~= "" then
+            call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, WHEEL, false)
+            call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, SWITCH, false)
+        end
+    end
+
+    -- ---- The other one is still here when it begins to count: switched on with both together, a load, the end of a mission.
+    -- They go, up to five times (MOST), to where the title keeps whoever is not played: taken over as a mission takes them, put there, let go of.
+    -- Held by nobody and far from the player, the title puts them away itself, hidden and held up there, and brings them back
+    -- itself; next to the player it lets them stand, and its own way to send people off (_FLAG_PERSCHAR_FOR_DESPAWN) leaves out
+    -- the player's partner. So they are only put far away here. Nothing is hidden or frozen: that would have to be undone.
+    -- Whoever goes about with the player is split from them first, by the title's own companion script: it ends the company
+    -- altogether (group, tasks, map dot, its claim, "together") as soon as somebody asks for them at 0 or 1. Anything weaker
+    -- it takes for a short while only: it keeps them in the group and fetches them back.
+    -- Not in the player's sight, but at the latest when the player is over 30 m away (FAR), gets in or out of a car or a house,
+    -- or the screen is black.
+    local TAKE, SPLIT, STORY = 9, 1, 0xA -- how strongly we ask; SPLIT: of a companion; whoever holds them more strongly than STORY is a mission and keeps them
+    local FAR, NEAR, UNSEEN_FOR, HELD, PAUSE, MOST = 30, 400, 2, 5, 10, 5 -- metres; seconds; how often until they are left to the title
+    type Apart = { who: number, load: number, times: number, last: number, unseen: number, due: boolean, car: boolean?, house: number?, thread: number?, how: number, split: boolean, left: boolean }
+    local apart: Apart? = nil
+    local function park(ped: any)
+        call("TASK::CLEAR_PED_TASKS_IMMEDIATELY", "h,b,b->", ped, false, false) -- also out of a car
+        call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, Partner.PARKED[1], Partner.PARKED[2], Partner.PARKED[3], false, false, false, 0.0)
+    end
+    local function release(a: Apart)
+        local one, thread = Partner.person(a.who), a.thread
+        a.thread = nil
+        if one and thread and call("PERSCHAR::_DOES_THREAD_OWN_PERSCHAR", "h,u32,i32->b", one, thread, a.how) == true then
+            call("PERSCHAR::_RELEASE_PERSCHAR_OWNERSHIP", "h,u32,i32,b,i32->b", one, thread, a.how, false, 0xFF)
+        end
+    end
+    -- Only asked, never set: the title's script clears it itself when the two split up, and tells its own others.
+    local function company(mine: any, ped: any): boolean
+        return call("PED::_ARE_BOTH_PEDS_IN_SAME_BUDDY_GROUP", "h,h->b", mine, ped) == true or call("PLAYER::_IS_SWITCH_PARTNER_ACTIVE", "->b") == true
+    end
+    -- The only way out, whatever ends it: the claim is all that is ever ours of them.
+    local function let_go()
+        if apart then
+            release(apart)
+            apart = nil
+        end
+    end
+    local function in_car(ped: any): boolean
+        return call("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", ped, false, false, false) == true
+    end
+    -- Once a second. left: who is left, "" while it does not count; then all is the title's again.
+    function Fate.apart(left: string)
+        local who = if left == "lucia" then JASON elseif left == "jason" then LUCIA else 0
+        if apart and (apart.who ~= who or apart.load ~= generation) then
+            let_go()
+        end
+        if who == 0 then
+            return
+        end
+        local a = apart
+        if a == nil then
+            a = { who = who, load = generation, times = 0, last = -1e9, unseen = 0, due = false, how = TAKE, split = false, left = false }
+            apart = a
+        end
+        local a = a :: Apart
+        local mine, ped = me(), Partner.body(who)
+        local mx, my, mz = where(mine)
+        local x, y, z = where(ped)
+        if mx == nil or x == nil then
+            -- No body any more: let go of, so the title can make it again. Only the player not to be seen: the usual limit.
+            if a.thread and (x == nil or clock - a.last >= HELD) then
+                a.split = false
+                release(a)
+                tell("the other one", "let go of: " .. (if x == nil then "no body any more" else "the player is not to be seen"))
+            end
+            return
+        end
+        if a.thread then -- taken a second ago
+            local took, one = clock - a.last, Partner.person(who)
+            if one == nil or call("PERSCHAR::_DOES_THREAD_OWN_PERSCHAR", "h,u32,i32->b", one, a.thread, a.how) ~= true then
+                a.thread, a.split = nil, false -- somebody else has them now: hands off
+                return tell("the other one", "taken from us by somebody else")
+            end
+            if a.split then -- not moved before the title has split them: a companion is only fetched back
+                if not company(mine, ped) then
+                    a.split = false
+                    park(ped)
+                    tell("the other one", string.format("split up by the title after %.0f s", took))
+                elseif took >= HELD then
+                    a.split = false
+                    release(a)
+                    tell("the other one", string.format("let go of after %.0f s, still a companion, not moved", took))
+                end
+                return
+            end
+            park(ped) -- the title may have moved whoever is taken, so once more
+            release(a)
+            return tell("the other one", string.format("let go of after %.0f s", took))
+        end
+        local up = Partner.away(x, y)
+        if up and a.times > 0 and z < Partner.PARKED[3] - 50 then
+            park(ped) -- the title has not taken hold of them yet
+            tell("the other one", "falls: put back up")
+        end
+        local car, house = in_car(mine), call("INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", mine) or 0
+        local moved = a.car ~= nil and (a.car ~= car or a.house ~= house)
+        a.car, a.house = car, house
+        local d = math.sqrt((mx - x) ^ 2 + (my - y) ^ 2 + (mz - z) ^ 2)
+        -- Where they are counts, not whether they can be seen: one who is here and hidden can be shown at any moment.
+        if up or d > NEAR or call("ENTITY::IS_ENTITY_DEAD", "h,b->b", ped, false) == true then
+            a.unseen, a.due = 0, false
+            return
+        end
+        a.due = a.due or moved
+        local seen = call("ENTITY::IS_ENTITY_VISIBLE", "h->b", ped) == true and call("CAMERA::IS_SPHERE_VISIBLE", "v3,f32->b", x, y, z, 1.5) == true
+        a.unseen = if seen then 0 else a.unseen + 1
+        if a.left or clock - a.last < PAUSE or (car and in_car(ped) and d < 5) or call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b") == true then
+            return
+        end
+        local holder = Partner.holder(who)
+        if holder == nil or holder < STORY then
+            return tell("the other one", string.format("a mission's or not known (%s), left alone", tostring(holder)))
+        end
+        local why = if call("CAMERA::IS_SCREEN_FADED_OUT", "->b") == true then "the screen is black"
+            elseif a.due then "a car or a house"
+            elseif d > FAR then "far enough"
+            elseif a.unseen >= UNSEEN_FOR then "out of sight"
+            else nil
+        if why == nil then
+            return tell("the other one", string.format("is here, held 0x%X", holder))
+        end
+        if a.times >= MOST then
+            a.left = true
+            return tell("the other one", string.format("comes back each time, held 0x%X: left to the title", holder))
+        end
+        local split = company(mine, ped)
+        if split or holder ~= 0xFE then
+            local one, thread, how = Partner.person(who), call("SCRIPT::GET_ID_OF_THIS_THREAD", "->u32"), if split then SPLIT else TAKE
+            if one == nil or type(thread) ~= "number" or thread == 0
+                or call("PERSCHAR::_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED", "h,i32->b", one, how) ~= true
+                or call("PERSCHAR::_TRY_TO_CLAIM_PERSCHAR_OWNERSHIP", "h,u32,i32->b", one, thread, how) ~= true then
+                return tell("the other one", string.format("not to be had, held 0x%X", holder))
+            end
+            a.thread, a.how, a.split = thread, how, split
+        end
+        a.times, a.last, a.unseen, a.due = a.times + 1, clock, 0, false
+        if not split then
+            park(ped)
+        end
+        tell("the other one", string.format("goes (time %d): %s, %.0f m away, held 0x%X%s", a.times, why, d, holder, if split then ", a companion: to be split up first" else ""))
+    end
+
+    -- ---- The tower. Seen from over a mile, so it is held everywhere. Changed only while the player is away from it: on a
+    -- balcony one ends up inside a slab, and what has come down lies as far as the water. But the title's own missions
+    -- change the same pieces: for them it is put back at once, wherever the player is, and then left alone.
+    local AWAY, LOOK, CALM, TRIES = 250, 3, 5, 5 -- metres; seconds between two looks; seconds after a mission; how often a piece is asked for
+    local look: boolean? = nil -- true: ours is on; false: it is being put back; nil: the title's, not touched
+    local since, calm, asked = 0, 0, 0
+    local checked = false -- whether the one before this script left our look on
+    local settled, counted = -1, -1 -- the savegame whose start is over: its picture was seen; and the one asked is counted in
+    local function change(names: { string }, on: boolean, all: boolean?, only_count: boolean?): number
+        local n = 0
+        for _, name in names do
+            local id = vise.mm3_64(name)
+            if all or call("STREAMING::IS_IPL_ACTIVE_HASH", "u64->b", id) == not on then
+                if not only_count then
+                    call(if on then "STREAMING::REQUEST_IPL_HASH" else "STREAMING::REMOVE_IPL_HASH", "u64->", id)
+                end
+                n += 1
+            end
+        end
+        return n
+    end
+    local function to(new: boolean, why: string)
+        look, since, asked = new, 0, 1
+        vise.storage.set("tower_ours", new)
+        -- Put back: all of them, also one that was asked for a moment ago and is not there yet.
+        local n = change(if new then WHOLE else DESTROYED, false, not new) + change(if new then DESTROYED else WHOLE, true, not new)
+        log(string.format("tower: %s, %d pieces, %s", if new then "our look" else "the title's look", n, why))
+    end
+    -- At once, and not looked at again: whoever comes now may change them too.
+    function Tower.back()
+        if look ~= nil then
+            to(false, "at once")
+            look = nil
+        end
+    end
+    local function far(x: number, y: number): boolean
+        return (x - Tower.x) ^ 2 + (y - Tower.y) ^ 2 > AWAY ^ 2
+    end
+    -- Every frame, but nothing is asked while the option is off and nothing of ours is there.
+    function Tower.watch(step: number)
+        local want = Tower.barred(Tower.home)
+        if not checked and known and saved.on and call(N.faded_in, "->b") == true then
+            -- Loaded anew while the game runs, this script finds what the one before it left near the player: asked once.
+            checked = true
+            -- Only if it said so: the title may have pieces of its own there.
+            if not want and vise.storage.get("tower_ours") == true and not vise.story.is_mission_active() and change(DESTROYED, false, nil, true) > 0 then
+                look = true
+            end
+        end
+        if look == nil and not want then
+            calm = 0
+            return
+        end
+        local flow = vise.story.flow_status()
+        if vise.story.is_mission_active() == true or flow == "queued" or flow == "running" or not (saved.back == nil or saved.back == "stay" or saved.back == "done") then
+            calm = 0
+            return Tower.back()
+        end
+        calm += step
+        since += step
+        -- All is as wanted, in a savegame whose start is over: nothing is done before the next look, so nothing is asked.
+        if known and settled == generation and counted == generation and want == (look == true) and since < LOOK then
+            return
+        end
+        if not known or call("STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS", "->b") == true then
+            return
+        end
+        local x, y = where(me())
+        if x == nil then
+            return
+        end
+        local shown = call(N.faded_in, "->b") == true
+        if shown then
+            settled = generation
+        end
+        if counted ~= generation then
+            counted, asked, since = generation, 0, LOOK -- looked at right away
+        end
+        local loading = settled ~= generation
+        local away = far(x, y)
+        if loading and want then
+            -- Still in the dark. They may stand where the game before had them, so the place it was saved at counts as well.
+            away = away and saved.home ~= Tower.home.key and saved.atx ~= nil and saved.aty ~= nil and far(saved.atx - NO_MINUS, saved.aty - NO_MINUS)
+            if look and not away then
+                return Tower.back()
+            end
+        end
+        if want ~= (look == true) and not (look == false and not want) then
+            if want and away and (loading or calm >= CALM) then
+                to(true, if loading then "while loading" else "the player is away")
+            elseif not want and (away or loading) then
+                to(false, if loading then "another savegame" else "the player is away")
+            end
+        elseif since >= LOOK and (away or loading) then
+            since = 0
+            local n = if asked < TRIES then change(if want then WHOLE else DESTROYED, false) + change(if want then DESTROYED else WHOLE, true) else 0
+            if n > 0 then
+                asked += 1
+                log(string.format("tower: %d pieces asked for again%s", n, if asked == TRIES then ", the last time" else ""))
+            elseif not want then
+                look = nil -- all is the title's again
+            end
+        end
+    end
+    -- The script goes. Loaded anew, with the option still on, the next one finds it as it should be.
+    function Tower.stop(gone: boolean)
+        if gone or not Tower.barred(Tower.home) then
+            Tower.back()
+        end
+    end
+
+    local function home_of(key: string?): Home?
+        for _, home in HOMES do
+            if home.key == key then
+                return home
+            end
+        end
+        return nil
+    end
+    -- The home before is noted again as the one picked, if the player has not chosen another meanwhile. Nil: nothing to do.
+    local function before(): string?
+        local was, way = saved.washome, if saved.fate then FATES[saved.fate] else nil
+        saved.washome = nil
+        return if was ~= nil and was ~= "kept" and way and saved.home == way.home then was else nil
+    end
+    local function go_back(quiet: boolean?)
+        if saved.washome == nil then
+            return
+        end
+        local was = before()
+        local home = home_of(was)
+        if home and was ~= saved.home and Tower.barred(home) then
+            saved.barhome = saved.home
+        elseif was ~= nil and was ~= saved.home then
+            if home and not to_be_paid(home) then
+                move_in(home)
+                if not quiet then
+                    Hint.say("EPILOGUE VI", home.label .. " is your home again.", 8)
+                end
+            else
+                move_out()
+                saved.home = nil
+            end
+            log("ending: the home before, " .. tostring(saved.home))
+        end
+        remember()
+    end
+    -- The epilogue is switched off, and all homes are given back anyway.
+    function Fate.rest()
+        local was = before()
+        if was ~= nil then
+            saved.home = if home_of(was) then was else nil
+        end
+    end
+    local function move(home: Home, free: boolean)
+        if saved.home == home.key then
+            saved.washome = home.key
+            remember()
+        elseif to_be_paid(home) and not settings.free then
+            if not free then
+                return
+            end
+            question("Rebuild " .. home.label .. " for $75,000 from your bank account?", {
+                { label = "Not now" },
+                { label = "Rebuild it", act = function()
+                    local was = saved.home or "none"
+                    saved.washome = if move_in(home) then was else "kept"
+                    remember()
+                end },
+            }, function()
+                saved.washome = "kept" -- not asked again until it is switched on anew
+                remember()
+            end)
+        else
+            local was = saved.home or "none"
+            move_in(home) -- nothing to pay here, so it can't fail
+            saved.washome = was
+            remember()
+            Hint.say("EPILOGUE VI", home.label .. " is your home now." .. Tower.told(), 8)
+        end
+    end
+
+    local function choose(letter: string)
+        go_back(true)
+        saved.fate = letter
+        remember()
+        log("ending: set to " .. letter)
+        Fate.news = if FATES[letter].left then generation else -1
+        Fate.switch_on()
+    end
+    local function shut() -- a page that did not open: the answer that led to it is not lost
+        Fate.again = generation
+    end
+    -- A home picked by hand counts more than the ending's, also in the second before that one is set.
+    function Fate.kept()
+        local way = chosen()
+        if saved.washome or (way and way.home) then
+            saved.washome = "kept"
+        end
+    end
+    function Fate.ask()
+        question("SPOILERS. The next page is about how the story ends. Go on only if you have finished it. Your choice can change who you can play and where you live.", {
+            { label = "Back" },
+            { label = "I have finished the story", act = function()
+                local answers: { Answer } = { { label = "Not now" } }
+                for _, letter in ORDER do
+                    local way = FATES[letter]
+                    local home = home_of(way.home)
+                    -- "starts at": the player may pick another home afterwards, and it stays.
+                    table.insert(answers, { label = way.label .. (if home then " (starts at " .. home.label .. ")" else ""), act = function() choose(letter) end })
+                end
+                question("How did your story end?", answers, function() end, nil, nil, shut)
+            end },
+        }, function() end, nil, nil, shut)
+    end
+    -- Whether the ending sees to the home: nobody is asked for one that would be changed a moment later.
+    function Fate.houses(): boolean
+        local way = chosen()
+        return way ~= nil and way.home ~= nil and saved.washome ~= "kept"
+    end
+    -- Once after an ending is set that leaves one of them: as soon as it counts, so after the switch to them.
+    local function tell_news(way: Way?)
+        if Fate.news ~= generation or way == nil or way.left == nil or saved.washome == nil or asking or Fate.left() == "" then
+            return
+        end
+        Fate.news = -1
+        local her, home = way.left == "lucia", home_of(way.home)
+        local text = "Only " .. (if her then "Lucia" else "Jason") .. " can be played now. The character wheel stays closed while True Canon Endings is on."
+        if home and saved.home == home.key and saved.washome ~= "kept" then
+            text ..= " " .. home.label .. " is " .. (if her then "her" else "his") .. " home at first; you can pick another one in the mod menu."
+        end
+        Hint.say("EPILOGUE VI", text, 14, function() return chosen() == way and Fate.left() ~= "" end)
+    end
+
+    -- ---- Tomas at Key Lento is a script of its own, epilogue_vi_tomas.luau; whether he is there is said here, once a second.
+    -- With True Canon Endings only where both are there. Key Lento itself, the crib and the moment are looked at over there.
+    function Fate.tomas_may(): boolean
+        local way = chosen()
+        return settings.enabled and saved.on and in_order() and (way == nil or way.left == nil)
+    end
+    function Fate.tomas_here(): boolean -- his script answers each second
+        return clock - Fate.tomas_at < 5
+    end
+    function Fate.tell_tomas(leaving: boolean?)
+        vise.events.emit("epilogue_vi:tomas", { on = not leaving and settings.tomas and Fate.tomas_may(), feeding = settings.feeding, leaving = leaving == true })
+        if Fate.tomas_look and clock >= Fate.tomas_look and not leaving then -- switched on, from whichever menu
+            Fate.tomas_look = nil
+            if settings.tomas and not Fate.tomas_here() then
+                Hint.say("EPILOGUE VI", "Tomas comes with the full download (the ZIP), not with the single script file. Put its epilogue_vi_tomas.luau beside epilogue_vi.luau.", 10)
+            end
+        end
+    end
+    -- Once in a savegame, when Key Lento has become the home (move_in notes it); behind the word about the new home.
+    local function ask_tomas(free: boolean)
+        if saved.tomas ~= "due" or saved.home ~= "keylento" then
+            return
+        end
+        local function settled()
+            saved.tomas = "asked"
+            remember()
+        end
+        if settings.tomas then
+            settled()
+        elseif Fate.tomas_here() and free and not asking and Fate.tomas_may() and clock >= Hint.free_at and #Hint.waiting == 0 then
+            question("Tomas can be at home at Key Lento. This is experimental: only Lucia can pick him up, and glitchy animations are to be expected for now. Should he be there?", {
+                { label = "Not now" },
+                { label = "Yes, Tomas is home", act = function()
+                    settled()
+                    Fate.tomas_on()
+                end },
+            }, settled)
+        end
+    end
+
+    local told_of, told_when = -1, -1e9
+    -- Once a second, in free play, while the epilogue is switched on. over: the story is; free: a question may be asked.
+    function Fate.second(over: boolean, free: boolean)
+        if want_fate and not asking then
+            want_fate = false
+            if saved.on and over and saved.back ~= "done" then
+                Fate.ask()
+            else
+                Hint.say("EPILOGUE VI", "This can be set once your story is over.", 8)
+            end
+        end
+        if not saved.on then
+            return
+        end
+        if Fate.again == generation and free and not asking then
+            Fate.again = -1
+            if over and saved.back ~= "done" then
+                Fate.ask()
+            end
+        end
+        local way = chosen()
+        if way == nil or way.home == nil then
+            go_back()
+        elseif saved.washome == nil and not asking then
+            move(home_of(way.home) :: Home, free)
+        end
+        -- The Penthouse: another home for whoever lives there or has none, once per load; and back to it when it is open again.
+        local tower = Tower.home
+        if not Tower.barred(tower) then
+            Tower.asked, Tower.tell = -1, nil
+            if saved.barhome then
+                local back = saved.home == saved.barhome
+                saved.barhome = nil
+                if back and move_in(tower) then
+                    Hint.say("EPILOGUE VI", tower.label .. " is your home again.", 8)
+                end
+                remember()
+            end
+        elseif (saved.home == nil or saved.home == tower.key) and Tower.asked ~= generation and free and not asking then
+            ask_home()
+        elseif Tower.tell and clock >= Tower.tell and not asking then
+            Tower.tell = nil
+            Hint.say("EPILOGUE VI", TOWER_SHUT, 8, function() return Tower.barred(tower) end)
+        end
+        if canon_now() and over and saved.fate == nil and told_of ~= generation and free and not asking then
+            told_of = generation
+            Hint.say("EPILOGUE VI", "Set your ending in the mod menu.", 10, function() return canon_now() and saved.fate == nil end)
+        end
+        tell_news(way)
+        ask_tomas(free)
+        if way and Fate.left() == "" and clock - told_when >= 120 and counts(way) then -- the title's own wheel is open for this
+            told_when = clock
+            Hint.say("EPILOGUE VI", "Switch to " .. (if way.left == "lucia" then "Lucia" else "Jason") .. " with the character wheel.", 10, function() return chosen() == way and Fate.left() == "" and counts(way) end)
+        end
+    end
+end
+
 -- What was opened stays open, also after a load.
-local deed_wait: { [string]: number } = {}
 local told_all = true -- what "all safehouses" did is said once, when it is switched on
 local function keep_homes()
     if settings.all then
         open_all()
         if not told_all then
-            GameUI.hint("EPILOGUE VI", if saved.rebuilt or lento_by_other() then "All safehouses are open and on the map."
-                else "All safehouses but Key Lento are open and on the map. Key Lento joins them once it is rebuilt: pick it as your home, or switch on the free rebuild.", 10)
+            local all = "All safehouses are open and on the map."
+            if not (saved.rebuilt or lento_by_other()) then
+                all = "All safehouses but Key Lento are open and on the map. Key Lento joins them once it is rebuilt: pick it as your home, or switch on the free rebuild."
+            end
+            Hint.say("EPILOGUE VI", if Tower.shut(Tower.home) then all .. " " .. TOWER_SHUT else all, 10)
         end
     elseif saved.home == nil then
         close_others(nil)
     end
     told_all = true
+    if alone() and next(saved.closed) ~= nil then -- from a version before this rule, or the library is gone
+        for _, home in HOMES do
+            if saved.closed[home.key] then
+                estate_set(home.estate, true)
+                log("home " .. home.key .. " is the story's own: open, and off the map")
+            end
+        end
+        saved.closed = {}
+        remember()
+    end
     for _, home in HOMES do
         if saved.homes[home.key] and not estate_on(home.estate) then
             estate_set(home.estate, true)
@@ -2928,21 +3797,32 @@ end
 local asking_ahead: number? = nil -- the savegame of the one question that is asked although the mod is switched off
 local ahead_later: number? = nil -- the same, before it is asked
 -- All of ours is taken back: the missions are on offer again, the homes as the story has them.
-local function rest(why: string)
-    if not saved.on and next(saved.held) == nil then
+local function homes_changed(): boolean -- also in savegames where a home was picked before the epilogue ran (up to 0.5.3)
+    return next(saved.homes) ~= nil or next(saved.closed) ~= nil
+end
+local function rest(why: string, last: boolean?)
+    local ran = saved.on or next(saved.held) ~= nil
+    if not ran and not homes_changed() then
         return
     end
     for _, step in STEPS do
         give_back(step)
     end
+    Fate.rest()
     move_out()
     for home in LIFTS do
         lift(home, false)
     end
     saved.on = false
     remember()
-    save_soon = 4
-    GameUI.hint("EPILOGUE VI", why, 8)
+    if ran then
+        save_soon = 4
+        if last then
+            Hint.last("EPILOGUE VI", why, 8)
+        else
+            Hint.say("EPILOGUE VI", why, 8)
+        end
+    end
 end
 
 -- Once a second while the switch is off.
@@ -2952,6 +3832,10 @@ local function switched_off()
         asking = false
     end
     want_home, want_ask, want_back, want_start = nil, false, false, nil
+    if want_fate then
+        want_fate = false
+        Hint.say("EPILOGUE VI", "This can be set while the epilogue is switched on.", 8)
+    end
     if saved.back == "wanted" and money_back() then -- not gone yet: it is not left for a later day
         saved.back = "stay"
         remember()
@@ -2961,15 +3845,15 @@ local function switched_off()
     if was_back then
         ahead_later = generation
     end
-    if ahead_later == generation and not asking and walked() then -- as every question: not in the scene after a jump
-        ahead_later, asking_ahead = nil, generation
+    if ahead_later == generation and not asking and clock >= ask_after and walked() then -- as every question: not in the scene after a jump
+        asking_ahead = generation
         question("Your story went back to the days after VCIA Takedown. Where should it stand without the epilogue?", {
             { label = "Here: I play the last missions again" },
             { label = "At the ending, as before", act = function()
-                asking_ahead, saved.back, tries = nil, "ahead", 0
+                ahead_later, asking_ahead, saved.back, tries, blocked = nil, nil, "ahead", 0, 0
                 remember()
             end },
-        }, function() asking_ahead = nil end)
+        }, function() ahead_later, asking_ahead = nil, nil end)
     end
     return looks()
 end
@@ -2980,9 +3864,9 @@ local function start_wished()
     want_start = nil
     local last = STEPS[2]
     if saved.over then
-        GameUI.hint("EPILOGUE VI", "The epilogue runs already.", 6)
+        Hint.say("EPILOGUE VI", "The epilogue runs already.", 6)
     elseif not (tag(ABE_DONE) or ended() or call(N.offered, "u64,u64->b", last.lo, last.hi) == true) then
-        GameUI.hint("EPILOGUE VI", "This savegame has not reached the finale yet. For free play before it, use Start after VCIA Takedown.", 10)
+        Hint.say("EPILOGUE VI", "This savegame has not reached the finale yet. For free play before it, use Start after VCIA Takedown.", 10)
     else
         local function start()
             log("started by hand")
@@ -3013,15 +3897,16 @@ local function hold_story(over: boolean): boolean
         saved.on = true
         saved.over = saved.over or over -- a load in the next seconds still knows it
         remember()
-        -- Switched on again: the home picked before, which switching off closed. Key Lento is not paid twice.
+        -- Switched on again: the home picked before, which switching off closed. Key Lento is not paid twice, and never
+        -- unasked: where another mod had it standing and has it no more, a home is asked for anew.
         for _, home in HOMES do
-            if again and saved.home == home.key and not move_in(home) then
+            if again and saved.home == home.key and (to_be_paid(home) and not settings.free or not move_in(home)) then
                 saved.home, saved.asked = nil, false -- asked anew
                 remember()
                 break
             end
         end
-        GameUI.hint("EPILOGUE VI", "The story rests. The last main missions are off the map; the mod menu brings them back.", 10)
+        Hint.say("EPILOGUE VI", "The story rests. The last main missions are off the map; the mod menu brings them back.", 10)
     end
     return new
 end
@@ -3034,9 +3919,9 @@ local function second()
         return tell("waiting for", "the picture")
     end
     if vise.story.is_mission_active() then
-        if want_start then
-            want_start = nil
-            GameUI.hint("EPILOGUE VI", "Not during a mission. Try again once you are free to roam.", 8)
+        if want_start or want_fate then
+            want_start, want_fate = nil, false
+            Hint.say("EPILOGUE VI", "Not during a mission. Try again once you are free to roam.", 8)
         end
         return tell("waiting for", "the end of a mission")
     end
@@ -3050,11 +3935,6 @@ local function second()
     else
         save_soon = nil -- switched on again meanwhile
     end
-    local state = {}
-    for _, home in HOMES do
-        table.insert(state, string.format("%s %s/%s", home.key, if estate_on(home.estate) then "on" else "off", tostring(owns(home))))
-    end
-    tell("homes, on or off / deed", table.concat(state, ", "))
     -- Also when just switched off: what is to be given back depends on where the story arrives.
     if saved.back == "going" and under_way(WAYS.back) or saved.back == "coming" and under_way(WAYS.ahead) then
         return
@@ -3094,10 +3974,11 @@ local function second()
         saved.over = true -- played on from here: this savegame is the one after the ending
         remember()
     end
-    if over and saved.back == nil and not asking and free then
-        ask_back()
+    local may = free and clock >= ask_after
+    if over and saved.back == nil and not asking and may then
+        ask_back(library)
     end
-    if want_back and not asking and saved.back ~= "done" then
+    if want_back and over and not asking and saved.back ~= "done" then
         saved.back = "wanted"
     end
     want_back = false
@@ -3105,7 +3986,7 @@ local function second()
         return set_out(WAYS.back)
     end
     -- Only the early start held the story, and it is off again.
-    if not (settings.early or over or saved.back == "done") and (saved.on or next(saved.held) ~= nil) then
+    if not (settings.early or over or saved.back == "done") and (saved.on or next(saved.held) ~= nil or homes_changed()) then
         if asking then
             GameUI.close_menu()
             asking = false
@@ -3114,17 +3995,36 @@ local function second()
         return looks()
     end
     local new = hold_story(over)
-    if saved.on and not saved.asked and not asking and free and not new then
+    if saved.on and not saved.asked and not asking and may and not new and not Fate.houses() and Fate.again ~= generation then
         ask_home()
     end
     if want_home and saved.on then
-        move_in(want_home)
+        local home: Home = want_home
+        local function take()
+            Fate.kept()
+            pick_home(home)
+        end
+        if Tower.barred(home) then
+            Hint.say("EPILOGUE VI", TOWER_SHUT, 8, function() return Tower.barred(home) end)
+        elseif not to_be_paid(home) or settings.free then
+            take()
+        elseif not asking then -- as from the menu: nothing is paid without a question
+            ask_rebuild(take, function() end)
+        end
     end
     want_home = nil
-    if want_ask and not asking then
+    if want_ask and not saved.on then
+        Hint.say("EPILOGUE VI", "This is set when the mod is activated on your save.", 8)
+    elseif want_ask and not asking then
         ask_home()
     end
     want_ask = false
+    -- Just switched on, by whichever menu: some of it waits for the player to be away or out of a house. Once.
+    if Fate.said == false and canon_now() then
+        Fate.said = true
+        Hint.say("EPILOGUE VI", "True Canon Endings is on. Some of it takes a moment.", 8, canon_now)
+    end
+    Fate.second(over, may)
     looks()
 end
 
@@ -3139,6 +4039,15 @@ local function set(what: string, on: boolean)
         page:set_toggle(what, on)
         if what == "all" then
             told_all = not on
+        end
+        if what == "canon" and on then
+            Fate.said = false
+        end
+        if what == "tomas" and on then
+            Fate.tomas_look = clock + 3 -- time for his script to answer
+        end
+        if what == "enabled" then
+            tell_saves() -- at once: the library keeps the switch for the next start of the game
         end
         log(what .. " " .. tostring(on))
     end
@@ -3158,19 +4067,37 @@ end)
 page:add_toggle("partner", "Partner at home", "On: your partner lives with you at Key Lento, the motel and Bayside. Off: they stay away. The newer homes are the game's own.", settings.partner, function(on)
     set("partner", on)
     if by_title and own_page and not on then
-        GameUI.hint("EPILOGUE VI", "On PengVIn, switch Partner at home off on the mod's own settings page as well.", 8)
+        Hint.say("EPILOGUE VI", "On PengVIn, switch Partner at home off on the mod's own settings page as well.", 8)
     end
 end)
 page:add_toggle("extended", "Extended Home Life", "On: at Key Lento, the motel and Bayside your partner has the game's own routine, with Head out and more, whichever of the two you play. Needs the mod's library. Off: the script's simpler version.", settings.extended, function(on)
     set("extended", on)
     if own_page then
-        GameUI.hint("EPILOGUE VI", "On PengVIn, switch Extended Home Life on or off on the mod's own settings page as well.", 8)
+        Hint.say("EPILOGUE VI", "On PengVIn, switch Extended Home Life on or off on the mod's own settings page as well.", 8)
     elseif on and not by_title then
-        GameUI.hint("EPILOGUE VI", "Extended Home Life needs the mod's library, and it isn't there. Your partner has the simpler version.", 8)
+        Hint.say("EPILOGUE VI", "Extended Home Life needs the mod's library, and it isn't there. Your partner has the simpler version.", 8)
     end
 end)
 page:add_toggle("cars", "Cars at home", "On: a car you leave at your home stands there again after loading. Off: the game does as it likes with them.", settings.cars, function(on)
     set("cars", on)
+end)
+page:add_toggle("tomas", "Tomas at Key Lento (experimental)", "Experimental: only at Key Lento and only with Lucia, who can pick him up. Expect glitchy animations until further patches. Off: he isn't there.", settings.tomas, function(on)
+    set("tomas", on)
+end)
+page:add_toggle("feeding", "Feeding", "For Tomas at Key Lento. On: with him in her arms, Lucia can give him the bottle. Off: she only holds him.", settings.feeding, function(on)
+    set("feeding", on)
+end)
+function Fate.tomas_on()
+    set("tomas", true)
+end
+function Fate.switch_on()
+    set("canon", true)
+end
+page:add_toggle("canon", "True Canon Endings", "Free play follows the way your own story ended. For finished stories only. The Penthouse stays closed and damaged while this is on. Off: nothing changes.", settings.canon, function(on)
+    set("canon", on)
+end)
+page:add_action("ending", "Set your ending", "For True Canon Endings. Opens a spoiler warning first.", function()
+    want_fate = true
 end)
 page:add_action("start", "Start the epilogue now", "Only if your story has ended and the epilogue did not start by itself.", function()
     set("enabled", true)
@@ -3184,7 +4111,7 @@ bridge:sync(true)
 -- For launchers with a settings page of their own. Such a page is sent whole at every start (page =
 -- true): only what was changed there since the last time counts, or it would undo this menu's.
 local revision = nil
-local PAGE = { enabled = true, early = false, free = false, all = false, partner = true, extended = true, cars = true }
+local PAGE = { enabled = true, early = false, free = false, all = false, partner = true, extended = true, cars = true, tomas = false, feeding = false, canon = false }
 local function from_page(config, what: string)
     local on = config[what]
     if type(on) ~= "boolean" then
@@ -3202,11 +4129,26 @@ local function from_page(config, what: string)
     end
     set(what, on)
 end
+-- The library's own messages have neither a number, a home nor a switch in them: they leave the page's number alone.
+local function from_outside(config): boolean
+    for what in PAGE do
+        if config[what] ~= nil then
+            return true
+        end
+    end
+    return config.rev ~= nil or config.home ~= nil
+end
 local told_no = function() end
+vise.events.on("epilogue_vi:tomas_here", function()
+    Fate.tomas_at = clock
+end)
 vise.events.on("epilogue_vi:config", function(config)
     if type(config) == "table" and type(config.house) == "boolean" then
         by_title, library = config.house, true
         bed_by_title = config.bed == true
+    end
+    if type(config) == "table" and config.saves == true then
+        hands_back = true
     end
     if type(config) == "table" and config.woke == true then
         told_no()
@@ -3214,7 +4156,7 @@ vise.events.on("epilogue_vi:config", function(config)
     if type(config) == "table" and config.page == true then
         own_page = true
     end
-    if type(config) == "table" and (config.rev == nil or config.rev ~= revision) then
+    if type(config) == "table" and from_outside(config) and (config.rev == nil or config.rev ~= revision) then
         revision = config.rev
         for what in PAGE do
             from_page(config, what)
@@ -3227,6 +4169,8 @@ vise.events.on("epilogue_vi:config", function(config)
         want_back = want_back or config.home == "back"
         if config.home == "start" then
             want_start = "yes"
+        elseif config.home == "ending" then
+            want_fate = true
         end
     end
 end)
@@ -3263,7 +4207,7 @@ local function cars()
     end
     local open: { string } = {}
     for _, one in HOMES do
-        if one.key == saved.home or (settings.all and estate_on(one.estate)) then
+        if one.key == saved.home or (settings.all and estate_on(one.estate) and not Tower.shut(one)) then
             table.insert(open, one.key)
         end
     end
@@ -3277,7 +4221,7 @@ local function cars()
             return table.find(open, key) ~= nil
         end)
     end
-    Parking.second(home, true, x, y, z)
+    Parking.second(home, x, y, z)
 end
 
 -- ---------------------------------------------------------------- waking up at home
@@ -3292,7 +4236,7 @@ do
     local AT = {
         keylento = { x = -2350, y = -5533, r = 25, low = 0, to = { -2350.6, -5530.2, 7.0, 1.6 } },
         motel = { x = -5365, y = 3481, r = 12, low = 60, to = { -5367.0, 3481.5, 66.8, -1.2 } },
-        bayside = { x = -471, y = 1241, r = 20, low = 5, to = { -471.5, 1241.0, 8.1, 2.5 } },
+        bayside = { x = -471, y = 1241, r = 20, low = 5, to = { -469.35, 1241.52, 8.1, -1.0 } },
         hotel = { x = 2000, y = 1592, r = 25, low = 18, to = { 2003.0, 1594.0, 25.9, -2.3 } },
         tower = { x = 4, y = -951, r = 45, low = 150, to = { 4.4, -947.2, 189.0, -2.9 } },
     }
@@ -3303,7 +4247,7 @@ do
     local there, there_for = nil :: string?, 0 -- the wrong home, and since when they stand there
     -- On the way home. The title puts them at its place more than once: right at the start, and again behind a second
     -- dark just before the player may walk, after its opening view. So it is watched until that is over.
-    local going: { key: string, from: string?, spent: number, calm: number, puts: number, second: number, wait: number, seen: boolean, again: boolean, save: number, after: number }? = nil
+    local going: { key: string, from: string?, spent: number, calm: number, puts: number, second: number, wait: number, away: number, seen: boolean, again: boolean, save: number, after: number }? = nil
     local dark, dark_for, held = false, 0, false
 
     local function darken()
@@ -3342,16 +4286,37 @@ do
         end
         return nil, 0
     end
+    -- Whether the game was saved at this home. Unknown in savegames from before 0.5.4: no.
+    local function saved_at(at: any): boolean
+        return saved.atx ~= nil and saved.aty ~= nil and (saved.atx - NO_MINUS - at.x) ^ 2 + (saved.aty - NO_MINUS - at.y) ^ 2 < 100 ^ 2
+    end
+    local noted = 0
+    local function note(step: number, x: number, y: number)
+        noted += step
+        if noted < 2 or not saved.on then
+            return
+        end
+        noted = 0
+        if saved.atx == nil or saved.aty == nil or (saved.atx - NO_MINUS - x) ^ 2 + (saved.aty - NO_MINUS - y) ^ 2 > 25 ^ 2 then
+            saved.atx, saved.aty = math.floor(x) + NO_MINUS, math.floor(y) + NO_MINUS
+            remember()
+        end
+    end
     -- The story's home the player was sent to, if it is one and not theirs.
     local function wrong(x: number, y: number, z: number): string?
         for _, home in HOMES do
             local at = AT[home.key]
             local away = math.sqrt((x - at.x) ^ 2 + (y - at.y) ^ 2)
             if home.key ~= saved.home then
-                if away < at.r and z > at.low and not estate_on(home.estate) then
-                    return home.key -- shut: nobody wakes up there by choice
-                elseif settings.all and first and jumped and away < 80 then
-                    return home.key -- open too, but the game was saved somewhere else
+                -- Inside it, that is: the title never puts them on the street in front, but a game may be saved there.
+                if away < at.r and z > at.low then
+                    if saved.closed[home.key] or not estate_on(home.estate) or Tower.shut(home) then
+                        return home.key -- shut: nobody wakes up there by choice
+                    elseif not (hands_back or settings.all or saved.homes[home.key]) then -- the story's, left open without the library
+                        return if not saved_at(at) and (saved.atx ~= nil or jumped) then home.key else nil
+                    elseif settings.all and first and jumped and not saved_at(at) then
+                        return home.key -- open too, but the game was saved somewhere else
+                    end
                 end
             end
         end
@@ -3366,10 +4331,12 @@ do
         return false
     end
 
+    local lit: number? = nil -- see Arrive.watch
     local function start(ped: any, from: string?)
-        looked_at = generation
-        log(string.format("waking up: the title chose %s, home is %s", from or "the story's home, and was told no", saved.home :: string))
-        going = { key = saved.home :: string, from = from, spent = 0, calm = 0, puts = 1, second = 0, wait = 0.25, seen = false, again = false, save = generation, after = 0 }
+        looked_at, lit = generation, nil
+        local x, y, z = where(ped)
+        log(string.format("waking up: the title chose %s, home is %s; they stood at %.0f %.0f %.0f", from or "the story's home, and was told no", saved.home :: string, x or 0, y or 0, z or 0))
+        going = { key = saved.home :: string, from = from, spent = 0, calm = 0, puts = 1, second = 0, wait = 0.25, away = 10, seen = false, again = false, save = generation, after = 0 }
         darken()
         put(ped, AT[saved.home :: string].to)
     end
@@ -3384,11 +4351,13 @@ do
         if save then
             for _, home in HOMES do
                 if home.key ~= saved.home then
-                    table.insert(if estate_on(home.estate) then open else shut, home.key)
+                    -- By the notes first: the savegame has the story's homes, and may only just be read.
+                    local is_open = not Tower.shut(home) and (saved.homes[home.key] or not saved.closed[home.key] and estate_on(home.estate))
+                    table.insert(if is_open then open else shut, home.key)
                 end
             end
         end
-        vise.events.emit("epilogue_vi:wake", { shut = table.concat(shut, " "), open = if settings.all then table.concat(open, " ") else "" })
+        vise.events.emit("epilogue_vi:wake", { shut = table.concat(shut, " "), open = table.concat(open, " ") })
     end
 
     -- The home the player is in, going by where they stand.
@@ -3404,14 +4373,100 @@ do
         return nil
     end
 
+    -- Key Lento is ordered while the title's loading picture (or our dark) is still up: once a second, after the picture, is too late for
+    -- the title's first view of the house. An order from before the house was loaded waits for the title's own test, which looks at where
+    -- the player and the camera are: behind the picture that is skipped, the title's own way. Never once there is something to see.
+    local House = { near_for = 0, save = -1, dark = nil :: number?, seen = 0, gen = -1, done = -1 }
+    function House.first(step: number, x: number, y: number): boolean -- true: ordered, and not whole yet
+        if not (dark or call(N.loading, "->b") == true) or not recall() then
+            return false
+        end
+        if House.save ~= generation then
+            House.save, House.near_for = generation, 0
+        end
+        local look = LOOKS.keylento
+        if not (settings.enabled and saved.on) or vise.story.is_mission_active() or (x - look.x) ^ 2 + (y - look.y) ^ 2 >= NEAR ^ 2 then
+            House.near_for = 0
+            return false
+        end
+        House.near_for += step
+        if not near.keylento then
+            -- Loading from the pause menu, they stand where the game before had them for a moment.
+            if (not first and House.near_for < 0.5) or not look.wanted() then
+                return false
+            end
+            log("keylento: it looks as it did, before the picture")
+            look.come()
+            near.keylento = true
+        end
+        if not lento_waits() then
+            return false
+        end
+        call(N.places_now, "->")
+        return true
+    end
+    -- Until the house is whole we ask for the dark as well. The title ends its loading picture only once nobody asks for the dark any more, so
+    -- the picture stays that much longer; should it go all the same, the dark is already there. Asked for by name: the title's own is not touched.
+    -- dark: how long ours is there already, nil: not at all; seen: how long of that without the picture; done: the savegame it is over for.
+    function House.hold(step: number, waits: boolean)
+        if House.dark ~= nil and (going ~= nil or House.gen ~= generation) then
+            House.dark = nil -- the way home has a dark of its own; another savegame begins anew
+            if going == nil then
+                reveal()
+            end
+        end
+        if going ~= nil then
+            return
+        end
+        if House.dark == nil then
+            if waits and HOUSE_HOLD > 0 and House.done ~= generation and not dark then
+                House.dark, House.seen, House.gen = 0, 0, generation
+                darken()
+            end
+            return
+        end
+        House.dark += step
+        if call(N.loading, "->b") ~= true then
+            House.seen += step
+        end
+        -- A load shows its picture for some 3 to 4 seconds anyway; how long it would have without us cannot be known.
+        if waits and House.seen < HOUSE_HOLD and House.dark < 4 + HOUSE_HOLD then
+            return
+        end
+        log(string.format("keylento: %s after %.1f s, %.1f s of them without the title's picture", if waits then "not whole yet" else "ready", House.dark, House.seen))
+        House.dark, House.done = nil, generation
+        reveal()
+    end
+
+    -- With the picture there and nobody on the way home only the next dark has to be noticed at once: that is asked in every
+    -- frame, the rest ten times a second. lit: how long ago the rest was done; nil: it was dark, or is not done yet.
     function Arrive.watch(step: number)
+        if House.dark ~= nil then
+            lit = nil -- whatever the title says of the picture: a dark of ours is watched in every frame until it is gone
+        end
+        if lit ~= nil then
+            if call(N.faded_in, "->b") ~= true then
+                lit = nil
+            else
+                lit += step
+                if lit < 0.1 then
+                    return
+                end
+                step = lit
+            end
+        end
         local ped = me()
         if ped == nil or not vise.native.handle_valid(ped) then
+            House.hold(step, House.dark ~= nil)
             return
         end
         local x, y, z = where(ped)
         if x == nil then
+            House.hold(step, House.dark ~= nil)
             return
+        end
+        if lit == nil then
+            House.hold(step, House.first(step, x, y))
         end
         if going and going.save ~= generation then
             leave("another savegame")
@@ -3423,6 +4478,7 @@ do
             now.second += step
             now.wait -= step
             now.calm += step
+            now.away += step
             dark_for += step
             local shown = call(N.faded_in, "->b") == true
             if at and (x - at.x) ^ 2 + (y - at.y) ^ 2 < 100 ^ 2 then -- sent there again
@@ -3446,6 +4502,7 @@ do
                 local seen_x, seen_y = eye()
                 if at and seen_x and (seen_x - at.x) ^ 2 + (seen_y - at.y) ^ 2 < 100 ^ 2 then
                     log("waking up: the camera follows")
+                    now.away = 0
                     call("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", false, false, 0, true, false, 0)
                     call("CAMERA::_RESET_GAMEPLAY_CAM_HEADING_AND_PITCH", "->")
                 end
@@ -3454,7 +4511,14 @@ do
                 call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", to[1], to[2], to[3])
             end
             local floor = call("ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY", "h->b", ped) == true
-            if (held or dark) and (now.calm > 1.5 and dark_for > 3 and floor or now.calm > 12) then
+            -- Saved in the home before the pick, the title begins its opening scene there, before any script runs. It stays dark
+            -- until that is over, or the old home would be seen. The title says so itself: its load scene is on from just after they
+            -- were moved until the scene ends, its cutscene a moment longer, long before the scene's camera comes (seen in three
+            -- starts). After that only the camera has to be gone. Where neither ever comes on there is no such scene, and it is as
+            -- without one: at least 3 seconds. One that never ends is waited for 15 seconds more at most.
+            local filmed = at ~= nil and dark_for < 18
+                and (now.away < 1.5 or call("STREAMING::IS_LOAD_SCENE_ACTIVE", "->b") == true or call("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b") == true)
+            if (held or dark) and not filmed and (now.calm > 1.5 and dark_for > 3 and floor and (dark_for > 3 + HOUSE_HOLD or now.key ~= "keylento" or not near.keylento or not lento_waits()) or now.calm > 12) then
                 reveal()
             end
             now.seen = now.seen or shown
@@ -3470,13 +4534,21 @@ do
                 looked_at, first = generation, false
             end
             last_x, jumped = nil, false
+            if recall() then
+                note(step, x, y)
+            end
+            lit = 0
+            return
+        end
+        if not recall() then
+            last_x, jumped = nil, false -- still where the game before had them: the way to the save's place is no jump
             return
         end
         if last_x and (x - last_x) ^ 2 + (y - last_y) ^ 2 > 300 ^ 2 then
             jumped = true
         end
         last_x, last_y = x, y
-        if not recall() or looked_at == generation then
+        if looked_at == generation then
             return
         end
         if not (settings.enabled and saved.on and saved.home and AT[saved.home]) or vise.story.is_mission_active() then
@@ -3504,6 +4576,9 @@ do
         ask_library(nil)
         if going then
             leave("left")
+        elseif House.dark ~= nil then
+            House.dark = nil
+            reveal()
         end
     end
 end
@@ -3517,6 +4592,7 @@ do
     local HER_MODEL, MONITOR = 0x3F959856, 0x843B3916
     local her: any, clothes: number?, look: any, waited = nil, nil, nil, 0
     local able = true
+    local seen_partner: any, seen_me: any, seen_save, seen_for = nil, nil, -1, 0
 
     local function let_go()
         if clothes then
@@ -3579,8 +4655,14 @@ do
                 let_go()
             end
         elseif on and able then
-            if not undo(call("PLAYER::_GET_PARTNER_PED", "->h")) then
-                undo(me())
+            -- Looked through every second while it can have changed: after a new body or a load, for ten seconds. Then every ten.
+            local partner, mine = call("PLAYER::_GET_PARTNER_PED", "->h"), me()
+            if partner ~= seen_partner or mine ~= seen_me or seen_save ~= generation then
+                seen_partner, seen_me, seen_save, seen_for = partner, mine, generation, 0
+            end
+            seen_for += 1
+            if (seen_for <= 10 or seen_for % 10 == 0) and not undo(partner) then
+                undo(mine)
             end
         end
     end
@@ -3691,25 +4773,63 @@ end
 
 -- So the library knows when to work, and rests once this is gone. Said also before it was heard of: it may
 -- have spoken first, when nobody was listening yet, and a savegame that begins at home has no time to lose.
-local function tell_library()
+-- lives and held are for the phone texts of the two: the picked home, wherever the player is, and whether the last
+-- missions are off the map. The game chooses those texts by the chapter of the story, so after it they write from the
+-- Penthouse, and some remind of a mission that isn't there. Only the library can change that, inside the game's own
+-- choice; without it, or with Extended Home Life off, the texts stay as the game has them. leaving: this script ends.
+-- starts is for the switch from one to the other: the picked home while free play after the story runs and it is open.
+-- Whoever is switched to after two minutes starts there; without the library, where the game puts them.
+-- canon is only there for True Canon Endings; see Fate.
+local function starts_at(): string
+    if settings.enabled and saved.on and saved.over and (saved.back == nil or saved.back == "stay" or saved.back == "done")
+        and not vise.story.is_mission_active() then
+        for _, home in HOMES do
+            if home.key == saved.home and estate_on(home.estate) then
+                return home.key
+            end
+        end
+    end
+    return ""
+end
+-- left: who is left, see Fate.
+local function tell_library(left: string, leaving: boolean?)
     local home, came = Lines.home()
+    if left ~= "" then
+        home, came = nil, false
+    end
+    local texts = not leaving and settings.enabled and settings.extended and saved.on
     vise.events.emit("epilogue_vi:partner", {
-        on = (by_title or not library) and settings.enabled and settings.partner and settings.extended and saved.on,
+        on = (by_title or not library) and settings.enabled and settings.partner and settings.extended and saved.on and left == "",
         talks = if home == nil then "" elseif played() == LUCIA then "jason" else "lucia",
         place = home or "",
         came = came,
         bed = Bed.title(),
+        lives = if texts and saved.home then saved.home else "",
+        held = texts and next(saved.held) ~= nil,
+        starts = if leaving or left ~= "" then "" else starts_at(),
+        canon = if left ~= "" then left else nil,
     })
+    Fate.tell_tomas(leaving)
+    if not leaving then -- once this script has gone, what is written stays right
+        spoken = spoken or clock
+        tell_saves()
+    end
 end
 
 vise.on_tick(function(dt: number)
     local step = if dt > 0 and dt < 0.25 then dt else 1 / 60
     clock += step
     GameUI.update()
+    if vise.native.available() then
+        Hint.tick()
+    end
     in_step(step)
     if vise.native.available() then
         Bed.update(step)
         Arrive.watch(step)
+        Tower.watch(step)
+        Handing.watch(step)
+        Fate.wheel()
         Lines.watch(step, settings.enabled and saved.on and near.keylento == true) -- near: rebuilt by us, too
     end
     bridge:poll()
@@ -3723,17 +4843,20 @@ vise.on_tick(function(dt: number)
     if dark_for >= 0.1 and vise.native.available() then
         dark_for = 0
         if call(N.faded_in, "->b") ~= true and recall() then
+            homes_first()
             flat_first()
-            tell_library() -- before the house is there: whose the bed is, is settled as it loads
+            tell_library(Fate.left()) -- before the house is there: whose the bed is, is settled as it loads
         end
     end
     if since >= 1 and vise.native.available() then
         since = 0
         second()
         Monitor.second(settings.enabled and saved.on)
-        Partner.second(settings.enabled and saved.on and saved.home ~= nil and near[saved.home] == true)
-        Lines.second(settings.enabled and saved.on and saved.home ~= nil)
-        tell_library()
+        local both = Fate.left() == ""
+        Partner.second(both and settings.enabled and saved.on and saved.home ~= nil and near[saved.home] == true)
+        Fate.apart(Fate.now)
+        Lines.second(both and settings.enabled and saved.on and saved.home ~= nil)
+        tell_library(Fate.now)
         cars()
     end
 end)
@@ -3742,23 +4865,36 @@ if vise.on_unload then
         -- Switched off in VISE's own list, or its file taken away while the game runs: the last chance to put it all back.
         if reason == "removed" and vise.native.available() then
             local was_on = saved.on
-            rest("Epilogue VI is gone: the main missions are back on the map. The game saves within a minute.")
+            leave_looks()
+            rest("Epilogue VI is gone: the main missions are back on the map. The game saves within a minute.", true)
             if was_on then
                 keep_it()
             end
         end
-        if reason ~= "removed" then -- loaded anew: the next one asks again
+        if vise.native.available() then
+            local inside = if reason == "removed" then Arrive.inside() else nil -- loaded anew: the next one asks again
             for key in DOORS do
-                lock_again(key)
+                if key ~= inside then -- nobody is locked in: that door stays open until the next load
+                    lock_again(key)
+                end
             end
         end
+        if vise.native.available() then
+            Tower.stop(reason == "removed")
+        end
+        Handing.back()
         Arrive.stop()
         Bed.stop()
         Monitor.stop()
         Lines.stop()
         Partner.stop()
+        if vise.native.available() then
+            Fate.apart("")
+        end
         Tank.second(false)
         Parking.leave()
+        tell_library("", true)
     end)
 end
+pcall(tell_saves) -- the switch as it is now, before a savegame is there
 log("ready, " .. VERSION)

@@ -14,7 +14,7 @@
 - [Troubleshooting](#troubleshooting)
 - [Reporting a problem](../README.md#reporting-a-problem)
 
-Epilogue VI is a single file, `epilogue_vi.luau` (on mod sites with the version in its name), plus a small [library](#optional-the-library) you can add if
+Epilogue VI is one file, `epilogue_vi.luau` (as a single download with the version in its name). A second one, `epilogue_vi_tomas.luau`, is only for [Tomas at Key Lento](../README.md#tomas-at-key-lento) and goes into the same folder. He is experimental: it works only at Key Lento, only with Lucia, and only after you turn on his switch, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. Expect glitchy animations until further work and patches are done: he can sit low in her arm and pass through it. Tomas comes only with the ZIP and with PengVIn's package, not with the single script file. There is also a small [library](#optional-the-library) you can add if
 you like. It runs inside **VISE**, so VISE has to be installed first. PengVIn on Linux
 and Tequila on Windows 11 have been tested. The steps for the other launchers follow VISE's own guide; if something differs on yours, please
 open an issue.
@@ -26,6 +26,8 @@ open an issue.
    places; look in your launcher's settings if you don't know where.
 3. **Download Epilogue VI.** Get `EpilogueVI-x.y.z.zip` from this repository's **Releases** page, not the
    "Source code" archive. Unzip it. You need `scripts/epilogue_vi.luau` from the folder inside.
+
+With the mod manager **aVIary**: it places only `epilogue_vi.luau` until its list is updated. For Tomas, copy `epilogue_vi_tomas.luau` from the ZIP beside it.
 
 ## Windows
 
@@ -63,7 +65,7 @@ It is the folder with the `.exe` that runs the game, which isn't always the laun
 ### 3. Add Epilogue VI
 
 1. Close the game.
-2. Copy `epilogue_vi.luau` into the `scripts` folder there. The result looks like this:
+2. Copy `epilogue_vi.luau` and `epilogue_vi_tomas.luau` into the `scripts` folder there. The result looks like this:
 
    ```text
    <runner folder>\
@@ -72,8 +74,9 @@ It is the folder with the `.exe` that runs the game, which isn't always the laun
    ├── vise.ini
    ├── vise.log
    └── scripts\
-       ├── epilogue_vi.luau  <- here
-       └── lib\              (belongs to VISE, leave it as it is)
+       ├── epilogue_vi.luau        <- here
+       ├── epilogue_vi_tomas.luau  <- and here
+       └── lib\                    (belongs to VISE, leave it as it is)
    ```
 
 3. Start the game and go on with [Check that it works](#check-that-it-works).
@@ -96,11 +99,11 @@ refuses their `.so` files.
 ### 2. Add Epilogue VI
 
 1. Find your PengVIn mods folder. Unless you changed it in the settings, it is `~/.local/share/pengvin/mods`.
-2. Copy `epilogue_vi.luau` into `.pengvin/data/vise/user-scripts/` in that folder. `.pengvin` starts with a dot, so
+2. Copy `epilogue_vi.luau` and `epilogue_vi_tomas.luau` into `.pengvin/data/vise/user-scripts/` in that folder. `.pengvin` starts with a dot, so
    file managers hide it; **Ctrl+H** shows it in most of them. Or run this in the folder where you unzipped the mod:
 
    ```bash
-   cp scripts/epilogue_vi.luau ~/.local/share/pengvin/mods/.pengvin/data/vise/user-scripts/
+   cp scripts/epilogue_vi*.luau ~/.local/share/pengvin/mods/.pengvin/data/vise/user-scripts/
    ```
 
 3. Start the game and go on with [Check that it works](#check-that-it-works).
@@ -110,8 +113,8 @@ Two folders look right but aren't: every VISE update replaces `mods/vise/scripts
 
 ### Or: the package from PengVIn's mod catalog
 
-If Epilogue VI is in the launcher's mod catalog, you can install it there instead of copying the file. Use **one** of the
-two ways, not both: delete the copied file from `user-scripts` first.
+If Epilogue VI is in the launcher's mod catalog, you can install it there instead of copying the files. Use **one** of the
+two ways, not both: delete the copied files from `user-scripts` first.
 
 ## Linux: other native runners
 
@@ -126,7 +129,7 @@ two ways, not both: delete the copied file from `user-scripts` first.
 3. Copy the mod:
 
    ```bash
-   cp scripts/epilogue_vi.luau /path/to/runner/scripts/
+   cp scripts/epilogue_vi*.luau /path/to/runner/scripts/
    ```
 
 4. Start the game with the `run-with-vise.sh` that VISE's installer put next to your runner.
@@ -134,7 +137,7 @@ two ways, not both: delete the copied file from `user-scripts` first.
 ## Linux: Windows runners through Proton or Wine
 
 1. Install VISE's **Windows** bundle into your runner's folder, as described under [Windows](#windows).
-2. Copy `epilogue_vi.luau` into the `scripts` folder there.
+2. Copy `epilogue_vi.luau` and `epilogue_vi_tomas.luau` into the `scripts` folder there.
 3. Wine has to load VISE's `xinput1_4.dll`. For a game started from Steam, set these launch options:
 
    ```text
@@ -145,7 +148,7 @@ two ways, not both: delete the copied file from `user-scripts` first.
 
 ## Optional: the library
 
-Nothing more is needed. If you want **Extended Home Life**, the game's own, livelier routine for your partner at home, add the ready-made file for
+Nothing more is needed. If you want **Extended Home Life**, the game's own, livelier routine for your partner at home, all of **True Canon Endings**, or to start at your home after loading and switching character, add the ready-made file for
 your system. It is in the ZIP's `optional` folder.
 
 1. Close the game.
@@ -187,16 +190,16 @@ What happens next depends on your save:
 ## Updating
 
 1. Close the game.
-2. Replace `epilogue_vi.luau` with the new one.
+2. Replace `epilogue_vi.luau` and `epilogue_vi_tomas.luau` with the new ones. Before 0.5.5 there was no second file; put it beside the first.
 3. If you use the library, replace `epilogue_vi_home.asi` or `epilogue_vi_home.so` in the `plugins` folder too. Script and library belong together: use
    both from the same ZIP.
 4. Start the game and look at the version at the top of the mod's menu page.
 
 Your settings and savegames stay as they are. There's no need to switch the mod off first.
 
-Keep only **one** copy of the script in the folder: VISE runs every script it finds there, so two versions would run at the same time.
+Keep only **one** copy of each script in the folder: VISE runs every script it finds there, so two versions would run at the same time.
 
-**From a mod site such as Viper**, the file has the version in its name, for example `epilogue_vi-0.5.3.luau`. Rename it to
+**If you downloaded the single script**, it has the version in its name, for example `epilogue_vi-0.5.5.luau`. Rename it to
 `epilogue_vi.luau` when you put it in the folder. It then replaces the old version, and your switches stay as they were. If you
 keep the numbered name, delete the old file and check the switches on the mod's page: VISE keeps them under the file's
 name, so they start from their defaults.
@@ -204,7 +207,35 @@ name, so they start from their defaults.
 **On PengVIn**, update the package in the launcher's **Mods** page. If you copied the script and the library by hand, a VISE update can empty the `plugins`
 folder; copy the library again then.
 
-**From an older version to 0.5.3:** replace the library too, it belongs to the script. It comes ready-made in the ZIP. If you build your own, `talk.inc` is needed as well.
+**From an older version to 0.5.5:**
+
+- Replace the library too, it belongs to the script. It comes ready-made in the ZIP. If you build your own, `talk.inc` is needed as well.
+- **Load each savegame once and save it.** Saves from 0.5.3 or older have the home you picked written into them as open. After that, the homes in the save are
+  the story's own, and it is right even without the mod.
+
+### Updating from 0.5.3 or older: turning on the new features
+
+Nothing new switches itself on when you update: **True Canon Endings** and **Tomas** are off until you turn them on. The questions after the ending don't come
+again in a savegame where you have answered them, so use the mod's menu: **VISE Menu → Extensions & Custom Menus → Epilogue VI**.
+
+**True Canon Endings** (for finished stories only)
+
+1. Replace the [library](#optional-the-library) too, or add it: the option needs it for all of it. With only the script, just a part works.
+2. Load a savegame with a finished story and choose **Set your ending**. A spoiler warning comes first. Your answer switches **True Canon Endings** on.
+3. The switch counts for all your savegames: in every finished one the Penthouse is closed from then on, and left damaged on purpose. The ending itself is set for each savegame, so do step 2 in each.
+
+To undo it, turn **True Canon Endings** off in the menu: what it changed goes back. Only money paid for Key Lento stays spent.
+
+**Tomas** (experimental: only at Key Lento, only with Lucia, and only after you turn on his switch; expect glitchy animations until further work and patches are done)
+
+1. Put `epilogue_vi_tomas.luau` from the ZIP beside `epilogue_vi.luau`. PengVIn's package has it already.
+2. Turn on **Tomas at Key Lento (experimental)** in the menu, and **Feeding** if Lucia should be able to give him the bottle.
+3. Key Lento has to be rebuilt. If it isn't yet, pick it with **Choose your home**.
+4. Playing Lucia, stand at the crib and face it: **PICK UP**. Back at the crib: **LAY DOWN**.
+
+To undo it, turn his switch off.
+
+**The library:** replace the old file with the new one. Starting at your home after loading needs it. That Key Lento is whole when the picture comes needs only the script.
 
 ## Getting a save back to normal
 
@@ -213,7 +244,8 @@ safehouse mod, and before you use a story or savegame tool.
 
 1. **Load the save** you want back to normal.
 2. Set **Epilogue** to **Off** on the mod's page.
-3. Wait for the message *"Switched off: the last main missions are back on the map."*
+3. Wait for the message *"Switched off: the last main missions are back on the map. The game saves within a minute."* If you went back to the days after VCIA
+   Takedown, it says *"the story's next mission is back on the map"* instead.
 4. **Only if you went back to the days after VCIA Takedown:** walk a few steps. The mod asks where your story should stand
    now. Pick **At the ending, as before** to get the finale back, or **Here** to play the last missions again.
 5. **Give it a minute.** The mod asks the game for an autosave, and the game waits until its last one is a minute old. You can
@@ -229,7 +261,7 @@ undoes everything at once, along with what you played since.
 | What the mod changed | After switching off and saving |
 | --- | --- |
 | The last main missions | Back on the map and in the mission list |
-| Homes the mod opened | Closed again |
+| Homes the mod opened | Closed again. In saves written with 0.5.5 or newer they never were open |
 | Homes the story had open | Open again |
 | House icons on the map | As the story had them |
 | Key Lento and the motel | Look as the story left them |
@@ -238,6 +270,7 @@ undoes everything at once, along with what you played since.
 | Cars you left at your home | Your own cars are the game's, so they stay; after a load the game parks them as it always did. Street cars are no longer rebuilt. The mod's list stays in the save and does nothing without it |
 | Deeds of the homes you were given | **Stay** in the save as a note that you once owned them: the game refuses to delete them. The homes are closed all the same. Going back to the ending from the days after VCIA Takedown clears the deeds too |
 | Homes you bought in Homestead | Not touched. Homestead keeps them in a file of its own |
+| True Canon Endings | What it changed goes back, also when you switch only this option off. Your answer stays noted, and money paid for Key Lento stays spent |
 | Money paid for Key Lento | **Stays** spent |
 | Which home you had picked | Stays noted. Switch the epilogue on again and you live there again, without paying twice |
 | The way back to the days after VCIA Takedown | Your choice: back at the ending with your money, or on from there with the last missions still to play |
@@ -269,12 +302,45 @@ PengVIn to Windows was tested in the game this way. From Windows to PengVIn the 
 
 ## Removing the mod
 
-1. Get every save the epilogue ran in back to normal, as above.
-2. Close the game and delete `epilogue_vi.luau`, and `epilogue_vi_home.asi` or `epilogue_vi_home.so` if you added it.
+1. Get every save the epilogue ran in back to normal, as above, and save. Do this first: without the mod nothing can switch it off any more.
+2. Close the game.
+3. Delete the files below. **Always remove the library together with the scripts.** Without the script it still does one thing: the first save you load after
+   starting the game can begin at the home you had picked.
 
-**Already deleted it?** Your save should still load. In our test, the game put the finale back on offer by itself, but its
-entry in the mission list was not complete, and the homes stayed as they were. To put that right, install the mod again,
-switch **Epilogue** off, save, and then delete it.
+**If you copied the files by hand:**
+
+| File | Where | What it is |
+| --- | --- | --- |
+| `epilogue_vi.luau`, or `epilogue_vi-0.5.5.luau` if you kept the name of the single download | VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/user-scripts/` in your mods folder | The mod |
+| `epilogue_vi_tomas.luau` | The same folder | Tomas |
+| `epilogue_vi_home.asi` or `epilogue_vi_home.so` | VISE's `plugins` folder; on PengVIn `mods/vise/plugins/` | The library, if you added it |
+| `epilogue_vi_home.off` | Beside the library | Made by the library while the mod is switched off, so after step 1 it is there. It is empty |
+| `epilogue_vi.json` (or `epilogue_vi-0.5.5.json`) | `.data` inside VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/scripts/.data/` in your mods folder. Folders with a dot can be hidden | The mod's settings, kept by VISE. If you leave it and install the mod again one day, it starts with the old switches, so switched off |
+| Files that begin with `epilogue_vi_home` in `plugins/.vise-hot/`, if that folder is there | In VISE's `plugins` folder | Copies of the library made by VISE, which also clears them itself |
+
+On PengVIn, VISE also keeps working copies of the scripts in `.pengvin/data/vise/scripts/`. It clears them at the next start.
+
+**If you installed PengVIn's package:** remove it in the launcher's **Mods** page, or delete the folder `epilogue-vi` in your mods folder. The library and its
+`epilogue_vi_home.off` are in that folder. PengVIn keeps a few things of every mod; delete those of `epilogue-vi`, if they are there:
+
+| In your mods folder | What it is |
+| --- | --- |
+| `.pengvin/settings/epilogue-vi.toml` and `.pengvin/config/epilogue-vi.toml` | The switches on PengVIn's settings page |
+| `.pengvin/data/epilogue-vi/` | An empty folder |
+| `.pengvin/logs/epilogue-vi.log` | A log |
+| `.pengvin/data/vise/scripts/.data/epilogue_vi.json` | The mod's settings, kept by VISE |
+
+**What is not a file of its own:** the mod's notes inside your savegames (your home, the rebuilt Key Lento, the cars you left at home). They do nothing without
+the mod, and a save made with an earlier test build of 0.5.5 loaded fine without it. Old lines in `vise.log`, and one line with the name in PengVIn's list of mods,
+`.pengvin/state.toml`, do nothing either.
+
+After these steps no file of Epilogue VI is left in the game's folders.
+
+**Already deleted it?** Your save still loads, and the game puts the finale back on offer by itself.
+
+- **Saved with 0.5.5 or newer:** the homes in it are the story's own. In our test, with an earlier test build of 0.5.5, such a save had its homes, its missions and both characters as the game has them.
+- **Saved with 0.5.3 or older:** the homes stay as they were, and the finale's entry in the mission list may not be complete. To put that right, install the mod
+  again, switch **Epilogue** off, save, and then delete it.
 
 Switching the script off under **VISE Menu → Luau Scripts**, or deleting the file while the game runs, puts the loaded save
 back as well. Only the question from step 4 can't be asked then, so use the mod's own **Epilogue** switch if you went back to
@@ -289,6 +355,12 @@ the days after VCIA Takedown.
 | `vise.log` shows an error with `epilogue_vi` | Check that VISE is 1.2.0 or newer and the game is 1.0.2.1. If both are right, please open an issue with the log. |
 | The story is over, but nothing happens | Walk a few steps; the mod waits for that. If it still stays quiet after a minute, use **Start the epilogue now**. |
 | "This savegame has not reached the finale yet" | **Start the epilogue now** is only for finished stories. For free roam before that, use **Start after VCIA Takedown**. |
+| Tomas isn't there | He is experimental, and there only after you turn on **Tomas at Key Lento (experimental)**. Key Lento has to be rebuilt, and only Lucia can pick him up. Glitchy animations are to be expected until further work and patches are done. With **True Canon Endings** on he is there only where it fits your ending. |
+| Tomas sits low in Lucia's arm, passes through it or moves oddly | Known. He is experimental, and glitchy animations are to be expected until further work and patches are done. |
+| "Tomas comes with the full download (the ZIP), not with the single script file. Put its epilogue_vi_tomas.luau beside epilogue_vi.luau." | Copy `epilogue_vi_tomas.luau` from the ZIP's `scripts` folder into the folder where `epilogue_vi.luau` is. |
+| **Choose your home** only says "This is set when the mod is activated on your save." | The epilogue doesn't run on this save yet. Until it does, your homes are the story's. |
+| The mod asks something, but there is no list to pick from | The game's idle camera is running. Move a stick, and the list is there. |
+| With the list of **Set your ending** open, the D-pad also moves the mod's menu behind it | Close VISE Menu first, then answer. |
 | "Not during a mission" | Finish or leave the mission, then try again. |
 | Key Lento is still burned down | Choose it as your home first. It is put back when you come near, and only while the epilogue runs. |
 | "Your bank account does not hold that much" | The $75,000 come from the **bank**, not from the cash you carry. Pay some in, or switch on **Free Key Lento rebuild**. |
@@ -297,5 +369,9 @@ the days after VCIA Takedown.
 | Lucia has a list of times at Key Lento instead of the game's bed menu, or a white blanket | The game's menu needs the library: it isn't there, or it is older than the script. If it is there, go away from the house once and come back. |
 | They talk about the Penthouse at another home | Update to 0.5.3. If you use the library, it has to be from the same version as the script. |
 | You moved a save between Windows and PengVIn, and the mod asks its questions again | The mod's notes have another name there. See [Moving a save between Windows and Linux](#moving-a-save-between-windows-and-linux). |
+| The pause menu opens, but takes no presses | Restart the game, and update to 0.5.5 or newer: in older versions two messages of the mod could come up at the same moment, which can cause this. If it happens with 0.5.5, please open an issue and name your other mods. |
+| Key Lento is rebuilt, but still has a tarp on the roof | Update to 0.5.5 or newer. |
+| The Penthouse is not in the list of homes | **True Canon Endings** is on. The Penthouse stays closed and damaged then, on purpose. |
+| The other character starts at the Penthouse when you switch | That needs the library of 0.5.5 or newer. If you switch back after a short while, they are where you left them, as the game has it. |
 | Two house icons at Key Lento | Another mod handles the house too. See [Compatibility](COMPATIBILITY.md). |
 | The game doesn't go back to the days after VCIA Takedown | Walk a few steps; the game waits for that. If it still doesn't arrive after about three minutes, load the save you made before. |

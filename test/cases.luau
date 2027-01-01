@@ -1,5 +1,6 @@
 local W, bad = World, 0
 local function check(what, ok) if not ok then bad += 1 end print((if ok then "ok    " else "WRONG ") .. what) end
+W.config({ saves = true }) -- as with the library; without it: cases-saves.luau
 local VCIA, LAST = "0x614F35181DC93968" .. "0x44D18DD94E6196B4", "0x4D0E3FF1A1FCBC11" .. "0x468A8EEBA39C6198"
 local rob, preci = vise.joaat("rob_death"), vise.joaat("bil_preci")
 W.on[VCIA], W.flags[rob] = true, 0x141
@@ -14,7 +15,7 @@ W.seconds(2) W.bank = 80000 W.ask.on_select(1) W.seconds(1) check("not now: noth
 local function key_lento() W.home_action() W.seconds(3) W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.seconds(1) end
 W.bank = 10 key_lento() check("no money, no house", not W.homes[0x4FDF20E8] and W.bank == 10)
 W.bank = 80000 key_lento() check("Key Lento rebuilt and paid once", W.deeds[0x85E736E9] and W.homes[0x4FDF20E8] and W.bank == 5000)
-W.x, W.y = -2350, -5500 W.seconds(2) check("the house stands while near", W.places[vise.joaat("jasonsafehouseroof")] == 0xE4DF46D5)
+W.x, W.y = -2350, -5500 W.seconds(2) check("the house stands while near", W.places[vise.joaat("jasonsafehouseroof")] == 0xB8F96923)
 W.x = 0 W.seconds(2) check("and is left to the story away from it", next(W.places) == nil)
 for i, id in { 0x25DAB739, 0x33D5374F, 0x23901020, 0xE8E19F36 } do W.home_action() W.seconds(3) W.ask.on_select(i + 2) check("home " .. i + 1, W.homes[id]) end
 check("deeds of the Y Hotel and the Penthouse, once each", W.deeds[0x5C9C70E7] and W.deeds[0x01C675FB] and W.adds == 2)
@@ -81,7 +82,7 @@ W.config({ enabled = false }) W.seconds(3) check("switched off: our home, its ma
 W.gen, W.blob, W.ask, W.places, W.deeds = 15, nil, nil, {}, {} W.homes, W.on, W.flags = {}, { [VCIA] = true }, { [rob] = 0x141 } W.config({ enabled = true, early = true, free = true }) W.seconds(16)
 check("free: the row says so", string.find(W.ask.options[2], "free") ~= nil) W.ask.on_select(2) W.ask = nil W.seconds(1)
 check("rebuilt without paying or a second question", W.homes[0x4FDF20E8] and W.bank == 100000 and W.ask == nil and W.store.free == true)
-W.x, W.y = -2350, -5500 W.seconds(3) check("and it stands", W.places[roof] == 0xE4DF46D5) W.x, W.y = 0, 0 W.seconds(2)
+W.x, W.y = -2350, -5500 W.seconds(3) check("and it stands", W.places[roof] == 0xB8F96923) W.x, W.y = 0, 0 W.seconds(2)
 W.gen, W.blob, W.homes, W.bank = 16, nil, {}, 1000 W.on, W.flags = { [VCIA] = true }, { [rob] = 0x141 } W.config({ free = false }) W.seconds(16) check("off again: the price is back", string.find(W.ask.options[2], "75,000") ~= nil)
 W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(1) check("and too little money refuses", W.bank == 1000 and not W.homes[0x4FDF20E8])
 -- A way back that never arrives.
@@ -107,7 +108,7 @@ W.config({ enabled = false }) W.seconds(3) check("switched off: the story's home
 -- A question open while it is switched off, the bank that does not answer, notes that can't be read or written.
 W.gen, W.blob, W.ask, W.tags, W.homes = 174, nil, nil, {}, {} W.on, W.flags = { [VCIA] = true }, { [rob] = 0x141 } W.config({ early = true, free = false }) W.seconds(16) local open = W.ask
 W.config({ enabled = false }) W.seconds(2) check("switched off with a question open: it closes", open ~= nil and W.ask == nil and W.on[VCIA]) W.config({ enabled = true }) W.seconds(16)
-W.hints, W.busybank = {}, true W.home_action() W.seconds(3) W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(1) check("the bank does not answer: said so, nothing paid", not W.homes[0x4FDF20E8] and string.find(table.concat(W.hints), "does not answer") ~= nil) W.busybank = nil
+W.hints, W.busybank = {}, true W.home_action() W.seconds(3) W.ask.on_select(2) W.seconds(2) W.ask.on_select(2) W.ask = nil W.seconds(15) check("the bank does not answer: said so, nothing paid", not W.homes[0x4FDF20E8] and string.find(table.concat(W.hints), "does not answer") ~= nil) W.busybank = nil
 W.gen, W.blob, W.ask, W.on, W.flags = 175, nil, nil, { [VCIA] = true }, { [rob] = 0x141 } W.nowrite = true W.seconds(20) check("what can't be noted is not held", W.on[VCIA] and W.flags[rob] == 0x141) W.nowrite = nil
 W.gen, W.blob, W.notread = 176, "v1;on=1;asked=1;over=0;rebuilt=0;held.vcia=321", true W.seconds(10) check("notes that can't be read are left alone", string.find(W.blob, "held.vcia=321") ~= nil) W.notread = nil
 W.config({ early = false }) W.on, W.flags = {}, {}
@@ -399,6 +400,66 @@ do
     W.x, W.y = 0, 0 W.seconds(4) W.talk[0x1B0CEB4B] = true W.seconds(1) check("... far away: not touched", W.talk[0x1B0CEB4B] == true)
     W.x, W.y = -2350, -5530 W.config({ enabled = false }) W.seconds(4) W.talk[0x1B0CEB4B] = nil W.seconds(0.2) W.talk[0x1B0CEB4B] = true W.seconds(0.2) check("... switched off: not touched", W.talk[0x1B0CEB4B] == true)
     W.config({ enabled = true }) W.talk = {} W.x, W.y, W.z = 0, 0, 4 W.seconds(4)
+end
+do -- what the library is told for the phone texts: the picked home, wherever the player is, and whether the last missions are held
+    local function told() return W.sent["epilogue_vi:partner"] or {} end
+    local function start(blob: string?) W.ask, W.sent, W.blob = nil, {}, blob W.gen += 1 W.seconds(6) end
+    W.x, W.y, W.z = 0, 0, 4 W.config({ enabled = true, extended = true, early = false })
+    for _, key in { "keylento", "motel", "bayside", "hotel", "tower" } do
+        start("v1;on=1;asked=1;over=1;rebuilt=1;home=" .. key .. ";back=stay;held.last=321;open." .. key .. "=1")
+        check("texts: " .. key .. ", said also far from home", told().lives == key and told().held == true and told().talks == "")
+    end
+    W.config({ extended = false }) W.seconds(1.2) check("texts: Extended Home Life off, the title's own", told().lives == "" and told().held == false)
+    W.config({ extended = true }) W.seconds(1.2) check("texts: and on again", told().lives == "tower" and told().held == true)
+    W.config({ enabled = false }) W.seconds(1.2) check("texts: the epilogue off, the title's own", told().lives == "" and told().held == false)
+    W.config({ enabled = true })
+    start("v1;on=1;asked=1;over=1;rebuilt=0;back=stay;held.last=321") check("texts: no home picked yet", told().lives == "" and told().held == true)
+    start("v1;on=1;asked=1;over=1;rebuilt=0;home=motel;back=stay;open.motel=1") check("texts: nothing held, no reminder left out", told().lives == "motel" and told().held == false)
+    local blob, over = W.blob, W.tags[vise.joaat("FlowChapter5Complete")] W.tags = {} W.on = {}
+    start(nil) check("texts: a story without the epilogue", told().lives == "" and told().held == false)
+    W.tags[vise.joaat("FlowChapter5Complete")] = over start(blob)
+    W.sent = {} W.unload("reload") check("texts: the script goes, they are the title's at once", told().lives == "" and told().held == false)
+end
+do -- where the one switched to starts: the picked home, only while free play after the story runs, it is open and no mission is on
+    local function starts() return (W.sent["epilogue_vi:partner"] or {}).starts end
+    local function start(blob, homes) W.ask, W.sent, W.blob, W.homes = nil, {}, blob, {} for _, id in homes do W.homes[id] = true end W.gen += 1 W.seconds(6) end
+    W.x, W.y, W.z = 0, 0, 4 W.config({ enabled = true, extended = false, early = false, all = false })
+    for key, id in { keylento = 0x4FDF20E8, motel = 0x25DAB739, bayside = 0x33D5374F, hotel = 0x23901020, tower = 0xE8E19F36 } do
+        start("v1;on=1;asked=1;over=1;rebuilt=1;home=" .. key .. ";back=stay;held.last=321;open." .. key .. "=1", { id })
+        check("starts: " .. key .. ", also without Extended Home Life", starts() == key)
+    end
+    W.mission = true W.seconds(1.2) check("starts: a mission, the title's own place", starts() == "") W.mission = false W.seconds(1.2) check("starts: and after it", starts() ~= "")
+    W.config({ enabled = false }) W.seconds(1.2) check("starts: the epilogue off", starts() == "") W.config({ enabled = true })
+    start("v1;on=1;asked=1;over=1;rebuilt=1;back=stay;held.last=321", {}) check("starts: no home picked", starts() == "")
+    start("v1;on=1;asked=1;over=1;rebuilt=1;home=motel;back=going;open.motel=1", { 0x25DAB739 }) check("starts: on the way back", starts() == "")
+    W.config({ early = true }) start("v1;on=1;asked=1;over=0;rebuilt=1;home=motel;back=stay;held.last=321;held.vcia=321;open.motel=1", { 0x25DAB739 }) check("starts: the story is not over", starts() == "") W.config({ early = false })
+    start("v1;on=1;asked=1;over=1;rebuilt=1;home=motel;back=stay;held.last=321;open.motel=1", { 0x25DAB739 }) check("starts: motel", starts() == "motel")
+    W.sent = {} W.unload("reload") check("starts: the script goes", starts() == "") W.config({ extended = true })
+end
+-- Key Lento's roof: ours is the mended one, and nobody else's order is taken for ours or ours for theirs.
+do
+    local ROOF, FIXED, LEAKS, BURNT = vise.joaat("jasonsafehouseroof"), 0xB8F96923, 0xE4DF46D5, 0xC9599114
+    local BUILT, RUIN = "v1;on=1;asked=1;over=1;rebuilt=1;home=keylento;back=done;open.keylento=1", "v1;on=1;asked=1;over=1;rebuilt=0;home=motel;back=done;open.motel=1"
+    local gen, gaps = 900, 0
+    local function load(blob, places, x) gen += 1 W.gen, W.blob, W.ask, W.places, W.bank = gen, blob, nil, places, 100000 W.homes = { [0xE8E19F36] = true } W.x, W.y, W.z = x or 0, if x then -5500 else 0, 4 W.faded = false W.seconds(0.3) W.faded = true end
+    local function priced() W.ask = nil W.home_action() W.seconds(1.2) local a = W.ask W.ask = nil if a then a.on_cancel() end return a ~= nil and string.find(a.options[2], "75,000") ~= nil end
+    W.config({ enabled = true, early = false, free = false, all = false }) W.seconds(1) W.who, W.still = 0xD058819F, nil
+    for name, state in { fixed = FIXED, default = LEAKS } do
+        load(RUIN, { [ROOF] = state }) W.seconds(3) check("roof: another mod's, " .. name .. ": no price", not priced())
+        load(BUILT, { [ROOF] = state }) W.seconds(3) W.x, W.y = -2350, -5500 W.seconds(5) check("... near it nothing is ordered", W.places[ROOF] == state and W.places[vise.joaat("jasonsafehousekeys")] == nil)
+        W.x, W.y = 0, 0 W.seconds(3) check("... nor taken away", W.places[ROOF] == state)
+    end
+    load(RUIN, { [ROOF] = BURNT }) W.seconds(3) check("roof: the story's after Chapter 1: the price", priced())
+    load(BUILT, { [ROOF] = BURNT }, -2350) W.seconds(4) check("... rebuilt: mended", W.places[ROOF] == FIXED and string.find(W.blob, "mark.standing=1", 1, true) ~= nil)
+    local at_house = W.blob
+    load(at_house, {}, -2350) W.seconds(4) check("roof: saved in the house, the order not in the savegame: ordered again", W.places[ROOF] == FIXED)
+    load(at_house, { [ROOF] = FIXED }, -2350) W.seconds(4) check("... the order in it: ours", W.places[ROOF] == FIXED and not priced()) W.x, W.y = 0, 0 W.seconds(3) check("... and given back", W.places[ROOF] == nil and not string.find(W.blob, "mark.standing", 1, true))
+    load(at_house, { [ROOF] = LEAKS }, -2350) W.seconds(4) check("roof: from 0.5.3, leaking: mended", W.places[ROOF] == FIXED) W.x, W.y = 0, 0 W.seconds(3) check("... and given back", W.places[ROOF] == nil)
+    load(BUILT, {}, -2350) W.seconds(4) local held = W.places
+    gen += 1 W.gen, W.blob = gen, BUILT for _ = 1, 50 do W.seconds(0.1) if W.places[ROOF] ~= FIXED then gaps += 1 end end check("roof: the mark lost, another savegame loaded in the house: ours all the time, and marked again", held == W.places and gaps == 0 and string.find(W.blob, "mark.standing=1", 1, true) ~= nil)
+    gen += 1 W.gen, W.blob, W.ask = gen, RUIN, nil W.seconds(3) check("... one where it is not rebuilt: ours goes, and it has its price", W.places[ROOF] == nil and priced())
+    load(BUILT, {}, -2350) W.seconds(4) W.config({ enabled = false }) W.seconds(3) check("roof: switched off in the house: the story's", W.places[ROOF] == nil) W.config({ enabled = true }) W.seconds(16) check("... on again: mended, not paid again", W.places[ROOF] == FIXED and W.bank == 100000)
+    W.x, W.y = 0, 0 W.seconds(3)
 end
 check("no unknown calls to the end", next(W.unknown) == nil) for k in W.unknown do print(k) end
 print(if bad == 0 then "ALL OK" else bad .. " WRONG")

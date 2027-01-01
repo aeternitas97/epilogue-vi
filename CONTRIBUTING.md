@@ -36,12 +36,13 @@ Please keep story spoilers out of titles.
 ## Making the change
 
 1. Fork the repository and make a branch from `main`.
-2. Change `scripts/epilogue_vi.luau`, then copy it to `pengvin/scripts/`. Both have to be the same. The same goes for the files in `library` and
+2. Change `scripts/epilogue_vi.luau`, then copy it to `pengvin/scripts/`. Both have to be the same. For Tomas, change `pengvin/tomas/tomas.luau` and run `pengvin/tomas/join.sh`, then copy `epilogue_vi_tomas.luau` to `scripts/`. The same goes for the files in `library` and
    `pengvin/library`.
 3. Changed the library? [Its README](library/README.md) shows how to build it. Leave the ready-made files in `optional` as they are; they are
    built for each release.
 4. Try it in the game, on a **copy** of your save. Load, save, load again, and switch the epilogue off once.
-5. If you can, add a check to `test`. We run those before merging.
+5. If you can, add a check to `test`. We run those before merging. Tests for contributors: see [Testing](docs/TESTING.md). Some of the test files tell how the story ends; each says
+   so in its first line.
 6. Open the pull request and fill in the form. Not everything has to be tested; just say what you tried and what you didn't.
 
 Version numbers and the changelog are done at release.

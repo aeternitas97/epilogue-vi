@@ -4,7 +4,9 @@
 //
 // A plugin for VISE, in one file. Windows, Linux and the PengVIn package are all built from this file, so
 // it does the same everywhere. README.md next to it says how to build it.
-// It does nothing without scripts/epilogue_vi.luau, which tells it when to work.
+// scripts/epilogue_vi.luau tells it when to work. Without that script it does one thing all the same: the first game loaded after the
+// start still begins at the home that a savegame's note names, as the note is all there is to go by. So both are removed together.
+// It writes one file, epilogue_vi_home.off, empty and in its own folder, as long as the mod is switched off (namespace mark).
 //
 // What it changes, only while you live in one of these homes, and puts back afterwards:
 // - The game's record of each home's script says in which chapter it may start. It is given the
@@ -17,13 +19,26 @@
 //   prompt's place in the game's data was found by Keys to the Keys (fb6cujo).
 // And when the script makes a second bed cover for Lucia to move, it gets the look of the house's own.
 //
-// Eight of the game's calls it answers first, through VISE, and passes on whatever isn't about this:
+// Twenty-one of the game's calls it answers first, through VISE, and passes on whatever isn't about this:
 // - While a savegame loads: where the player may wake up at one of the story's homes that is not theirs.
 //   The answer is "nowhere", so the script can bring them home. That the game asks this way was learnt
 //   from Load Where Saved (utachiwana); if that mod is there, it keeps the call.
 // - Six for a conversation at home, from making it to stopping it: one that belongs to another home or to
 //   the last missions is exchanged for everyday talk.
 // - Where a movement takes place: for Lucia's own movements in the scene of Key Lento's bed.
+// - Whether a chapter is on: only for the script that chooses the phone texts of the two, and only where it does.
+//   It hears of the picked home, so they don't write from the Penthouse.
+// - A phone text's data: for a few reminders of what this mod keeps off the map. They are not delivered.
+//   How to tell which script calls, and from where, was learnt from Do Not Disturb.
+// - Who holds a person: only where the game picks the place for the character you switch to. Whoever was put away is
+//   put into the picked home there and called held, so the game starts them where they stand.
+// - Two for the savegame: the list of homes is written as the story has it, so a savegame is right without this mod.
+//   Only the copy that is written is changed, not the game.
+// - Two for where a loaded game starts: a savegame made at a home that is not theirs any more begins in the picked
+//   one. The place is changed only while the game takes it over, and once more in what its script is handed, never in
+//   the savegame.
+// - Six only for the option "True Canon Endings", taken once it is switched on. They are listed where the option begins,
+//   below the SPOILERS mark.
 // Every place is found by what stands there. If it isn't exactly as expected, nothing is written.
 
 #include "vise.h"
@@ -36,6 +51,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <optional>
@@ -50,8 +66,12 @@
 #    define WIN32_LEAN_AND_MEAN
 #    define NOMINMAX
 #    include <windows.h>
+#    include <intrin.h>
 #else
+#    include <asm/prctl.h>
+#    include <dlfcn.h>
 #    include <fcntl.h>
+#    include <sys/syscall.h>
 #    include <unistd.h>
 #endif
 
@@ -68,6 +88,82 @@ void say(const std::string& text)
     const std::string line = "epilogue_vi: library: " + text;
     host->log(host->ctx, VISE_LOG_INFO, {line.data(), line.size()});
 }
+
+// ---- the mod's switch, kept for the next start of the game. The first savegame is read before the script has spoken. So a small file
+// beside this library says that the mod was switched off when the script last spoke; no file: it was on. Nothing is in it.
+
+namespace mark {
+#ifdef _WIN32
+using Path = std::wstring;
+constexpr const wchar_t *NAME = L"epilogue_vi_home.off", *COPIES = L".vise-hot";
+Path folder()
+{
+    HMODULE self = nullptr;
+    std::wstring file(4096, L'\0');
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<const wchar_t*>(&folder), &self))
+        return {};
+    const DWORD length = GetModuleFileNameW(self, file.data(), static_cast<DWORD>(file.size()));
+    const auto cut = file.substr(0, length).find_last_of(L"\\/");
+    return length == 0 || length >= file.size() || cut == Path::npos ? Path{} : file.substr(0, cut);
+}
+bool is_there(const Path& file) { return GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool make(const Path& file)
+{
+    const HANDLE made = CreateFileW(file.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    return made != INVALID_HANDLE_VALUE && CloseHandle(made);
+}
+bool take_away(const Path& file) { return DeleteFileW(file.c_str()) != 0; }
+#else
+using Path = std::string;
+constexpr const char *NAME = "epilogue_vi_home.off", *COPIES = ".vise-hot";
+Path folder()
+{
+    Dl_info info{};
+    if (!dladdr(reinterpret_cast<const void*>(&folder), &info) || !info.dli_fname)
+        return {};
+    const Path file = info.dli_fname; // PengVIn loads a copy beside the library, which is gone again by now: only its folder counts
+    const auto cut = file.rfind('/');
+    char whole[4096 + 1];
+    return realpath(cut == Path::npos ? "." : file.substr(0, cut + 1).c_str(), whole) ? Path(whole) : Path{};
+}
+bool is_there(const Path& file) { return access(file.c_str(), F_OK) == 0; }
+bool make(const Path& file)
+{
+    const int made = open(file.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0644);
+    return made >= 0 && close(made) == 0;
+}
+bool take_away(const Path& file) { return unlink(file.c_str()) == 0; }
+#endif
+
+Path file; // empty: its place is not known, nothing is kept
+bool off = false;
+
+// At the library's start, before any savegame. True: the mod was switched off.
+bool start()
+{
+    file = folder(), off = false;
+    if (file.empty())
+        return false;
+    // VISE can load a copy from a folder of its own inside the library's, which it clears.
+    if (const auto cut = file.find_last_of(Path(1, '/') + Path(1, '\\')); cut != Path::npos && file.substr(cut + 1) == COPIES)
+        file.resize(cut);
+    file += Path(1, '/') + NAME;
+    off = is_there(file);
+    if (off)
+        say("the mod was switched off when the game was last played: a loaded game starts where the title says");
+    return off;
+}
+
+// What the script says, each second. Written only when it is another than before.
+void keep(bool now)
+{
+    if (file.empty() || now == off)
+        return;
+    off = now;
+    if (!(now ? make(file) : take_away(file)) && is_there(file) != now)
+        say("the switch could not be kept for the next start of the game");
+}
+} // namespace mark
 
 // ---- memory: read and written through the system, which answers "no" where a plain access would crash
 
@@ -509,6 +605,15 @@ const std::uint64_t number = reinterpret_cast<std::uint64_t>(&other_library);
 namespace talk {
 void hear(std::string_view words);
 }
+namespace texts {
+void hear(std::string_view words);
+}
+namespace start {
+void hear(std::string_view words);
+}
+namespace canon {
+void hear(std::string_view words);
+}
 namespace bed {
 void search();
 void exchange();
@@ -520,6 +625,9 @@ void VISE_CALL on_partner(void*, vise_str_view_t, vise_str_view_t payload)
     script_says = text.find("\"on\":true") != std::string_view::npos;
     bed_says = text.find("\"bed\":true") != std::string_view::npos;
     talk::hear(text);
+    texts::hear(text);
+    start::hear(text);
+    canon::hear(text);
     if (heard > 5) // the script is new here: it hears of this one at once, and its homes are seen to at once
         told = looked = 1e9;
     heard = 0;
@@ -541,6 +649,11 @@ void VISE_CALL on_config(void*, vise_str_view_t, vise_str_view_t payload)
     }
 }
 
+namespace start_place {
+bool want_note();
+std::uint64_t load_now();
+}
+
 void run()
 {
     std::array<Work, HOMES.size()> work;
@@ -550,13 +663,27 @@ void run()
         bed::exchange();
         for (std::size_t i = 0; i < work.size(); ++i)
             work[i].step(i);
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        for (int i = 0; i < 25 && !stopping; ++i) { // half a second; in between VISE is asked for the note, until it has been
+            start_place::want_note();
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
     }
     for (std::size_t i = 0; i < work.size(); ++i)
         work[i].back(HOMES[i]);
 }
 
 vise_str_view_t text(const char* s) { return {s, std::strlen(s)}; }
+
+// Whether the game's version is the one this was made for. Its name may have more words, but no longer number.
+bool made_for(std::string_view build)
+{
+    constexpr std::string_view OURS = "1.0.2.1";
+    const auto part = [&](std::size_t at) { return at < build.size() && ((build[at] >= '0' && build[at] <= '9') || build[at] == '.'); };
+    for (auto at = build.find(OURS); at != std::string_view::npos; at = build.find(OURS, at + 1))
+        if ((at == 0 || !part(at - 1)) && !part(at + OURS.size()))
+            return true;
+    return false;
+}
 
 #ifdef _WIN32
 #    define GAMES_OWN
@@ -574,10 +701,10 @@ using Native = void(GAMES_OWN*)(Call*);
 
 // One of the title's own functions, answered by us first. Whoever cannot have it leaves the work to the script.
 template <std::size_t N>
-bool take_call(const std::string& what, Address place, const std::uint8_t (&starts)[N], void* ours, void** games)
+bool take_call(const std::string& what, Address place, const std::uint8_t (&starts)[N], void* ours, void** games, const char* without = "the script does it alone") // without: nullptr: nothing is said if it can't be had
 {
     if (host->abi_minor < 6 || !host->register_hook)
-        return say(what + ": this VISE has no hooks, the script does it alone"), false;
+        return without ? say(what + ": this VISE has no hooks, " + without) : void(), false;
     vise_hook_desc_v1 hook{};
     hook.size = sizeof hook;
     hook.target_rva = place;
@@ -587,9 +714,11 @@ bool take_call(const std::string& what, Address place, const std::uint8_t (&star
     hook.expected_len = N;
     vise_handle_t handle{};
     const auto s = host->register_hook(host->ctx, &hook, &handle);
-    say(what + (s == VISE_OK ? ": ready"
-                : s == VISE_ERR_ALREADY_REGISTERED ? ": another mod has this call, the script does it alone"
-                                                  : ": not possible (" + std::to_string(s) + "), the script does it alone"));
+    const std::string rest = without ? without : "";
+    if (s == VISE_OK || without)
+        say(what + (s == VISE_OK ? ": ready"
+                    : s == VISE_ERR_ALREADY_REGISTERED ? ": another mod has this call, " + rest
+                                                      : ": not possible (" + std::to_string(s) + "), " + rest));
     return s == VISE_OK;
 }
 
@@ -686,6 +815,147 @@ void frame()
 }
 
 } // namespace wake
+
+// ---- the savegame: the homes as the story has them
+
+namespace saves {
+
+// For every save, by hand, asleep or by itself, the game makes a copy of its list of homes, and only the copy is written
+// (the first call, given the copy's block). There, and only there, the homes this mod closed or opened are put back as
+// the story has them, so a savegame is right however the mod is taken out. The game itself goes on with the picked home.
+// The second call is the way back, as a savegame is loaded: what is noted here belongs to the one before.
+constexpr Address COLLECT = 0x2886960, APPLY = 0x2886AE0;
+constexpr std::uint8_t COLLECT_STARTS[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x48, 0x48, 0x8B, 0x35, 0xBB, 0xCE, 0x25, 0x08};
+constexpr std::uint8_t APPLY_STARTS[]{0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x28};
+constexpr std::array<std::uint32_t, 5> ESTATES{0x4FDF20E8, 0x25DAB739, 0x33D5374F, 0x23901020, 0xE8E19F36}; // in the order of wake::MIDDLES
+constexpr std::uint8_t HOME = 1; // the kind of an entry; the others are garages and the like
+constexpr std::size_t GROUP = 0x90, SLOTS = 16, SLOT = 8;
+
+using Block = std::uint64_t(GAMES_OWN*)(void*);
+Block games_collect = nullptr, games_apply = nullptr;
+bool ready = false;                      // both calls are ours
+std::atomic<std::uint32_t> notes{0};     // bits 0 to 4: written as open; 8 to 12: written as closed. One number, so nobody sees half of it
+std::atomic<std::uint32_t> put_right{0}; // entries changed so far
+
+// Both may run on the game's own worker threads: nothing here logs, and VISE is asked for no more than the load's number.
+GAMES_OWN std::uint64_t collect(void* block)
+{
+    const std::uint64_t result = games_collect(block);
+    const std::uint32_t now = notes;
+    if (now == 0 || !block)
+        return result;
+    std::uint32_t groups;
+    std::uint8_t* at;
+    std::memcpy(&groups, static_cast<const std::uint8_t*>(block) + 8, sizeof groups);
+    std::memcpy(&at, static_cast<const std::uint8_t*>(block) + 0x10, sizeof at);
+    if (!at || groups > 0x1000)
+        return result;
+    std::uint32_t changed = 0;
+    for (std::uint8_t *group = at, *end = at + groups * GROUP; group != end; group += GROUP)
+        for (std::size_t i = 0; i < SLOTS; ++i) {
+            std::uint8_t* const one = group + SLOTS + i * SLOT;
+            if ((group[i] & 0x80) || one[5] != HOME)
+                continue;
+            std::uint32_t estate;
+            std::memcpy(&estate, one, sizeof estate);
+            for (std::size_t home = 0; home < ESTATES.size(); ++home) {
+                if (estate != ESTATES[home])
+                    continue;
+                const std::uint8_t want = (now >> home & 1) ? one[4] | 1 : (now >> (8 + home) & 1) ? one[4] & 0xFE : one[4];
+                changed += want != one[4], one[4] = want;
+            }
+        }
+    put_right += changed;
+    return result;
+}
+// The homes that are open in the savegame that was read, by their place in ESTATES, before this mod changes any.
+constexpr unsigned KNOWN = 1u << 31;
+std::atomic<unsigned> story{0};
+std::atomic<std::uint64_t> story_load{0}; // and the load it was read in, by VISE's count; 0: not known
+unsigned open_in(const void* block)
+{
+    std::uint32_t groups = 0;
+    const std::uint8_t* at = nullptr;
+    if (!block)
+        return 0;
+    std::memcpy(&groups, static_cast<const std::uint8_t*>(block) + 8, sizeof groups);
+    std::memcpy(&at, static_cast<const std::uint8_t*>(block) + 0x10, sizeof at);
+    if (!at || groups > 0x1000)
+        return 0;
+    unsigned open = KNOWN;
+    for (const std::uint8_t *group = at, *end = at + groups * GROUP; group != end; group += GROUP)
+        for (std::size_t i = 0; i < SLOTS; ++i) {
+            const std::uint8_t* const one = group + SLOTS + i * SLOT;
+            std::uint32_t estate;
+            std::memcpy(&estate, one, sizeof estate);
+            for (std::size_t home = 0; home < ESTATES.size(); ++home)
+                if (!(group[i] & 0x80) && one[5] == HOME && estate == ESTATES[home] && (one[4] & 1))
+                    open |= 1u << home;
+        }
+    return open;
+}
+
+GAMES_OWN std::uint64_t apply(void* block)
+{
+    story_load = 0, story = open_in(block), story_load = start_place::load_now();
+    const std::uint64_t result = games_apply(block);
+    notes = 0; // the script says anew what this savegame needs
+    return result;
+}
+
+std::atomic<bool> playing{false}; // the script has spoken since a start place was decided: that load is over
+std::atomic<bool> start_place_off{false}; // the mod is switched off, by the script or, before it has spoken, by namespace mark: for namespace start_place
+bool asked = false; // the script waits to hear whether this is done here
+double told = 1e9, silent = 1e9;
+
+// Whether another one of these libraries rests or works doesn't matter here: the one that has the two calls does it.
+void VISE_CALL on_saves(void*, vise_str_view_t, vise_str_view_t payload)
+{
+    playing = true;
+    const std::string_view words(payload.data ? payload.data : "", payload.len);
+    start_place_off = words.find("\"enabled\":false") != std::string_view::npos; // the start place has calls of its own: also when these here were refused
+    mark::keep(start_place_off);
+    if (!ready)
+        return;
+    asked = asked || silent > 5; // it is new here, or was loaded again
+    silent = 0;
+    const std::uint32_t now = wake::homes_in(words, "\"on\":\"") | wake::homes_in(words, "\"off\":\"") << 8;
+    static std::uint32_t said = 0;
+    if (now != said && now != 0) {
+        std::string open, closed;
+        for (std::size_t i = 0; i < ESTATES.size(); ++i) {
+            if (now >> i & 1)
+                open += std::string(" ") + wake::MIDDLES[i].key;
+            if (now >> (8 + i) & 1)
+                closed += std::string(" ") + wake::MIDDLES[i].key;
+        }
+        say("savegame: written as the story has them, open:" + (open.empty() ? " none" : open) + ", closed:" + (closed.empty() ? " none" : closed));
+    }
+    said = now, notes = now;
+}
+
+void start()
+{
+    const char* without = "the story's homes stay open";
+    ready = take_call("savegame, writing", COLLECT, COLLECT_STARTS, reinterpret_cast<void*>(collect), reinterpret_cast<void**>(&games_collect), without)
+         && take_call("savegame, reading", APPLY, APPLY_STARTS, reinterpret_cast<void*>(apply), reinterpret_cast<void**>(&games_apply), without);
+}
+
+void frame(double seconds)
+{
+    told += seconds, silent += seconds;
+    if (!ready)
+        return;
+    if (asked || told >= 3) {
+        asked = false, told = 0;
+        const std::string_view name = "epilogue_vi:config", words = "{\"saves\":true}";
+        host->emit_event(host->ctx, {name.data(), name.size()}, {words.data(), words.size()}, VISE_EVENT_EMIT_EXCLUDE_SELF);
+    }
+    if (const std::uint32_t now = put_right.exchange(0))
+        say("savegame: " + std::to_string(now) + (now == 1 ? " home" : " homes") + " written as the story has them");
+}
+
+} // namespace saves
 
 // ---- Key Lento's bed: the game's own REST there asks for Jason; while Lucia is played, for her
 
@@ -793,9 +1063,12 @@ void find_record()
     }
 }
 
-// Has the record ask for the one it should. False: it is not where it was.
+// Has the record ask for the one it should. False: it is not where it was. The worker and the script thread both come here,
+// the second when the player has just changed: one after the other, or the first could write what is no longer wanted.
+std::mutex one_at_a_time;
 bool set_record()
 {
+    const std::lock_guard hold(one_at_a_time);
     std::uint32_t is = 0;
     const std::uint32_t want = hers ? LUCIA : JASON;
     const Address who = record ? who_in_record(record) : 0;
@@ -803,9 +1076,9 @@ bool set_record()
         for_her = false;
         return false;
     }
-    static std::atomic<bool> ours{false}; // only what this library changed is put back
+    static bool ours = false; // only what this library changed is put back
     if (is != want && (hers || ours) && write(who, &want, sizeof want))
-        is = want, ours = hers.load(), say(std::string("the bed at Key Lento is made for ") + (want == LUCIA ? "Lucia" : "Jason"));
+        is = want, ours = want == LUCIA, say(std::string("the bed at Key Lento is made for ") + (want == LUCIA ? "Lucia" : "Jason"));
     for_her = is == LUCIA;
     return true;
 }
@@ -1255,6 +1528,1062 @@ void frame(double seconds, bool heeded)
 
 } // namespace talk
 
+// ---- the phone texts of the two. One script of the title chooses them, and goes by the chapter of the story: more than
+// ---- one can still be on after the ending, so they write from the Penthouse or the Y Hotel, wherever they live. Where that script asks for a chapter to
+// ---- choose a text, and only there, it hears of the home that was picked; it then takes that home's own texts, in its
+// ---- own rhythm. Nothing is written into the game. And a few reminders of an appointment that this mod keeps off the
+// ---- map are not delivered. How to tell the script and the place in its code that call a native is from Do Not Disturb.
+
+namespace texts {
+
+constexpr Address IS_ACTIVE = 0x3CCF7C0, MESSAGE_DATA = 0x3CD34F0; // the two natives, both begin the same
+constexpr std::uint8_t STARTS[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr std::uint32_t CHOOSES = 0x0E8E47D1, DELIVERS = 0x08D17348; // the scripts
+
+// Places in the code of the script that chooses. Its check of one rule serves much more than texts, such as what is on
+// offer at home; so the functions that called it are looked at, too. A rule of rules has the check call itself.
+constexpr Address RULE = 0x42C8D7;                           // where it asks for a chapter
+// Once none fits it asks for each home's chapter (0x387131 to 0x38718B): with any of them it takes a goodnight for any
+// home, without one it sends an empty text. So that is left to the title: this is where Key Lento's come from.
+constexpr Address ALL_OF = 0x42D427, ANY_OF = 0x42D464, NOT = 0x42D494; // the check, called by itself
+constexpr Address TEXT_FITS = 0x38658A;                      // called by: does this text fit?
+constexpr Address GOODNIGHT = 0x38708F;                      // called by: which goodnight?
+constexpr Address FIRST_SENDER = 0x386BD5, SECOND_SENDER = 0x386C13, EVERYDAY = 0x386D91; // called by: who sends it?, by: which everyday text?
+constexpr Address DELIVERY = 0x6E5832;                       // in the other script: the first step of delivering one
+
+constexpr std::uint32_t MOTEL_TOO = 0x0F5867BB, KEY_LENTO_OVER = 0xB09393B7;
+constexpr std::array<std::uint32_t, 7> ABOUT{CHAPTERS[0], CHAPTERS[1], CHAPTERS[2], CHAPTERS[3], CHAPTERS[4], MOTEL_TOO, KEY_LENTO_OVER};
+// Not delivered while the last missions are held. More can be added here.
+constexpr std::array<std::uint32_t, 4> REMINDERS{0x22BB89A0, 0xA13BF71F, 0xBBBDE049, 0xDB3B9F44};
+
+Native games_active = nullptr, games_data = nullptr;
+std::uint32_t tls_index = ~std::uint32_t{0};
+bool tried = false;
+std::atomic<int> home{-1};         // the picked one, by its place in wake::MIDDLES; -1: every answer is the title's
+std::atomic<bool> held_back{false}; // the last missions are off the map
+
+// The first time each answer is given is told, outside of the title's call: three bits for each home, one for all.
+enum Told : unsigned { NOT_ANOTHER = 1, OWN_CHAPTER = 2, NOT_OVER = 4, REMINDER = 1u << 31 };
+std::atomic<unsigned> given{0};
+
+// ---- who calls
+
+struct Frame { // of a script's function: where it is, or where it goes on once what it called is done
+    Address at, program, rest[5];
+};
+static_assert(sizeof(Frame) == 0x38);
+constexpr std::size_t MOST = 16;
+
+struct Calls {
+    std::uint32_t script = 0;
+    std::size_t count = 0;            // 0: could not be read
+    std::array<Address, MOST> places; // by their place in the script's code, the innermost first
+    Address values = 0;               // what the innermost function was given and keeps, 8 bytes each
+};
+
+Address thread_memory()
+{
+#ifdef _WIN32
+    return __readgsqword(0x58);
+#else
+    // Asked from the system: a thread that isn't the title's has none.
+    unsigned long block = 0;
+    Address array = 0;
+    return syscall(SYS_arch_prctl, ARCH_GET_GS, &block) == 0 && read(block + 0x58, &array, sizeof array) ? array : 0;
+#endif
+}
+
+// What runs on this thread now, up to where another script or the last known caller begins.
+Calls calls()
+{
+    constexpr Address THREAD = 0x1478, FRAMES = 0x40, PROGRAM_NAME = 0x10, PROGRAM_CODE = 0xE8;
+    struct {
+        Address code, unused;
+        std::uint32_t size;
+    } program{};
+    Calls all;
+    Address block = 0, thread = 0, frames[2]{}; // the outermost and the innermost
+    const Address array = tls_index <= 0xFFFF ? thread_memory() : 0;
+    if (!array || !read(array + 8 * Address{tls_index}, &block, sizeof block) || !read(block + THREAD, &thread, sizeof thread) ||
+        !read(thread + FRAMES, frames, sizeof frames) || frames[1] < frames[0] || (frames[1] - frames[0]) % sizeof(Frame) != 0)
+        return all;
+    const auto count = static_cast<std::size_t>(std::min<Address>((frames[1] - frames[0]) / sizeof(Frame) + 1, MOST));
+    std::array<Frame, MOST> frame;
+    if (!read(frames[1] - (count - 1) * sizeof(Frame), frame.data(), count * sizeof(Frame)))
+        return all;
+    const Address runs = frame[count - 1].program;
+    all.values = frame[count - 1].rest[0];
+    if (!read(runs + PROGRAM_NAME, &all.script, sizeof all.script) || !read(runs + PROGRAM_CODE, &program, sizeof program))
+        return all;
+    for (std::size_t i = count; i-- > 0 && frame[i].program == runs && frame[i].at - program.code < program.size;)
+        all.places[all.count++] = frame[i].at - program.code;
+    return all;
+}
+
+enum class For { Other, Text, TextUnlessSo };
+
+// What the script that chooses wants to know the chapter for.
+For what_for(const Calls& c)
+{
+    if (c.script != CHOOSES || c.count == 0 || c.places[0] != RULE)
+        return For::Other;
+    const auto is = [&](std::size_t i, Address place) { return i < c.count && c.places[i] == place; };
+    std::size_t i = 1;
+    bool unless = false;
+    for (; is(i, ALL_OF) || is(i, ANY_OF) || is(i, NOT); ++i)
+        unless ^= is(i, NOT);
+    const bool text = is(i, TEXT_FITS) && (is(i + 1, GOODNIGHT) || ((is(i + 1, FIRST_SENDER) || is(i + 1, SECOND_SENDER)) && is(i + 2, EVERYDAY)));
+    return !text ? For::Other : unless ? For::TextUnlessSo : For::Text;
+}
+
+// ---- the answers
+
+struct Other {
+    bool active;
+    Told told;
+};
+
+// What is said of this chapter with that home; nothing: as the title has it. The homes stand in the order of their
+// chapters: the picked one's is on, no other is.
+static_assert(wake::MIDDLES.size() == CHAPTERS.size());
+std::optional<Other> other(std::uint32_t chapter, std::size_t at)
+{
+    constexpr std::size_t KEY_LENTO = 0, MOTEL = 1;
+    if (chapter == KEY_LENTO_OVER)
+        return at == KEY_LENTO ? std::optional(Other{false, NOT_OVER}) : std::nullopt;
+    if (chapter == MOTEL_TOO)
+        return at == MOTEL ? std::optional(Other{true, OWN_CHAPTER}) : std::nullopt;
+    // Key Lento's own texts are about the first days there, so it gets those that fit any home.
+    if (at != KEY_LENTO && chapter == CHAPTERS[at])
+        return Other{true, OWN_CHAPTER};
+    return Other{false, NOT_ANOTHER};
+}
+
+// Very many scripts ask this all the time: whom it is not about is let through before anything else is looked at.
+GAMES_OWN void is_active(Call* call)
+{
+    const int at = home;
+    if (at < 0 || !call || !call->args || !call->result || call->count < 1)
+        return games_active(call);
+    const auto chapter = static_cast<std::uint32_t>(call->args[0]); // now: the answer may be put in its place
+    if (std::find(ABOUT.begin(), ABOUT.end(), chapter) == ABOUT.end())
+        return games_active(call);
+    const auto ours = other(chapter, static_cast<std::size_t>(at));
+    games_active(call);
+    if (!ours || ((call->result[0] & 0xFF) != 0) == ours->active)
+        return;
+    const For why = what_for(calls());
+    // Key Lento's story is not over, but no text about the town being far away is wanted either.
+    if (why == For::Other || (why == For::TextUnlessSo && chapter == KEY_LENTO_OVER))
+        return;
+    call->result[0] = ours->active;
+    given |= unsigned{ours->told} << 3 * at;
+}
+
+// The title delivers a text in one place. It asks for its data first, and leaves it at that when there is none.
+GAMES_OWN void message(Call* call)
+{
+    std::array<std::uint64_t, 2> args{};
+    if (!call || !call->args || call->count != static_cast<std::int32_t>(args.size()))
+        return games_data(call);
+    std::copy_n(call->args, args.size(), args.begin());
+    const auto text = static_cast<std::uint32_t>(args[0]);
+    const bool reminder = held_back && std::find(REMINDERS.begin(), REMINDERS.end(), text) != REMINDERS.end();
+    if (!reminder)
+        return games_data(call);
+    const Calls c = calls();
+    if (c.script != DELIVERS || c.count == 0 || c.places[0] != DELIVERY)
+        return games_data(call);
+    args[0] = 0; // no text has this number, so the title itself says that there is none
+    Call none{args.data(), call->result, call->count, call->reserved};
+    games_data(&none);
+    given |= REMINDER;
+}
+
+// ---- when
+
+// Whether calls() can work: it needs the number of the title's own thread memory, from its program header.
+bool can_tell()
+{
+    if (tls_index <= 0xFFFF)
+        return true;
+    std::uint32_t header = 0, directory = 0;
+    Address index_at = 0;
+    if (read(game + 0x3C, &header, sizeof header) && read(game + header + 24 + 112 + 9 * 8, &directory, sizeof directory) && directory &&
+        read(game + directory + 16, &index_at, sizeof index_at) && read(index_at, &tls_index, sizeof tls_index) && tls_index <= 0xFFFF)
+        return true;
+    tls_index = ~std::uint32_t{0};
+    return false;
+}
+
+void take()
+{
+    if (std::exchange(tried, true) || !game)
+        return;
+    if (!can_tell())
+        return say("texts at home: the title's scripts can't be told apart, its texts stay as they are");
+    constexpr const char* WITHOUT = "the texts stay as the title has them";
+    take_call("texts at home 1", IS_ACTIVE, STARTS, reinterpret_cast<void*>(is_active), reinterpret_cast<void**>(&games_active), WITHOUT);
+    take_call("texts at home 2", MESSAGE_DATA, STARTS, reinterpret_cast<void*>(message), reinterpret_cast<void**>(&games_data), WITHOUT);
+}
+
+void rest() { home = -1, held_back = false; }
+
+// {"lives":"motel","held":true}: the picked home ("" when the epilogue is off), wherever the player is, and whether the
+// last missions are off the map. Said by the script once a second.
+void hear(std::string_view words)
+{
+    if (other_library)
+        return rest();
+    int picked = -1;
+    for (std::size_t i = 0; i < wake::MIDDLES.size(); ++i)
+        if (words.find(std::string("\"lives\":\"") + wake::MIDDLES[i].key + "\"") != std::string_view::npos)
+            picked = static_cast<int>(i);
+    const bool held = words.find("\"held\":true") != std::string_view::npos;
+    if (picked >= 0 || held)
+        take();
+    home = picked, held_back = held;
+}
+
+// On the script thread, every frame.
+void frame(bool heeded)
+{
+    if (!heeded)
+        rest();
+    static unsigned told = 0;
+    if (const unsigned now = given & ~told) {
+        told |= now;
+        constexpr std::array<const char*, wake::MIDDLES.size()> NAMES{"Key Lento", "the Starlet Motel", "Bayside", "the Y Hotel", "the Penthouse"};
+        for (std::size_t i = 0; i < NAMES.size(); ++i) {
+            const unsigned here = now >> 3 * i;
+            if (here & NOT_ANOTHER)
+                say(std::string("texts at home: ") + NAMES[i] + ", and no other home");
+            if (here & OWN_CHAPTER)
+                say(std::string("texts at home: the chapter of ") + NAMES[i] + " counts as the present one");
+            if (here & NOT_OVER)
+                say(std::string("texts at home: ") + NAMES[i] + " is not their old home");
+        }
+        if (now & REMINDER)
+            say("texts at home: a reminder of what is off the map is left out");
+    }
+}
+
+} // namespace texts
+
+// ---- where the other one starts after the wheel. One function of the title's script picks the place. If somebody holds
+// ---- them, it starts them where they stand; if not, it goes by the story, which means the Penthouse after the ending.
+// ---- So at that one question the answer is "held", as a home holds them, and in the same moment they are put into the
+// ---- picked home. The title does the rest its own way. Nothing of this is kept in the savegame but the place the title
+// ---- itself notes for whoever is put away.
+
+namespace start {
+
+constexpr Address HELD_BY = 0x4BCB870; // _GET_OWNING_THREAD_OF_PERSCHAR
+constexpr std::uint8_t STARTS[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x38, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr Address ASKS = 0x42D7D4; // in the script that chooses: the question
+constexpr Address WAY = 0x444EFC;  // the place it is come from when a face on the wheel was picked; seen in the game
+constexpr std::uint32_t JASON = 0x072B3FF4, LUCIA = 0xD058819F;
+constexpr std::uint64_t PLAYED = 0x6BB683FC651CCE47, SWITCHING = 0xAD6886E212DF34E0, PERSONS_PED = 0x9351E011CE38F58E,
+                        GROUND_IS_THERE = 0xAD4630A3414E9FF6, ASK_FOR_GROUND = 0x9D5FCC36F5C8DF0E,
+                        SET_PLACE = 0x53E25C7ADC65CCAE, SET_FROZEN = 0x294E68AB82610485, SET_NOTED = 0x15D53BB6A6385290;
+
+struct Place {
+    float x, y, z, heading;
+};
+// The places of Arrive in scripts/epilogue_vi.luau, in the order of wake::MIDDLES.
+constexpr std::array<Place, wake::MIDDLES.size()> PLACES{{{-2350.6f, -5530.2f, 7.0f, 1.6f}, {-5367.0f, 3481.5f, 66.8f, -1.2f},
+    {-469.35f, 1241.52f, 8.1f, -1.0f}, {2003.0f, 1594.0f, 25.9f, -2.3f}, {4.4f, -947.2f, 189.0f, -2.9f}}};
+constexpr Place PARKED{4000, 4000, 2500, 0};      // where the title puts away the one who is not played
+constexpr double AWAY_FOR = 120;                  // so long the title itself brings them back to where they were left
+constexpr double WAITS = 10, AT_MOST = 60;        // for the switch to follow
+constexpr double SETTLES = 1, NO_GROUND = 12;     // after it, until they may move
+constexpr const char* WITHOUT = "after a switch the title chooses the place";
+
+// What is done inside the title's own call: VISE runs its functions only on its own turn, so these are called directly.
+enum Does { NOTE_PLACE, PUT, TURN, FREEZE, PED_OF, WHERE, NOTED, IS_FROZEN, DOES };
+constexpr std::array<Address, DOES> FUNCTIONS{0x4BDAF40, 0x3C136D0, 0x3C13B80, 0x3C08A00, 0x4BCE040, 0x3C09D00, 0x4BCE0B0, 0x3C0DE10};
+
+Native games = nullptr;
+std::array<Native, DOES> titles{};
+bool tried = false, taken = false;
+std::uint32_t title_thread()
+{
+    std::uint32_t number = 0;
+    reinterpret_cast<void(GAMES_OWN*)(std::uint32_t*)>(game + talk::THIS_THREAD)(&number);
+    return number;
+}
+std::uint32_t (*thread_now)() = title_thread;
+
+std::atomic<int> home{-1};                  // the picked one, by its place in wake::MIDDLES; -1: every answer is the title's
+std::atomic<std::uint64_t> low{0}, high{0}; // the one of the two who is not played
+std::atomic<const char*> not_home{nullptr}; // why the title's own place was left to them, until it is logged
+
+std::recursive_mutex gate; // all below
+double clock = 0;
+std::uint32_t played = 0, other = 0;
+std::uint32_t played_now = 0; // as the title said in this tick, also when it is nobody
+std::array<double, 2> left{-1e9, -1e9}; // when Jason and Lucia were last played
+struct Moved {
+    std::uint32_t who = 0; // 0: nobody
+    std::uint64_t person[2]{}, noted[2]{};
+    std::size_t home = 0;
+    double since = 0, began = 0;
+    bool frozen = false, changed = false;
+} moved;
+
+double& left_of(std::uint32_t who) { return left[who == LUCIA]; }
+const char* name_of(std::uint32_t who) { return who == LUCIA ? "Lucia" : who == JASON ? "Jason" : "nobody"; }
+
+struct Cells {
+    std::uint64_t xy, z;
+};
+Cells cells_of(const Place& p)
+{
+    Cells c{};
+    std::memcpy(&c, &p, 12);
+    return c;
+}
+std::uint64_t cell_of(float f)
+{
+    std::uint32_t bits;
+    std::memcpy(&bits, &f, sizeof bits);
+    return bits;
+}
+bool within(const Answer& at, const Place& p, float metres)
+{
+    float v[3];
+    std::memcpy(v, at.data(), sizeof v);
+    return std::hypot(std::hypot(v[0] - p.x, v[1] - p.y), v[2] - p.z) < metres;
+}
+
+Answer tell_title(Does what, std::initializer_list<std::uint64_t> cells)
+{
+    std::array<std::uint64_t, 8> args{};
+    std::array<std::uint64_t, 4> result{};
+    std::copy(cells.begin(), cells.end(), args.begin());
+    Call call{args.data(), result.data(), static_cast<std::int32_t>(cells.size()), 0};
+    titles[what](&call);
+    return {result[0], result[1]};
+}
+
+// Inside the title's question. Whether they are at the home now.
+bool bring(const std::uint64_t (&person)[2], std::size_t to)
+{
+    const Answer ped = tell_title(PED_OF, {person[0], person[1]});
+    if (!ped[0] && !ped[1])
+        return not_home = "there is nobody to move", false;
+    const Place& place = PLACES[to];
+    const Answer at = tell_title(WHERE, {ped[0], ped[1], 0});
+    if (moved.who == other && !moved.changed && moved.home == to && within(at, place, 5))
+        return true; // asked once more for the same switch
+    if (clock - left_of(other) < AWAY_FOR)
+        return not_home = "played less than two minutes ago", false;
+    if (!within(at, PARKED, 50))
+        return not_home = "they are somewhere in the world already", false;
+    const Answer noted = tell_title(NOTED, {person[0], person[1]});
+    const bool frozen = (tell_title(IS_FROZEN, {ped[0], ped[1]})[0] & 0xFF) != 0;
+    const Cells c = cells_of(place);
+    tell_title(NOTE_PLACE, {person[0], person[1], c.xy, c.z}); // the title may make them appear there anew
+    tell_title(PUT, {ped[0], ped[1], c.xy, c.z, 0, 0, 0, 0});
+    tell_title(TURN, {ped[0], ped[1], cell_of(place.heading)});
+    tell_title(FREEZE, {ped[0], ped[1], 1}); // until there is a floor
+    moved = {other, {person[0], person[1]}, {noted[0], noted[1]}, to, clock, clock, frozen, false};
+    return true;
+}
+
+GAMES_OWN void held_by(Call* call)
+{
+    std::array<std::uint64_t, 4> args{};
+    const bool whole = call && call->args && call->result && call->count >= static_cast<std::int32_t>(args.size());
+    if (whole)
+        std::copy_n(call->args, args.size(), args.begin()); // now: the answer may be put in their place
+    games(call);
+    const int to = home;
+    if (to < 0)
+        return;
+    if (!whole || (!args[0] && !args[1]) || args[0] != low || args[1] != high)
+        return;
+    const texts::Calls c = texts::calls();
+    if (c.script != texts::CHOOSES || c.count < 2 || c.places[0] != ASKS)
+        return;
+    const bool held = (call->result[0] & 0xFF) != 0;
+    const std::lock_guard hold(gate);
+    if (c.places[1] != WAY || !args[2] || !args[3])
+        return;
+    if (held) {
+        not_home = "somebody else has them";
+        return;
+    }
+    if (!bring({args[0], args[1]}, static_cast<std::size_t>(to)))
+        return;
+    *reinterpret_cast<std::uint32_t*>(args[2]) = thread_now();
+    *reinterpret_cast<std::uint8_t*>(args[3]) = head_out::HOME_HOLDS;
+    call->result[0] = 1;
+}
+
+// Every function has to begin as a native of the title does; some keep one register more.
+bool as_expected()
+{
+    constexpr std::array<std::uint8_t, 7> CHECK{0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+    for (const Address place : FUNCTIONS) {
+        std::array<std::uint8_t, 14> b{};
+        if (!read(game + place, b.data(), b.size()) || b[0] != 0x56 || b[1] != 0x57)
+            return false;
+        const std::size_t at = b[2] == 0x53 ? 3 : 2;
+        if (b[at] != 0x48 || b[at + 1] != 0x83 || b[at + 2] != 0xEC || !std::equal(CHECK.begin(), CHECK.end(), b.begin() + at + 4))
+            return false;
+    }
+    return true;
+}
+
+// Not before a home is picked, when every other mod has started: only one may have this call.
+void take()
+{
+    if (std::exchange(tried, true) || !game)
+        return;
+    if (!texts::can_tell() || !as_expected())
+        return say(std::string("the start after a switch: not as expected, ") + WITHOUT);
+    for (std::size_t i = 0; i < DOES; ++i)
+        titles[i] = reinterpret_cast<Native>(game + FUNCTIONS[i]);
+    taken = take_call("the start after a switch", HELD_BY, STARTS, reinterpret_cast<void*>(held_by), reinterpret_cast<void**>(&games), WITHOUT);
+}
+
+// {"starts":"motel"}: the picked home while it is open, the story is over and no mission runs; else "". Said by the
+// script once a second.
+void hear(std::string_view words)
+{
+    int picked = -1;
+    for (std::size_t i = 0; !other_library && i < wake::MIDDLES.size(); ++i)
+        if (words.find(std::string("\"starts\":\"") + wake::MIDDLES[i].key + "\"") != std::string_view::npos)
+            picked = static_cast<int>(i);
+    if (picked >= 0)
+        take();
+    home = taken ? picked : -1;
+}
+
+void let_go(const Answer& ped, bool frozen, const std::string& why)
+{
+    if (ped[0] || ped[1])
+        ask(SET_FROZEN, {ped[0], ped[1], frozen});
+    say(std::string("the start after a switch: ") + name_of(moved.who) + why);
+    moved = {};
+}
+
+// Who was brought home stands frozen until the player is them and there is a floor. If no switch follows, all is as before.
+void look_after()
+{
+    const Place& place = PLACES[moved.home];
+    const Cells c = cells_of(place);
+    const Answer ped = ask_both(PERSONS_PED, {moved.person[0], moved.person[1]});
+    const bool there = (ped[0] || ped[1]) && within(ask_both(bed::COORDS, {ped[0], ped[1], 0}), place, 5);
+    if (!moved.changed && played == moved.who)
+        moved.changed = true, moved.since = clock;
+    const double waited = clock - moved.since;
+    if (moved.changed) {
+        if (!there)
+            return let_go(ped, false, ": the title has another place for them");
+        ask(ASK_FOR_GROUND, {c.xy, c.z});
+        const bool ground = yes(GROUND_IS_THERE, {ped[0], ped[1]});
+        if ((waited >= SETTLES && ground) || waited >= NO_GROUND)
+            return let_go(ped, false, std::string(" is at home, ") + wake::MIDDLES[moved.home].key + (ground ? "" : ", no floor seen"));
+        ask(SET_FROZEN, {ped[0], ped[1], 1});
+        return;
+    }
+    std::uint32_t thread = 0, how = 0;
+    const bool under_way = yes(SWITCHING, {}) || yes(HOLDER, {moved.person[0], moved.person[1], reinterpret_cast<std::uint64_t>(&thread), reinterpret_cast<std::uint64_t>(&how)});
+    if (under_way && clock - moved.began < AT_MOST) {
+        moved.since = clock;
+        if (there)
+            ask(SET_FROZEN, {ped[0], ped[1], 1});
+        return;
+    }
+    if (under_way)
+        return let_go(ped, false, " belongs to somebody else now");
+    if (waited < WAITS)
+        return;
+    if (there) {
+        const Cells away = cells_of(PARKED);
+        ask(SET_PLACE, {ped[0], ped[1], away.xy, away.z, 0, 0, 0, 0});
+        ask(SET_NOTED, {moved.person[0], moved.person[1], moved.noted[0], moved.noted[1]});
+    }
+    let_go(ped, moved.frozen, " is away again, no switch followed");
+}
+
+// On the script thread, every frame.
+void frame(double seconds, bool heeded)
+{
+    if (!heeded)
+        home = -1;
+    if (!taken)
+        return;
+    const auto now = static_cast<std::uint32_t>(ask(PLAYED, {0}));
+    played_now = now;
+    const std::lock_guard hold(gate);
+    clock += seconds;
+    if (now && now != played) {
+        if (played)
+            left_of(played) = clock;
+        played = now, other = now == LUCIA ? JASON : now == JASON ? LUCIA : 0;
+    }
+    const Answer person = other ? ask_both(PERSON, {other}) : Answer{};
+    low = person[0], high = person[1];
+    if (const char* const why = not_home.exchange(nullptr))
+        say(std::string("the start after a switch: ") + name_of(other) + " starts where the title has them, " + why);
+    if (moved.who)
+        look_after();
+}
+
+} // namespace start
+
+// ---- where a loaded game starts: saved in a home that is not theirs any more, it starts in the picked one
+
+namespace start_place {
+
+// A savegame's block "the player" has the place they were saved at. This is the title's own step after reading it: it
+// puts the player there, loads the world there, and gives the character a copy of the place. Everything later goes by
+// that: the homes' spawn points the title's script looks through are those of the loaded world, and the place it can
+// ask for is the copy. So for a save made at a home that is closed since, the block has the picked home's place while
+// this step runs, and the title does the rest its own way. That is before any script runs, so the script's note is
+// read here, from the savegame: VISE has it as soon as the title has read the file.
+// Load Where Saved (utachiwana) decides the place itself; while it has CALL nothing is answered here.
+// Given back: the block has its own place again as soon as the step is over, so nothing of ours is left in it. For the
+// next savegame the title fills it anew from where the player then stands (0x2882100), and drops the copy.
+//
+// The title's script has a record of its own in the savegame: place, character, clock and date. It is handed over a
+// little later (HAND_OVER), and by its place the script looks for the opening scene of a home within 440 m, whose
+// chapter is on, and takes the player there; a record older than three weeks counts as the first home's instead. So in
+// the load that was answered this record has the picked home's place too, and no older date than AGED. What is changed
+// is a copy for the script; what was read from the savegame stays, and for the next one the script takes the place,
+// clock and date anew from the player. Every other record is handed over as it is.
+constexpr Address AFTER_LOAD = 0x28822C0, CALL = 0x4461C00, HAND_OVER = 0x29DD7A0, CLOCK = 0x21469D0;
+constexpr std::uint8_t STARTS_OVER[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x78, 0x4C, 0x8B, 0x02, 0x48, 0x8B, 0x11, 0x48, 0x8D, 0x7C, 0x24, 0x68};
+constexpr std::uint8_t CLOCK_BEGINS[]{0x56, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x74, 0x24, 0x28, 0x31, 0xD2, 0x48, 0x89, 0xF1}; // the date the script asks for, in seconds
+constexpr std::uint32_t AGED = 20 * 86400; // the script's own limit is 21 days
+constexpr std::size_t KIND_SIZE = 0x70;    // where the title keeps how long a record of a kind is
+struct Record {
+    float at[4];
+    std::uint32_t who, others[3];
+    std::uint64_t clock;
+    std::uint32_t date, flag;
+};
+static_assert(sizeof(Record) == 0x30);
+constexpr std::uint8_t STARTS[]{0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x60, 0x8A, 0x99, 0xA8, 0x00, 0x00, 0x00};
+constexpr std::uint8_t BODY[]{0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x60, 0x8A, 0x99, 0xA8, 0x00, 0x00, 0x00, 0x48, 0x89, 0xCE, 0x84, 0xDB, 0x75, 0x30, 0x48, 0x8B, 0x05, 0x5D, 0x4B, 0x2D, 0x08,
+    0x48, 0x85, 0xC0, 0x74, 0x24};
+constexpr std::size_t PLACE = 0x10, HAS_PLACE = 0xA8; // in the block; the second is 1 if the player is to be put there
+constexpr std::uint8_t CALL_BEGINS[]{0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr const char* NOTE = "Epilogue VI"; // the script's name for it, SAVE_NAME
+constexpr bool TELL_ALL = false;            // the test build says what was decided at every load
+
+enum Rule { ANSWERED, OTHER_MOD, SWITCHED_OFF, NOT_ASKED, NO_NOTE, RUNNING, UNKNOWN_NOTE, EPILOGUE_OFF, UNDER_WAY, NO_HOME, AT_HOME, ELSEWHERE, RULES };
+constexpr std::array<const char*, RULES> WORDS{"saved at a home that is closed now", "another mod decides where a loaded game starts", "the epilogue is switched off",
+    "the note was not asked for in time", "no note in this savegame", "not a load, the game is running", "a note this library does not know", "the epilogue does not run in this savegame",
+    "on the way back or on", "no home picked, or it is closed", "saved at the picked home", "not saved at a closed home"};
+
+// VISE's table for a mod's own notes in a savegame: only what is needed of it, the rest keeps its place.
+struct Table {
+    std::uint32_t size, version, available, reserved;
+    void* ctx;
+    void* others[49];
+    vise_status_t(VISE_CALL* save_data_get)(void*, const char*, std::uint64_t*, char*, std::uint32_t, std::uint32_t*, std::int32_t*);
+};
+using GetTable = int(VISE_CALL*)(void*, std::uint32_t);
+
+GetTable find_table()
+{
+    const void* const inside = reinterpret_cast<const void*>(host->log);
+#ifdef _WIN32
+    HMODULE vise = nullptr;
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<const char*>(inside), &vise))
+        return nullptr;
+    return reinterpret_cast<GetTable>(reinterpret_cast<void*>(GetProcAddress(vise, "vise_core_get_gameui_api")));
+#else
+    Dl_info info{};
+    if (!dladdr(inside, &info) || !info.dli_fname)
+        return nullptr;
+    void* const vise = dlopen(info.dli_fname, RTLD_NOW | RTLD_NOLOAD);
+    if (!vise)
+        return nullptr;
+    void* const found = dlsym(vise, "vise_core_get_gameui_api");
+    dlclose(vise); // it stays: this library came through it
+    return reinterpret_cast<GetTable>(found);
+#endif
+}
+
+void (GAMES_OWN* games)(void*) = nullptr;
+GetTable (*find)() = find_table;
+bool taken = false;
+std::atomic<bool> asked{false}; // VISE knows the note's name, so it has the note as soon as the title has read a savegame
+std::mutex asking; // the two below
+Table table{};
+constexpr int QUICK = 400; // this often one after the other, then once a second
+int tries = 0;
+bool no_table = false;
+Clock::time_point again{};
+
+// Only the test build says these.
+void tell(const std::string& what)
+{
+    if (TELL_ALL)
+        say("start place: " + what);
+}
+
+// Until VISE has been asked once. Before the first savegame, or VISE would read the note only when the script asks.
+bool want_note()
+{
+    if (asked || !taken)
+        return true;
+    const std::lock_guard hold(asking);
+    if (asked || no_table)
+        return true;
+    if (tries >= QUICK) {
+        if (Clock::now() < again)
+            return false;
+        again = Clock::now() + std::chrono::seconds(1);
+    }
+    const GetTable get = find();
+    if (!get) {
+        no_table = true;
+        tell("the note can't be asked for: this VISE has no such table");
+        return true;
+    }
+    if (++tries == QUICK)
+        tell("the note was asked for 400 times in vain, from now on once a second");
+    if (!table.save_data_get) {
+        Table now{};
+        if (!get(&now, sizeof now) || now.size < sizeof now || !now.ctx || !now.save_data_get)
+            return false;
+        table = now;
+    }
+    std::uint64_t load = 0;
+    std::uint32_t length = 0;
+    std::int32_t there = 0;
+    const auto s = table.save_data_get(table.ctx, NOTE, &load, nullptr, 0, &length, &there);
+    asked = s == VISE_OK || s == VISE_ERR_OUT_OF_MEMORY; // the second: it is there already, and longer than nothing
+    if (asked)
+        tell("VISE knows the note's name, asked " + std::to_string(tries) + " times; load " + std::to_string(load));
+    return asked;
+}
+
+// The number of this load, by VISE's count: it goes up as the title reads a savegame, before the title has any of it. 0: not known.
+std::uint64_t load_now()
+{
+    std::uint64_t load = 0;
+    std::uint32_t length = 0;
+    std::int32_t there = 0;
+    if (!asked)
+        return 0;
+    const auto s = table.save_data_get(table.ctx, NOTE, &load, nullptr, 0, &length, &there);
+    return s == VISE_OK || s == VISE_ERR_OUT_OF_MEMORY ? load : 0;
+}
+
+std::string_view entry(std::string_view note, std::string_view name)
+{
+    for (std::size_t at = 0; at < note.size();) {
+        const auto end = std::min(note.find(';', at), note.size());
+        const auto one = note.substr(at, end - at);
+        if (one.size() > name.size() && one[name.size()] == '=' && one.substr(0, name.size()) == name)
+            return one.substr(name.size() + 1);
+        at = end + 1;
+    }
+    return {};
+}
+
+// story: the homes that are open in the savegame itself; empty: not known. home: the picked one, if the answer is ANSWERED.
+Rule decide(std::string_view note, std::optional<unsigned> story, float x, float y, std::size_t& home)
+{
+    if (note.substr(0, 3) != "v1;")
+        return UNKNOWN_NOTE;
+    if (entry(note, "on") != "1")
+        return EPILOGUE_OFF;
+    if (const auto back = entry(note, "back"); back == "going" || back == "coming")
+        return UNDER_WAY;
+    unsigned shut = 0, open = 0;
+    home = wake::MIDDLES.size();
+    for (std::size_t i = 0; i < wake::MIDDLES.size(); ++i) {
+        const std::string key = wake::MIDDLES[i].key;
+        if (entry(note, "home") == key)
+            home = i;
+        shut |= unsigned{entry(note, "shut." + key) == "1"} << i, open |= unsigned{entry(note, "open." + key) == "1"} << i;
+    }
+    if (home == wake::MIDDLES.size() || (shut >> home & 1))
+        return NO_HOME;
+    // The note names only what was changed. A home it does not name is as the story has it: closed, if the savegame says so.
+    // That list is believed if it has open what the note says was open and is shut now.
+    if (shut && story && (*story & shut) == shut)
+        shut |= ~(*story | open) & ((1u << wake::MIDDLES.size()) - 1);
+    const auto at = [&](std::size_t i) { return std::hypot(x - wake::MIDDLES[i].x, y - wake::MIDDLES[i].y) < 100; };
+    if (at(home))
+        return AT_HOME;
+    for (std::size_t i = 0; i < wake::MIDDLES.size(); ++i)
+        if ((shut >> i & 1) && at(i))
+            return ANSWERED;
+    return ELSEWHERE;
+}
+
+std::mutex lock; // what is told in the next frame: the last answers
+struct Told {
+    Rule rule = RULES;
+    float x = 0, y = 0, z = 0;
+    std::size_t home = 0;
+    bool list = false; // the savegame's own list of homes was known
+};
+std::array<Told, 8> last;
+std::size_t told = 0;
+std::uint64_t decided_load = 0;
+
+// The place that was answered in this load, until the script has its record.
+std::atomic<bool> waits{false};
+float waits_for[2];
+// The record comes under two seconds after the place, still behind the loading picture. One that comes this many seconds after the
+// picture has gone is not this load's.
+constexpr double RECORD_TIME = 10;
+constexpr std::uint64_t LOADING_PICTURE = 0x6F9A64F38E2B40A7;
+std::size_t waits_home = 0;
+std::atomic<int> handed{0}; // for the test build: 1 the record was changed, 2 its date too
+
+void (GAMES_OWN* games_over)(void**, void**) = nullptr;
+GAMES_OWN void hand_over(void** taker, void** value)
+{
+    std::uint16_t size = 0;
+    if (!waits || !taker || !taker[0] || !value || !value[0])
+        return games_over(taker, value);
+    std::memcpy(&size, static_cast<const std::uint8_t*>(taker[0]) + KIND_SIZE, sizeof size);
+    if (size != sizeof(Record))
+        return games_over(taker, value);
+    Record one;
+    std::memcpy(&one, value[0], sizeof one);
+    // Known by its length, the character, and the place, which is the block's to about half a metre.
+    if ((one.who != 0x072B3FF4 && one.who != 0xD058819F) || !(std::hypot(one.at[0] - waits_for[0], one.at[1] - waits_for[1]) < 5))
+        return games_over(taker, value);
+    waits = false;
+    const auto& place = start::PLACES[waits_home];
+    one.at[0] = place.x, one.at[1] = place.y, one.at[2] = place.z;
+    int did = 1;
+    std::uint8_t begins[sizeof CLOCK_BEGINS];
+    if (read(game + CLOCK, begins, sizeof begins) && std::memcmp(begins, CLOCK_BEGINS, sizeof begins) == 0)
+        if (const std::uint32_t now = reinterpret_cast<std::uint32_t(GAMES_OWN*)()>(game + CLOCK)(); now - one.date > AGED)
+            one.date = now, did = 2;
+    void* ours[2]{&one, value[1]};
+    games_over(taker, ours);
+    handed = did;
+}
+
+// In the title's own step: nothing here asks the title or logs, and the locks are held only for a moment.
+GAMES_OWN void after_load(void* block)
+{
+    auto* const at = static_cast<std::uint8_t*>(block);
+    waits = false;
+    if (!at || at[HAS_PLACE] != 1) // the player stays where they are
+        return games(block);
+    float saved[3];
+    std::memcpy(saved, at + PLACE, sizeof saved);
+    Told one{RULES, saved[0], saved[1], saved[2], 0, false};
+    std::uint8_t begins[sizeof CALL_BEGINS];
+    char note[4096];
+    std::uint64_t load = 0;
+    std::uint32_t length = 0;
+    std::int32_t there = 0;
+    if (!read(game + CALL, begins, sizeof begins) || std::memcmp(begins, CALL_BEGINS, sizeof begins) != 0)
+        one.rule = OTHER_MOD; // looked at each time: it may start after this library
+    else if (saves::start_place_off)
+        one.rule = SWITCHED_OFF;
+    else if (!asked)
+        one.rule = NOT_ASKED;
+    else if (table.save_data_get(table.ctx, NOTE, &load, note, sizeof note, &length, &there) != VISE_OK || there != 1 || load == 0 || length > sizeof note)
+        one.rule = NO_NOTE;
+    else if (load == decided_load && saves::playing)
+        one.rule = RUNNING; // the title takes this step for more than savegames: while it plays, the place is its own
+    else {
+        decided_load = load, saves::playing = false; // taken twice in one load, it is answered twice
+        const unsigned list = saves::story;
+        one.list = (list & saves::KNOWN) && saves::story_load == load; // one that was read for another savegame says nothing here
+        one.rule = decide({note, length}, one.list ? std::optional<unsigned>(list & ~saves::KNOWN) : std::nullopt, saved[0], saved[1], one.home);
+    }
+    if (one.rule == ANSWERED) {
+        const float picked[3]{start::PLACES[one.home].x, start::PLACES[one.home].y, start::PLACES[one.home].z};
+        std::memcpy(at + PLACE, picked, sizeof picked);
+        games(block);
+        std::memcpy(at + PLACE, saved, sizeof saved);
+        waits_for[0] = saved[0], waits_for[1] = saved[1], waits_home = one.home, waits = true;
+    } else {
+        games(block);
+    }
+    const std::lock_guard hold(lock);
+    if (told < last.size())
+        last[told++] = one;
+}
+
+void start()
+{
+    std::uint8_t is[sizeof BODY];
+    if (!read(game + AFTER_LOAD, is, sizeof is))
+        return tell("not placed: the title's function can't be read");
+    if (const auto differ = std::mismatch(std::begin(is), std::end(is), std::begin(BODY)).first; differ != std::end(is))
+        return tell("not placed: the title's bytes differ at " + std::to_string(differ - is));
+    // Only both together: with the first alone the script would take the player back to the old home.
+    if (!take_call("start place, the script's record", HAND_OVER, STARTS_OVER, reinterpret_cast<void*>(hand_over), reinterpret_cast<void**>(&games_over), nullptr))
+        return tell("not placed: VISE has no hooks, or refused the script's record");
+    taken = take_call("start place", AFTER_LOAD, STARTS, reinterpret_cast<void*>(after_load), reinterpret_cast<void**>(&games), nullptr);
+    if (!taken)
+        return tell("not placed: VISE has no hooks, or refused this one");
+    if (!want_note())
+        tell("VISE has no table for notes yet, it is asked again");
+}
+
+void frame(double seconds)
+{
+    static bool told_other = false;
+    static double seen = 0;
+    seen = !waits || yes(LOADING_PICTURE, {}) ? 0 : seen + seconds;
+    if (seen > RECORD_TIME)
+        waits = false;
+    if (const int did = handed.exchange(0))
+        tell(std::string("the script's record has the picked home's place") + (did == 2 ? ", and today's date" : ""));
+    std::array<Told, 8> all;
+    std::size_t many = 0;
+    {
+        const std::lock_guard hold(lock);
+        all = last, many = std::exchange(told, 0);
+    }
+    for (std::size_t i = 0; i < many; ++i) {
+        const Told& one = all[i];
+        if (one.rule != ANSWERED && !TELL_ALL && (one.rule != OTHER_MOD || told_other))
+            continue;
+        told_other = told_other || one.rule == OTHER_MOD;
+        char saved[96];
+        std::snprintf(saved, sizeof saved, "start place: saved at %.1f %.1f %.1f: ", one.x, one.y, one.z);
+        say(saved + std::string(WORDS[one.rule]) + (one.rule == ANSWERED ? std::string("; it starts at ") + wake::MIDDLES[one.home].key : "; the title's own place")
+            + (TELL_ALL ? one.list ? ", list of homes known" : ", list of homes not read yet" : ""));
+    }
+}
+
+} // namespace start_place
+
+// ---- "True Canon Endings". SPOILERS from here to the end of namespace canon
+
+namespace canon {
+
+// One of the two is not to be had in free play. If they are still here when it begins, the script sends them off (Fate.apart, five times at most),
+// to where the title keeps whoever is not played: a companion is asked for at 1, and the title splits the two up itself; anybody else at 9. Both are
+// stronger than STORY, so the claims below let them through. Here only what would bring them back is answered.
+// The six: whether a goal of the phone's list is on, whether a call or text has to wait, two that ask for a character, how long the character
+// wheel was held, and the start of a phone call. How an entry of the wheel can be shut was learnt from The World Is Yours, the claims from Kerosene.
+// Each needs a call of the title's of its own; one that cannot be had is left as it is.
+// The first and the fifth only cover the second before the script has noticed. They stay unless we become aware of issues with other mods.
+constexpr Address GOAL = 0x3C0D770;   // _IS_CONTEXT_GOAL_ACTIVE: the wheel greys a face while one goal is on
+constexpr Address IN_VIEW = 0x4BD2310; // _IS_SUSPECT_VISIBLE: asked before any call or text goes out, "yes" lets it wait
+constexpr Address MAY_HAVE = 0x4BC7490, TAKES = 0x4BDC750; // _CAN_ and _TRY_TO_CLAIM_PERSCHAR_OWNERSHIP
+constexpr std::uint8_t STARTS_GOAL[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr std::uint8_t STARTS_VIEW[]{0x56, 0x48, 0x83, 0xEC, 0x30, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr std::uint8_t STARTS_CLAIM[]{0x56, 0x57, 0x48, 0x83, 0xEC, 0x38, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr std::uint32_t GREYS = 0x325D0E9B;                       // the goal
+constexpr Address FACE = 0x2D8E64, GOES_OUT = 0x4D6426;           // where each is asked, in texts::CHOOSES and texts::DELIVERS
+constexpr Address TIMER = 0x3E857D0;                              // _GET_GAME_TIMER_NON_SCALED_CLIPPED
+constexpr std::uint8_t STARTS_TIMER[]{0x56, 0x48, 0x83, 0xEC, 0x20, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE};
+constexpr Address LET_GO = 0x37B1D1;                              // in CHOOSES: how long the wheel was held. Over 10 seconds the title drops the switch itself
+constexpr std::uint64_t HELD_LONG = 20000;                        // milliseconds
+constexpr Address BY_NUMBER = 0x4BF3300;                          // _CREATE_NEW_SCRIPTED_CONVERSATION_WITH_HASH
+constexpr std::uint32_t PHONE = 0x17CA1D94;
+constexpr Address RINGS = 0x83D2A;                                // in PHONE: a call starts; "no" and the title ends the call
+constexpr Address VISITS = 0x10F483;                              // in CHOOSES: a call's person is put into the world, asked for with 3
+constexpr std::uint8_t STORY = 0xA;                               // whoever asks more strongly (a lower number) is the story: let through
+constexpr std::size_t KIND = 0x0C, NUMBER = 0x18, FROM = 0x24, SENDER = 0x14; // of what waits to go out; of a text's data
+
+Native games_goal = nullptr, games_view = nullptr, games_may = nullptr, games_takes = nullptr, games_timer = nullptr, games_by_number = nullptr;
+bool tried = false;
+std::atomic<std::int64_t> wheel_seen{-1000000}; // when the open wheel last asked, in milliseconds
+std::uint32_t left = 0;                         // who is left, as the script says; 0: both
+std::atomic<std::uint32_t> gone{0};             // the other one, while it counts; 0: every answer is the title's
+std::atomic<std::uint64_t> low{0}, high{0};     // the person
+enum Did : unsigned { GREYED = 1, WAITS = 2, KEPT = 4, STAYED = 8, RANG = 16 };
+std::int64_t now_ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+std::atomic<unsigned> did{0};
+
+// A text's data by its number, from the title: through texts, if that has the call already.
+bool data_of(std::uint32_t text, std::uint32_t (&data)[6])
+{
+    Native ask_title = texts::games_data;
+    if (!ask_title) {
+        std::uint8_t b[sizeof texts::STARTS]{};
+        if (!game || !read(game + texts::MESSAGE_DATA, b, sizeof b) || std::memcmp(b, texts::STARTS, sizeof b) != 0)
+            return false;
+        ask_title = reinterpret_cast<Native>(game + texts::MESSAGE_DATA);
+    }
+    bool found = false;
+    std::uint64_t args[2]{text, reinterpret_cast<std::uint64_t>(&found)}, record = 0;
+    Call call{args, &record, 2, 0};
+    ask_title(&call);
+    return found && read(record, data, sizeof data);
+}
+
+struct Waiting {
+    std::uint32_t kind = 0, number = 0, from = 0, sender = 0; // kind 0: a call, 1: a text
+};
+std::optional<Waiting> waiting(const texts::Calls& c)
+{
+    Address entry = 0;
+    std::uint8_t bytes[FROM + 4]{};
+    if (!c.values || !read(c.values + 8, &entry, sizeof entry) || !read(entry, bytes, sizeof bytes)) // the second it was given
+        return {};
+    Waiting w;
+    std::memcpy(&w.kind, bytes + KIND, 4), std::memcpy(&w.number, bytes + NUMBER, 4), std::memcpy(&w.from, bytes + FROM, 4);
+    if (std::uint32_t data[6]{}; w.kind == 1 && data_of(w.number, data))
+        w.sender = data[SENDER / 4];
+    return w;
+}
+
+GAMES_OWN void goal(Call* call)
+{
+    const bool ours = gone != 0 && call && call->args && call->result && call->count == 1 && static_cast<std::uint32_t>(call->args[0]) == GREYS;
+    games_goal(call);
+    if (!ours)
+        return;
+    const texts::Calls c = texts::calls();
+    if (c.script != texts::CHOOSES || c.count == 0 || c.places[0] != FACE)
+        return;
+    wheel_seen = now_ms();
+    if ((call->result[0] & 0xFF) != 0)
+        return;
+    call->result[0] = 1;
+    did |= GREYED;
+}
+
+// Letting go of the wheel on the one who is gone: the title takes it for a wheel held too long, and nothing begins.
+// Asked for very often, so it only looks closer while a wheel was open just now.
+GAMES_OWN void timer(Call* call)
+{
+    games_timer(call);
+    if (!gone || !call || !call->result || now_ms() - wheel_seen > 15000)
+        return;
+    const texts::Calls c = texts::calls();
+    if (c.script != texts::CHOOSES || c.count == 0 || c.places[0] != LET_GO)
+        return;
+    call->result[0] = static_cast<std::uint32_t>(call->result[0] + HELD_LONG);
+    did |= STAYED;
+}
+
+// The phone starts a call; the record it was given names the person. Theirs is not answered.
+GAMES_OWN void by_number(Call* call)
+{
+    const std::uint32_t who = gone;
+    if (who && call && call->result) {
+        const texts::Calls c = texts::calls();
+        Address record = 0;
+        std::uint32_t cells[11]{};
+        if (c.script == PHONE && c.count != 0 && c.places[0] == RINGS && c.values && read(c.values + 8, &record, sizeof record) &&
+            read(record, cells, sizeof cells) && cells[10] == who) {
+            call->result[0] = 0;
+            did |= RANG;
+            return;
+        }
+    }
+    games_by_number(call);
+}
+
+GAMES_OWN void in_view(Call* call)
+{
+    games_view(call);
+    const std::uint32_t who = gone;
+    if (!who)
+        return;
+    if (!call || !call->result || call->count != 2 || (call->result[0] & 0xFF) != 0)
+        return;
+    const texts::Calls c = texts::calls();
+    if (c.script != texts::DELIVERS || c.count == 0 || c.places[0] != GOES_OUT)
+        return;
+    const auto w = waiting(c);
+    const bool theirs = w && (w->from == who || w->sender == who);
+    if (!theirs)
+        return;
+    call->result[0] = 1;
+    did |= WAITS;
+}
+
+// The person takes two cells, how strongly comes last: at 2 when it is only asked, at 3 after the script's number.
+template <std::size_t HOW>
+GAMES_OWN void claim(Call* call)
+{
+    const Native games = HOW == 2 ? games_may : games_takes;
+    if (!gone || !call || !call->args || !call->result || call->count != static_cast<std::int32_t>(HOW + 1) || (!low && !high) ||
+        call->args[0] != low || call->args[1] != high)
+        return games(call);
+    const auto how = static_cast<std::uint8_t>(call->args[HOW]);
+    bool visits = false;
+    if (HOW == 3 && how < STORY) {
+        const texts::Calls c = texts::calls();
+        visits = c.script == texts::CHOOSES && c.count != 0 && c.places[0] == VISITS;
+    }
+    if (how < STORY && !visits)
+        return games(call);
+    call->result[0] = 0;
+    did |= KEPT;
+}
+
+// Not before it is switched on, when every other mod has started: only one may have each call.
+void take()
+{
+    if (std::exchange(tried, true) || !game)
+        return;
+    if (!texts::can_tell())
+        return say("endings option: the title's scripts can't be told apart, the script does it alone");
+    take_call("endings option 1", GOAL, STARTS_GOAL, reinterpret_cast<void*>(goal), reinterpret_cast<void**>(&games_goal));
+    take_call("endings option 2", IN_VIEW, STARTS_VIEW, reinterpret_cast<void*>(in_view), reinterpret_cast<void**>(&games_view), "that part is left out");
+    take_call("endings option 3", MAY_HAVE, STARTS_CLAIM, reinterpret_cast<void*>(claim<2>), reinterpret_cast<void**>(&games_may), "that part is left out");
+    take_call("endings option 4", TAKES, STARTS_CLAIM, reinterpret_cast<void*>(claim<3>), reinterpret_cast<void**>(&games_takes), "that part is left out");
+    take_call("endings option 5", TIMER, STARTS_TIMER, reinterpret_cast<void*>(timer), reinterpret_cast<void**>(&games_timer), "the script sees to the wheel");
+    take_call("endings option 6", BY_NUMBER, STARTS_GOAL, reinterpret_cast<void*>(by_number), reinterpret_cast<void**>(&games_by_number), "that part is left out");
+}
+
+// {"canon":"lucia"}: who is left, while the player is them, in free play and no switch is under way. Else it isn't there.
+void hear(std::string_view words)
+{
+    left = other_library                                               ? 0
+        : words.find("\"canon\":\"lucia\"") != std::string_view::npos ? start::LUCIA
+        : words.find("\"canon\":\"jason\"") != std::string_view::npos ? start::JASON
+                                                                       : 0;
+    if (left)
+        take();
+    else
+        gone = 0;
+}
+
+// On the script thread, every frame. The script speaks once a second; a switch and who is played are looked at here.
+void frame(bool heeded)
+{
+    if (!heeded)
+        left = 0;
+    if (!left || !tried) {
+        gone = 0;
+        return;
+    }
+    const bool asked = start::taken; // start::frame has asked who is played, and for the other person, in this same tick
+    if (yes(start::SWITCHING, {}) || (asked ? start::played_now : static_cast<std::uint32_t>(ask(start::PLAYED, {0}))) != left)
+        gone = 0;
+    else {
+        const std::uint32_t other = left == start::LUCIA ? start::JASON : start::LUCIA;
+        const Answer person = asked ? Answer{start::low, start::high} : ask_both(PERSON, {other});
+        low = person[0], high = person[1];
+        gone = other;
+    }
+    static unsigned said = 0;
+    if (const unsigned now = did & ~said) {
+        said |= now;
+        if (now & GREYED)
+            say("endings option: part 1 is at work");
+        if (now & WAITS)
+            say("endings option: part 2 is at work");
+        if (now & KEPT)
+            say("endings option: parts 3 and 4 are at work");
+        if (now & STAYED)
+            say("endings option: part 5 is at work");
+        if (now & RANG)
+            say("endings option: part 6 is at work");
+    }
+}
+
+} // namespace canon
+
 // ---- the look of a thing: what the house gave this one, such as the red cover of the bed at Key Lento. A second one
 // of the same model comes without it.
 
@@ -1355,8 +2684,14 @@ void VISE_CALL tick(void*, double seconds)
         host->emit_event(host->ctx, {name.data(), name.size()}, {text.data(), text.size()}, VISE_EVENT_EMIT_EXCLUDE_SELF);
     }
     wake::frame();
+    start_place::want_note();
+    start_place::frame(seconds);
+    saves::frame(seconds);
     bed::frame(bed_says && heeded);
     talk::frame(seconds, heeded);
+    texts::frame(heeded);
+    start::frame(seconds, heeded);
+    canon::frame(heeded);
     if (looked < 1)
         return;
     looked = 0;
@@ -1389,26 +2724,33 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     info->abi_major = api->abi_major;
     info->abi_minor = std::min<std::uint16_t>(api->abi_minor, VISE_ABI_MINOR);
     info->name = text("Epilogue VI home life");
-    info->version = text("0.5.3");
+    info->version = text("0.5.5");
     info->author = text("aeternitas97");
 
     vise_target_image_info_v1 image{};
     image.size = sizeof image;
-    if (api->target_image(api->ctx, &image) == VISE_OK) {
-        game = image.base_address;
-        const std::string build(image.build.data ? image.build.data : "", image.build.len);
-        if (build.find("1.0.2.1") == std::string::npos) {
-            say("made for game version 1.0.2.1, this is " + build + ": left out");
-            return VISE_ERR_NOT_SUPPORTED;
-        }
-        bed::start();
+    if (api->target_image(api->ctx, &image) != VISE_OK) {
+        say("VISE can't tell the game's version: left out, the script works alone");
+        return VISE_ERR_NOT_SUPPORTED;
     }
+    const std::string build(image.build.data ? image.build.data : "", image.build.len);
+    if (!made_for(build)) {
+        say("made for game version 1.0.2.1, this is " + build + ": left out, the script works alone");
+        return VISE_ERR_NOT_SUPPORTED;
+    }
+    game = image.base_address;
+    saves::start_place_off = mark::start();
+    bed::start();
+    saves::start();
+    start_place::start();
     vise_handle_t handle{};
     if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:partner"), on_partner, nullptr, &handle); s != VISE_OK)
         return s;
     if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:config"), on_config, nullptr, &handle); s != VISE_OK)
         return s;
     if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:wake"), wake::on_wake, nullptr, &handle); s != VISE_OK)
+        return s;
+    if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:saves"), saves::on_saves, nullptr, &handle); s != VISE_OK)
         return s;
     if (const auto s = api->subscribe_event(api->ctx, text("epilogue_vi:look"), look::on_look, nullptr, &handle); s != VISE_OK)
         return s;
@@ -1422,6 +2764,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1*)
 {
     stopping = true;
+    texts::rest();
+    start::home = -1;
+    canon::left = 0, canon::gone = 0;
+    saves::notes = 0;
     if (worker.joinable())
         worker.join();
     bed::asks_for = bed::JASON, bed::hers = false;

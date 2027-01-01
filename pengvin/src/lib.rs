@@ -1,4 +1,4 @@
-//! Epilogue VI for PengVIn: hands `scripts/epilogue_vi.luau`, where all of the mod is, to VISE and
+//! Epilogue VI for PengVIn: hands the `scripts` folder, where all of the mod is, to VISE and
 //! passes the settings page's switches on to it. `library/epilogue_vi_home.cpp`, the same optional library
 //! that other launchers load as a file of its own, is built in and handed to VISE as a plugin.
 
@@ -34,7 +34,7 @@ struct Switch {
 }
 
 /// In the order of the mod's own menu.
-const SWITCHES: [Switch; 7] = [
+const SWITCHES: [Switch; 10] = [
     Switch {
         key: "enabled",
         label: "Epilogue",
@@ -50,7 +50,7 @@ const SWITCHES: [Switch; 7] = [
     Switch {
         key: "free",
         label: "Free Key Lento rebuild",
-        text: "On: the house is rebuilt for nothing. Off: it costs $75,000 from the bank account.",
+        text: "On: the house is rebuilt for nothing. Off: it costs $75,000 from your bank account.",
         on: false,
     },
     Switch {
@@ -62,13 +62,13 @@ const SWITCHES: [Switch; 7] = [
     Switch {
         key: "partner",
         label: "Partner at home",
-        text: "On: your partner lives with you at Key Lento, the motel and Bayside. Off: they stay away. The newer homes are the title's own.",
+        text: "On: your partner lives with you at Key Lento, the motel and Bayside. Off: they stay away. The newer homes are the game's own.",
         on: true,
     },
     Switch {
         key: "extended",
         label: "Extended Home Life",
-        text: "On: at Key Lento, the motel and Bayside your partner has the title's own routine, with Head out and more, whichever of the two you play. Off: a simpler version.",
+        text: "On: at Key Lento, the motel and Bayside your partner has the game's own routine, with Head out and more, whichever of the two you play. Off: the script's simpler version.",
         on: true,
     },
     Switch {
@@ -76,6 +76,24 @@ const SWITCHES: [Switch; 7] = [
         label: "Cars at home",
         text: "On: a car you leave at your home stands there again after loading. Off: the game does as it likes with them.",
         on: true,
+    },
+    Switch {
+        key: "tomas",
+        label: "Tomas at Key Lento (experimental)",
+        text: "Experimental: only at Key Lento and only with Lucia, who can pick him up. Expect glitchy animations until further patches. Off: he isn't there.",
+        on: false,
+    },
+    Switch {
+        key: "feeding",
+        label: "Feeding",
+        text: "For Tomas at Key Lento. On: with him in her arms, Lucia can give him the bottle. Off: she only holds him.",
+        on: false,
+    },
+    Switch {
+        key: "canon",
+        label: "True Canon Endings",
+        text: "Free play follows the way your own story ended. For finished stories only: set your ending in the mod's own menu. The Penthouse stays closed and damaged while this is on. Off: nothing changes.",
+        on: false,
     },
 ];
 
@@ -243,7 +261,7 @@ mod tests {
 
     #[test]
     fn a_path_stays_one_json_string() {
-        assert_eq!(escaped("/home/a b/mods"), "/home/a b/mods");
+        assert_eq!(escaped("/srv/a b/mods"), "/srv/a b/mods");
         assert_eq!(escaped("/é\"\\\n"), "/é\\\"\\\\\\u000a");
     }
 }

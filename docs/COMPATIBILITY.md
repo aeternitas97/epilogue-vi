@@ -55,7 +55,8 @@ Homestead's.
 | Savegame editors | Not at the same time | Switch **Epilogue** off and save before you edit the story or the homes of that save |
 | ViceGarage | Yes, tested with 0.6.0 | Garages stay yours with the epilogue on, off or removed. A car that is in one of its lots is left there |
 | Vice-Parq, Real Garages VI and other garage mods | Should work, not tested | A car that is in a garage of the game is left there. Switch **Cars at home** off if a garage mod is to decide alone |
-| Load Where Saved | Yes, tested | It keeps your cars where you left them too. |
+| Load Where Saved | Yes, tested | It keeps your cars where you left them too, and it decides where you wake up. |
+| Do Not Disturb and others that change calls, texts or the character wheel | Should work, not tested | With the library, Epilogue VI answers some of the same calls of the game. VISE gives each one to a single mod; what is taken already stays with the other mod, and that part of Epilogue VI is left out. Seen for waking up with Load Where Saved; for the rest it is how VISE works |
 | Police, traffic, weapon, graphics and sound mods | Should work | They don't touch the same things |
 
 "No" means: not made for each other. We have not tried every pair, and a save can end up with homes that neither mod
@@ -65,7 +66,11 @@ closes again. Changing from one to the other? Get the save back to normal with t
 ## For mod authors
 
 - The mod's own changes to Key Lento are ordered under the name `epiloguevi`, so they can be told apart from yours.
-- It listens to one VISE event, `epilogue_vi:config`, with a table: `enabled`, `early`, `free`, `all`, `partner`, `extended` and `cars` (true or
-  false) and `home` (a home's key). `house`, `bed` and `library` are for its library only. It emits one event for the library, whether
-  that is there or not: `epilogue_vi:partner` with `on` and `bed`, once a second, and more often while the picture is dark.
+- It listens to `epilogue_vi:config`, with a table: `enabled`, `early`, `free`, `all`, `partner`, `extended`, `cars`, `tomas`, `feeding` and
+  `canon` (true or false) and `home` (a home's key). All other fields are for its library only. It emits events for the library, whether that is there or
+  not: `epilogue_vi:partner` once a second, and more often while the picture is dark, and now and then `epilogue_vi:saves`, `epilogue_vi:wake` and
+  `epilogue_vi:look`. To Tomas' script it sends `epilogue_vi:tomas` once a second, which answers with `epilogue_vi:tomas_here`.
+- With **True Canon Endings** on, it changes a few map pieces. During missions and when it is switched off they are the game's.
+- Two messages through `GameUI.hint` in the very same tick leave the pause menu without its buttons. A question of VISE's with a title posts such a message too.
+  Epilogue VI keeps its own apart, but no script can see another's.
 - Its notes are in the savegame under a name of their own, through `vise.gameui.save_set`.

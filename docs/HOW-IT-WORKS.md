@@ -1,7 +1,7 @@
 # How it works
 
 For the curious, and for anyone who wants to build on it. Almost all of it is in
-`scripts/epilogue_vi.luau`, which is the same for every launcher. A small [optional library](../library/README.md) adds the game's own home life at
+`scripts/epilogue_vi.luau`, which is the same for every launcher; Tomas has a [script of his own](#tomas-at-key-lento). A small [optional library](../library/README.md) adds the game's own home life at
 Key Lento, the motel and Bayside. The PengVIn package has that library built in, and a settings page. Its source is in the folder
 [`pengvin`](https://github.com/aeternitas97/epilogue-vi/tree/main/pengvin).
 
@@ -21,6 +21,11 @@ of them it set itself, so that only those are undone later. Only one home is
 open at a time, as in the story, unless **All safehouses** is on. Whether a home is on the map is a mark of its own ("discovered"): the mod sets it for the
 home you picked, clears it for the others and puts the old marks back at the end. The deed is asked for the way the story does it. For two homes
 that brings nothing, so theirs is put beside the others directly.
+
+**What a savegame says about the homes.** The game keeps its list of homes in the save. With your home open there, a save would still have it open after the mod is
+gone. So the library steps in while the game copies that list for a save, and puts the story's own homes into the copy. The running game is not touched.
+Without the library the script sees that a save is being written, closes your home for less than a second and opens it again. After a load the mod sets your
+home up again while the picture is still dark.
 
 **Key Lento and the motel** get their looks back only while you are near, and are left to the story again when you go. Dolores'
 tank is an object the mod sets over her on its table.
@@ -49,6 +54,36 @@ number when the conversation is made. If it belongs to the last missions or to a
 came in, otherwise everyday talk, begun by the same person. It never starts a conversation by itself. Talk while waking up, goodbyes and remarks about
 what somebody does stay as they are. Without the library the script looks ten times a second whether a conversation of a list has been made,
 stops it before the first word and plays another.
+
+**Phone texts.** The game picks what the two write to each other by how far the story is, as it does with talk. One script asks whether a chapter is on, and at
+that one place the library answers for the home you picked. A few texts that remind you of the missions the mod holds back are not delivered.
+
+**Where a loaded game starts.** A savegame made at a home that is not yours any more would begin there. With the library, the place is changed to your home while the game takes it over, and once more in what its
+script is handed; the savegame itself stays as it is. If Load Where Saved is there, the mod leaves this alone. And if Key Lento is not whole yet when the picture would come, the script keeps it dark for a few seconds at most.
+
+**Switching character.** When you switch to the other one after a while apart, the game picks a place for them, usually the story's own home. If another script is
+holding them, they start where they stand instead. The library uses that: it puts them into your home and answers "held" at that one question.
+
+**True Canon Endings.** What it does is described in [a file with spoilers](SPOILERS-True-Canon-Endings.md). It is made of switches the mod can
+take back: a few buttons and a few map pieces from the script, and six of the game's calls the library answers first, taken only once the option is on. Your answer to
+**Set your ending** is a note in the savegame. The story's own record of its ending is neither read for this nor changed.
+
+The answer "Here, the way my own ending left it" asks the same question as **Set your ending**. An ending that comes with a home moves you there once. What you pick afterwards with
+**Choose your home** is noted and stays.
+
+### Tomas at Key Lento
+
+**Experimental.** It works **only at Key Lento**, **only with Lucia**, and **only after you turn on his switch**, which is off by default. When Key Lento becomes your home and his switch is still off, the mod asks once in that savegame. You live there already? Turn on his switch in the menu. **Expect glitchy animations** until further work and patches are done: he can sit low in her arm and pass through it.
+
+He is in `scripts/epilogue_vi_tomas.luau`. VISE runs every script in its folder, so the two run side by side. Once a second `epilogue_vi.luau` sends a
+message that says whether he should be there and whether he can be fed, and the other script answers, so the mod knows it is installed. The switches, the question and the rule for True Canon Endings are all in
+`epilogue_vi.luau`; without its message nobody is there. That the question was asked is a note in the savegame.
+
+The crib is the house's own. The game hides it and the plant at their places, and the script puts the same things where there is room to stand. Lucia's and Tomas' movements and sounds are the game's own. While she walks,
+her movement covers only the upper body, and he is tied to her back bone, so that he goes along with her chest. Switched off, unloaded or away from home, everything goes back.
+
+**Messages.** Two messages of the game's hint kind that come up at the very same moment leave the pause menu without its buttons: it opens, but takes
+no presses. So the script keeps its own in a line, at least a second apart, and its questions wait for them too. It can't see those of other mods.
 
 **Doors and elevators.** A safehouse the story has closed can have a locked door. The script asks the game to unlock the doors it knows, by their numbers, once a second
 while the home is open and you are near, and takes the request back when the home is closed again and you are away. The Y Hotel's elevators leave out the suite's
@@ -93,6 +128,7 @@ Boats, aircraft and cars that belong to a running mission are left alone.
 | Where | What |
 | --- | --- |
 | VISE's storage, for all saves | The switches |
-| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, which elevator floors were locked, the day Dolores was last fed, the cars left at each home |
+| `epilogue_vi_home.off`, an empty file beside the library | That **Epilogue** is switched off. The library reads it before the first save is loaded, when the script can't speak yet. It is gone once you switch the epilogue on |
+| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, which elevator floors were locked, the day Dolores was last fed, the cars left at each home, where you last were, your answer for True Canon Endings, whether you were asked about Tomas, the home you had before that option moved you, and the one you picked while the Penthouse was closed |
 
 **Game version.** The numbers in the script belong to game version 1.0.2.1. Another version needs new ones.
