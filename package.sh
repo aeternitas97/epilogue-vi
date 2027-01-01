@@ -14,7 +14,7 @@ f=dist/EpilogueVI-$v.zip; rm -f "$f"; mkdir -p dist
 python3 - "$f" "EpilogueVI-$v" <<'P'
 import sys,zipfile
 with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as z:
-    for n in ('mods.json','README.md','CHANGELOG.md','LICENSE','docs/INSTALL.md','docs/COMPATIBILITY.md','docs/HOW-IT-WORKS.md','docs/SPOILERS-True-Canon-Endings.md','images/menu.jpg','images/epilogue-starts.jpg','images/choose-your-safehouse.jpg','images/epilogue-vi.jpg','scripts/epilogue_vi.luau','scripts/epilogue_vi_tomas.luau','library/README.md','library/epilogue_vi_home.cpp','library/talk.inc','optional/epilogue_vi_home.asi','optional/epilogue_vi_home.so','optional/READ-ME-FIRST.txt'): z.write(n, sys.argv[2]+'/'+n)
+    for n in ('mods.json','README.md','CHANGELOG.md','LICENSE','docs/INSTALL.md','docs/COMPATIBILITY.md','docs/HOW-IT-WORKS.md','docs/SPOILERS-True-Canon-Endings.md','images/menu.jpg','images/epilogue-starts.jpg','images/choose-your-safehouse.jpg','images/epilogue-vi.jpg','images/epilogue-vi-0.5.5.jpg','scripts/epilogue_vi.luau','scripts/epilogue_vi_tomas.luau','library/README.md','library/epilogue_vi_home.cpp','library/talk.inc','optional/epilogue_vi_home.asi','optional/epilogue_vi_home.so','optional/READ-ME-FIRST.txt'): z.write(n, sys.argv[2]+'/'+n)
 P
 cp scripts/epilogue_vi.luau "dist/epilogue_vi-$v.luau" # the single file, for mod sites; Tomas comes with the ZIP only
 echo "$f"

@@ -1,6 +1,6 @@
 # Epilogue VI
 
-![Epilogue VI: life after purgatory](images/epilogue-vi.jpg)
+![Epilogue VI 0.5.5 Update: Tomas Is Home](images/epilogue-vi-0.5.5.jpg)
 
 **Life after purgatory.** Finish the story, then keep living in Leonida.
 
