@@ -29,9 +29,16 @@ Without the library the script sees that a save is being written, closes your ho
 home up again while the picture is still dark.
 
 **Key Lento and the motel** get their looks back only while you are near, and are left to the story again when you go. Dolores'
-tank is an object the mod sets over her on its table. The burned house has a Dolores of its own under the porch stairs. While the house is rebuilt and you are near, the script hides her and her
-eggs, and switches off the game's prompt to look at her with the game's own call. When the house becomes your home while you are there, it also lets the changes through that the
+tank is an object the mod sets over her on its table. When the house becomes your home while you are there, the mod also lets the changes through that the
 game would hold back until you leave: that finishes the bedroom.
+
+<details>
+<summary>⚠️ <b>Spoiler: the leftover at Key Lento</b> (click to show)</summary>
+
+The burned house has a Dolores of its own under the porch stairs. While the house is rebuilt and you are near, the script hides her and her
+eggs, and switches off the game's prompt to look at her with the game's own call.
+
+</details>
 
 **Lucia's bed** at Key Lento is Jason's alone in the game: its REST prompt asks for him, and its scene is made for him. The game also has that scene for
 Lucia, but there she comes and goes on the side where this house has a wall. And it has her own movements for this very bed, from Chapter 1.

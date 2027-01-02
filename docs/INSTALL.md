@@ -399,7 +399,6 @@ the days after VCIA Takedown.
 | "Epilogue VI can't show its questions here" | VISE could not set the texts of the answers. Choose with the rows **Home: ...** in the mod's menu instead. If another mod has used up VISE's text labels, this can help: in `vise.ini` under `[vise]`, set `text_label_max_overrides = 4096` and `text_label_store_kib = 2048`, then start the game again. |
 | "a part of the mod stopped after an error" | The rest goes on, and the part is back after the next start of the game. Please open an issue with `vise.log`: the line with `is off for this game start` names the part. |
 | The bedroom at Key Lento has bare walls | Update to 0.5.5+hotfix1, or go away from the house and come back. |
-| A snake under the porch stairs of Key Lento | Update to 0.5.5+hotfix1. She belongs to the burned house; yours is in her tank inside. |
 
 <details>
 <summary>⚠️ <b>Spoiler: a home that is missing from the list</b> (click to show)</summary>
@@ -407,6 +406,15 @@ the days after VCIA Takedown.
 | What you see | What to do |
 | --- | --- |
 | The Penthouse is not in the list of homes | **True Canon Endings** is on. That is on purpose: see [the page with spoilers](SPOILERS-True-Canon-Endings.md). |
+
+</details>
+
+<details>
+<summary>⚠️ <b>Spoiler: something under the porch stairs of Key Lento</b> (click to show)</summary>
+
+| What you see | What to do |
+| --- | --- |
+| A snake under the porch stairs of Key Lento | Update to 0.5.5+hotfix1. She belongs to the burned house; yours is in her tank inside. |
 
 </details>
 
