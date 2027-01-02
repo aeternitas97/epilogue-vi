@@ -23,8 +23,7 @@ Fixed everywhere:
   - You can choose without the list, too. The mod's menu page has a row for each home, such as **Home: Key Lento**, and **Go back to the days after VCIA Takedown** (experimental: save first).
     That row, and Key Lento while it still has to be paid for, need a second press within 15 seconds.
 - **The bedroom at Key Lento stayed half built** if you were at the house when you chose it as your home. It is finished within seconds now.
-- **A second Dolores under the porch stairs of Key Lento.** She belongs to the burned house. She and her eggs are out of sight while the house is rebuilt, and so is the game's prompt to look at her.
-  Switch the mod off, and they are back. Dolores in her tank is not touched.
+- **A leftover at Key Lento** is out of sight now, and so is the game's prompt to look at it. Details are in the fold below.
 - **Below the deck after an answer.** The button that answers a question no longer does something else in the game as well, such as a jump over the railing.
 - **If a part of the mod runs into an error,** that part switches itself off and says so once. The rest goes on, and switching **Epilogue** off still works. Before, one error could stop the whole mod without a word.
 - **Other things that could repeat or hang** now end: a list that is open when a mission begins, the screen goes dark or you die is closed and asked again later, reminders come a few times at most, and the mod gives up bringing you
@@ -38,6 +37,14 @@ Found by **gw1337**, who reviews the mod for PengVIn's catalog:
 - **The library's note that the mod is switched off** (`epilogue_vi_home.off`) stays right when writing it fails once: it is tried again every minute, and the log says so once.
 - **When another mod already has one of the game's calls the library answers,** the log says it in plain words. Only that part of the library is off.
 - **A check before reading.** The library checks VISE's table before it reads its note in the savegame.
+
+<details>
+<summary>⚠️ <b>Spoiler: the leftover at Key Lento</b> (click to show)</summary>
+
+- **A second Dolores under the porch stairs of Key Lento.** She belongs to the burned house. She and her eggs are out of sight while the house is rebuilt, and so is the game's prompt to look at her.
+  Switch the mod off, and they are back. Dolores in her tank is not touched.
+
+</details>
 
 <details>
 <summary>⚠️ <b>Spoiler: one home's rule with True Canon Endings</b> (click to show)</summary>
@@ -61,18 +68,18 @@ Tested in the game on Linux, on PengVIn:
 
 The final build, started three times with VISE 1.2.6 (in the first two, the library still left out two lines of its log):
 
-- It starts, and the second Dolores and the prompt stay gone, also after a trip far away.
+- It starts, and the leftover at Key Lento and its prompt stay gone, also after a trip far away.
 - The script loaded anew in the running game: everything is given back and set up again, and a save made right after has the homes as the story has them. Loaded in a fresh start, all is as before.
 - The mod's menu page, a question's list, REST at the bed, and switching the mod off.
 
 Earlier builds of this version, with VISE 1.2.0:
 
 - Key Lento chosen with its new menu row while standing in the house: the bedroom is finished a few seconds later.
-- The second Dolores, her eggs and the prompt are gone, also after a trip far away, and back with the mod switched off. Feeding Dolores in her tank is still offered.
+- The leftover at Key Lento and its prompt are gone, also after a trip far away, and back with the mod switched off. Feeding Dolores in her tank is still offered.
 - With VISE's text labels and text keys used up on purpose, two questions one after the other opened their lists with the right words.
 - With everything VISE has for such texts used up on purpose: three tries about ten seconds apart, then the two pages, once each. Nothing more came in the next minute, and the game stayed playable.
 - An answer given at the railing of the deck: Lucia stayed where she was (tried once).
-- Saved, closed the game, started it and loaded: the home is as before, and the second Dolores and the prompt are still gone.
+- Saved, closed the game, started it and loaded: the home is as before, and the leftover and its prompt are still gone.
 - **Go back to the days after VCIA Takedown**, first press only: its page comes up.
 - A part of the mod made to fail on purpose: one page says so, the rest goes on, and **Epilogue** can still be switched off.
 - Twelve kinds of wrongly formed messages from another script: the mod's script ignores them, and the library goes on working. A message in the form a second copy sends still makes it rest.
@@ -90,13 +97,13 @@ Tested on Windows 11, with Tequila 1.0.0 (Classic) and VISE 1.2.2:
 
 - The final build, one start, without an error in the log:
   - It starts with the library, and the library finds Lucia's bed prompt at Key Lento.
-  - The second Dolores and the prompt stay gone, also after a trip far away and after switching the mod off and on.
+  - The leftover at Key Lento and its prompt stay gone, also after a trip far away and after switching the mod off and on.
   - Two minutes of standing at Key Lento: no hitch warning from VISE in any of 12 ten-second stretches. The earlier build had them in 13 of 15: its part that switches the prompt off read the game's memory far more often.
 - An earlier build of this version, before the fixes found by gw1337. Eight starts, without an error in the log:
   - The deed of the home arrives, and at Key Lento bed, fridge and wardrobe are offered.
   - With VISE's text labels used up, with the text keys used up too, and with everything used up: the lists opened the second way and the third way, and in the last case the mod gave up after three tries and showed its two pages once.
   - The library finds Lucia's bed prompt at Key Lento. Two searches missed it, and the next one found it each time.
-  - The bedroom is finished at once, and the second Dolores and the prompt are gone.
+  - The bedroom is finished at once, and the leftover and its prompt are gone.
   - The new menu rows are there, and **Home: Starlet Motel** works.
 - A still earlier test build: REST and the wardrobe at Key Lento with both characters, and saving without the library.
 

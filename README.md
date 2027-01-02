@@ -243,7 +243,7 @@ would like to hear about.
 | Setup | |
 | --- | --- |
 | PengVIn on Linux, VISE 1.2.0, more briefly 1.2.2 | Works, with PengVIn's package, with the library, and with only the script |
-| Tequila 1.0.0 on Windows 11, VISE 1.2.2 | Works: an earlier build of 0.5.5+hotfix1, with the library. Saving without the library was tried with a test build before that. The final build was started once: it runs with the library, and the second Dolores stays gone. Not tried: Tequila 1.1.0, Tequila Native and VISE 1.3.0. |
+| Tequila 1.0.0 on Windows 11, VISE 1.2.2 | Works: an earlier build of 0.5.5+hotfix1, with the library. Saving without the library was tried with a test build before that. The final build was started once: it runs with the library, and the leftover at Key Lento stays gone. Not tried: Tequila 1.1.0, Tequila Native and VISE 1.3.0. |
 | Every other launcher | Not tested by us yet |
 
 | What | |
@@ -269,12 +269,12 @@ would like to hear about.
 | New in 0.5.5, on PengVIn: a save made at a home that isn't yours any more starts at the one you picked (library); Key Lento whole from the first picture | Works: seen with a few saves at Key Lento and the motel |
 | New in 0.5.5, on PengVIn: such a save with **Epilogue** switched off | Works: it starts where it was saved. The very first start after updating can still begin at the home you picked, because the older version left no such file. After one start with 0.5.5 it is right. |
 | New in 0.5.5: the new answer after the ending and the hint after it | Tested outside the game only |
-| 0.5.5+hotfix1 on Windows, an earlier build, started eight times: a home's deed, with bed, fridge and wardrobe at Key Lento; questions with VISE's text labels and keys used up, and giving up after three tries; Lucia's bed prompt; the finished bedroom; the second Dolores gone; the new menu rows, with Starlet Motel's pressed | Works |
-| 0.5.5+hotfix1 on Windows, the final build, started once: the library runs and finds Lucia's bed prompt; the second Dolores and the prompt to look at her stay gone; no repeating hitch warnings from VISE at Key Lento | Works |
+| 0.5.5+hotfix1 on Windows, an earlier build, started eight times: a home's deed, with bed, fridge and wardrobe at Key Lento; questions with VISE's text labels and keys used up, and giving up after three tries; Lucia's bed prompt; the finished bedroom; the leftover at Key Lento gone; the new menu rows, with Starlet Motel's pressed | Works |
+| 0.5.5+hotfix1 on Windows, the final build, started once: the library runs and finds Lucia's bed prompt; the leftover at Key Lento and its prompt stay gone; no repeating hitch warnings from VISE at Key Lento | Works |
 | New in 0.5.5+hotfix1, found in the review for PengVIn's catalog: the script loaded anew while the game runs, the library's note that the mod is off, the log's words about a call another mod has | Not tried on Windows. For PengVIn and outside the game, see the rows below |
 | The finished 0.5.5 | Started three times on PengVIn, as the same build with extra log lines: no errors in the log. The other points marked as new were seen with earlier test builds of 0.5.5 |
 | The finished 0.5.5+hotfix1 | Started three times on PengVIn with VISE 1.2.6: also a script reload in the running game, a save right after it and a fresh start with that save |
-| New in 0.5.5+hotfix1, on PengVIn: Key Lento chosen from its menu row inside the house, the bedroom finished, the second Dolores gone, questions with VISE's text labels used up, giving up after three tries, a part of the mod switching itself off | Works |
+| New in 0.5.5+hotfix1, on PengVIn: Key Lento chosen from its menu row inside the house, the bedroom finished, the leftover at Key Lento gone, questions with VISE's text labels used up, giving up after three tries, a part of the mod switching itself off | Works |
 | New in 0.5.5+hotfix1: really going back with the new row (its page was seen), the home rows other than Key Lento's and Starlet Motel's, paying from a row; the library's note that the mod is off, written again after it failed; the log's words about a call another mod has | Tested outside the game only |
 | Going back to the days after VCIA Takedown | Worked with earlier versions: the money stays. Not tried again since, and nobody has played the last chapters from there yet |
 
