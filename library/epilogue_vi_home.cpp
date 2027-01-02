@@ -136,12 +136,15 @@ bool take_away(const Path& file) { return unlink(file.c_str()) == 0; }
 #endif
 
 Path file; // empty: its place is not known, nothing is kept
-bool off = false;
+bool off = false; // what the file says
+constexpr std::chrono::seconds PACE{60}; // a file that can't be made or taken away is tried again this often
+Clock::time_point again{};
+bool failed = false;
 
 // At the library's start, before any savegame. True: the mod was switched off.
 bool start()
 {
-    file = folder(), off = false;
+    file = folder(), off = failed = false;
     if (file.empty())
         return false;
     // VISE can load a copy from a folder of its own inside the library's, which it clears.
@@ -154,14 +157,24 @@ bool start()
     return off;
 }
 
-// What the script says, each second. Written only when it is another than before.
+// What the script says, each second. Written only when it is another than the file says; what fails is said once and tried again later.
 void keep(bool now)
 {
-    if (file.empty() || now == off)
+    if (file.empty())
         return;
-    off = now;
-    if (!(now ? make(file) : take_away(file)) && is_there(file) != now)
-        say("the switch could not be kept for the next start of the game");
+    if (now == off) {
+        failed = false;
+        return;
+    }
+    if (failed && Clock::now() < again)
+        return;
+    if ((now ? make(file) : take_away(file)) || is_there(file) == now) {
+        off = now, failed = false;
+        return;
+    }
+    again = Clock::now() + PACE;
+    if (!std::exchange(failed, true))
+        say("the switch could not be kept for the next start of the game, it is tried again each minute");
 }
 } // namespace mark
 
@@ -633,17 +646,69 @@ void VISE_CALL on_partner(void*, vise_str_view_t, vise_str_view_t payload)
     heard = 0;
 }
 
-// Every library like this one says that it is there; up to 0.5.1 without a number.
+// Every library like this one says that it is there. What each version sends:
+//   0.5.0 and 0.5.1:             {"house":true}
+//   0.5.1's package for PengVIn: {"rev":1,"page":true, seven more switches, the last of them "house":true}
+//   from 0.5.2 on:               {"house":true,"bed":false,"library":"NUMBER"}
+// The number of who sent this, 0 for those without one; nothing: no library sends this, whoever did.
+std::optional<std::uint64_t> sent_by_library(std::string_view text)
+{
+    constexpr std::string_view BLANK = " \t\r\n";
+    const auto next = [&] { text.remove_prefix(std::min(text.find_first_not_of(BLANK), text.size())); return text.empty() ? '\0' : text.front(); };
+    const auto one = [&](std::size_t length) { const auto was = text.substr(0, length); text.remove_prefix(was.size()); return was; };
+    const auto words = [&]() -> std::optional<std::string_view> { // between quotes; none of ours has a backslash in it
+        const auto end = next() == '"' ? text.find('"', 1) : text.npos;
+        if (end == text.npos)
+            return {};
+        const auto all = one(end + 1).substr(1, end - 1);
+        return all.find('\\') == all.npos ? std::optional(all) : std::nullopt;
+    };
+    if (text.size() > 1024 || next() != '{')
+        return {};
+    one(1);
+    std::string_view house, rev, page, library;
+    std::size_t fields = 0;
+    for (char after = ','; after == ','; ++fields) {
+        const auto name = words();
+        if (!name || next() != ':')
+            return {};
+        one(1);
+        std::string_view value;
+        const bool quoted = next() == '"';
+        if (quoted) {
+            const auto inside = words();
+            if (!inside)
+                return {};
+            value = *inside;
+        } else
+            value = one(std::min(text.find_first_of(" \t\r\n,}"), text.size()));
+        if (quoted != (*name == "library") && (*name == "house" || *name == "rev" || *name == "page" || *name == "library"))
+            return {};
+        (*name == "house" ? house : *name == "rev" ? rev : *name == "page" ? page : *name == "library" ? library : value) = value;
+        after = next();
+        one(1);
+        if (after != ',' && after != '}')
+            return {};
+    }
+    if (next() || !text.empty() || (house != "true" && house != "false"))
+        return {};
+    const auto number_in = [](std::string_view digits) -> std::optional<std::uint64_t> {
+        std::uint64_t n = 0;
+        const auto read = std::from_chars(digits.data(), digits.data() + digits.size(), n);
+        return !digits.empty() && read.ec == std::errc{} && read.ptr == digits.data() + digits.size() ? std::optional(n) : std::nullopt;
+    };
+    if (library.data()) {
+        const auto theirs = number_in(library);
+        return theirs && *theirs ? theirs : std::nullopt;
+    }
+    return fields == 1 || (page == "true" && number_in(rev)) ? std::optional<std::uint64_t>(0) : std::nullopt;
+}
+
 void VISE_CALL on_config(void*, vise_str_view_t, vise_str_view_t payload)
 {
-    const std::string text(payload.data ? payload.data : "", payload.len);
-    if (other_library || text.find("\"house\":") == std::string::npos)
+    if (other_library)
         return;
-    const auto at = text.find("\"library\":\"");
-    std::uint64_t theirs = 0;
-    if (at != std::string::npos)
-        std::from_chars(text.data() + at + 11, text.data() + text.size(), theirs);
-    if (theirs < number) {
+    if (const auto theirs = sent_by_library({payload.data ? payload.data : "", payload.data ? payload.len : 0}); theirs && *theirs < number) {
         other_library = true;
         say("another one is installed and does this already; this one rests");
     }
@@ -701,10 +766,10 @@ using Native = void(GAMES_OWN*)(Call*);
 
 // One of the title's own functions, answered by us first. Whoever cannot have it leaves the work to the script.
 template <std::size_t N>
-bool take_call(const std::string& what, Address place, const std::uint8_t (&starts)[N], void* ours, void** games, const char* without = "the script does it alone") // without: nullptr: nothing is said if it can't be had
+bool take_call(const std::string& what, Address place, const std::uint8_t (&starts)[N], void* ours, void** games, const char* without = "the script does it alone")
 {
     if (host->abi_minor < 6 || !host->register_hook)
-        return without ? say(what + ": this VISE has no hooks, " + without) : void(), false;
+        return say(what + ": this VISE has no hooks, " + without), false;
     vise_hook_desc_v1 hook{};
     hook.size = sizeof hook;
     hook.target_rva = place;
@@ -714,11 +779,12 @@ bool take_call(const std::string& what, Address place, const std::uint8_t (&star
     hook.expected_len = N;
     vise_handle_t handle{};
     const auto s = host->register_hook(host->ctx, &hook, &handle);
-    const std::string rest = without ? without : "";
-    if (s == VISE_OK || without)
-        say(what + (s == VISE_OK ? ": ready"
-                    : s == VISE_ERR_ALREADY_REGISTERED ? ": another mod has this call, " + rest
-                                                      : ": not possible (" + std::to_string(s) + "), " + rest));
+    // Another mod that was first is either known to VISE, or has changed the first bytes, which then are not those expected.
+    const bool other_mod = s == VISE_ERR_ALREADY_REGISTERED || s == VISE_ERR_NOT_FOUND;
+    if (s != VISE_OK)
+        say(what + (other_mod ? ": another mod seems to have this call already (" : ": not possible (") + std::to_string(s) + "), " + without);
+    else
+        say(what + ": ready");
     return s == VISE_OK;
 }
 
@@ -919,6 +985,8 @@ void VISE_CALL on_saves(void*, vise_str_view_t, vise_str_view_t payload)
         return;
     asked = asked || silent > 5; // it is new here, or was loaded again
     silent = 0;
+    if (words.find("\"on\":\"") == std::string_view::npos && words.find("\"off\":\"") == std::string_view::npos)
+        return; // loaded again, it has not read the savegame yet: what the one before it said still holds
     const std::uint32_t now = wake::homes_in(words, "\"on\":\"") | wake::homes_in(words, "\"off\":\"") << 8;
     static std::uint32_t said = 0;
     if (now != said && now != 0) {
@@ -966,8 +1034,23 @@ constexpr std::uint32_t PROMPT = 0xE2AD4E4C, RUNNING = 0xAB80B68E, RUNNING_CHECK
 constexpr std::uint64_t PLAYER_PED = 0x6471F11FF69D8A77, PED_HERO = 0x6DEF2C9A2589560C, COORDS = 0x6C660BB25792A0F9;
 constexpr std::uint32_t HERO_LUCIA = 0x3F959856;
 constexpr float HOUSE[2]{-2350.0f, -5536.6f}, BY_HOUSE = 120.0f, IN_HOUSE = 25.0f;
-constexpr Range WHERE{0x100000000, 0x300000000};
 constexpr std::size_t MOST_KNOWN = 32;
+
+// How the prompt is looked for. With PengVIn it lies between 4 and 12 GB. With Tequila on Windows there is nothing at all
+// there, but the game's memory stays below 1 TB, where "head out" is looked for too. That is more to read, and the
+// thread has other work: a look ends after a second, the next goes on from there, and after so many it waits for somebody to come home.
+struct Search {
+    Range where;
+    bool shared;          // also what is shared with the graphics card, last
+    Clock::duration most; // for one look; 0: as long as it takes
+    unsigned looks;       // for each time somebody comes home; 0: no end
+};
+[[maybe_unused]] constexpr Search ON_LINUX{{0x100000000, 0x300000000}, true, {}, 0}, ON_WINDOWS{{0x100000000, 0x10000000000}, false, std::chrono::seconds(1), 24};
+#ifdef _WIN32
+constexpr const Search& HERE = ON_WINDOWS;
+#else
+constexpr const Search& HERE = ON_LINUX;
+#endif
 
 // Every place the prompt was found at, also those of a house that is gone: one loaded anew often gets the same place.
 std::mutex lock;
@@ -1083,23 +1166,38 @@ bool set_record()
     return true;
 }
 
+Address go_on = 0;         // where the next look begins; 0: from the start, as the last one got through
+Clock::duration before{};  // spent and read by the looks that did not get through
+Address read_before = 0;
+bool told_missing = false; // said once
+
 // Off the script thread: looks through the game's memory once; what is found is put to use at once.
-void look()
+void look(const Search& how = HERE)
 {
     const auto begin = Clock::now();
+    const auto took = [&] { return std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(before + (Clock::now() - begin)).count()) + " ms"; };
+    if (!go_on)
+        before = {}, read_before = 0;
+    Address seen = read_before;
+    int steps = 0;
     std::vector<std::uint8_t> buffer(0x100000 + 0x10);
-    std::vector<Range> all = ranges(WHERE.from, WHERE.to, false);
+    std::vector<Range> all = ranges(how.where.from, how.where.to, false);
     const std::vector<Range> usual = all;
-    for (const auto& r : ranges(WHERE.from, WHERE.to, true)) // what is shared with the card comes last: slow to read
+    for (const auto& r : how.shared ? ranges(how.where.from, how.where.to, true) : std::vector<Range>{}) // what is shared with the card comes last: slow to read
         if (std::none_of(usual.begin(), usual.end(), [&](const auto& u) { return u.from == r.from && u.to == r.to; }))
             all.push_back(r);
     for (const auto& r : all)
-        for (Address p = r.from; p < r.to; p += 0x100000) {
+        for (Address p = std::max(r.from, go_on); p < r.to; p += 0x100000) {
             if (stopping || !at_home || there)
                 return;
+            if (how.most > Clock::duration{} && steps++ && Clock::now() - begin >= how.most) { // one step at least, or it would never get on
+                go_on = p, before += Clock::now() - begin, read_before = seen;
+                return;
+            }
             const std::size_t len = static_cast<std::size_t>(std::min<Address>(buffer.size(), r.to - p));
             if (!read(p, buffer.data(), len))
                 continue;
+            seen += std::min<Address>(len, 0x100000);
             for (std::size_t i = 0; i + 0x10 <= len; i += 4) {
                 if (value<std::uint32_t>(buffer.data(), i) != PROMPT || value<std::uint32_t>(buffer.data(), i + 8) != RUNNING || !who_is_asked(p + i))
                     continue;
@@ -1114,17 +1212,18 @@ void look()
                 std::uint32_t is = 0;
                 if (asks_for == LUCIA && read(who_is_asked(p + i), &is, sizeof is) && is == JASON)
                     missed = true;
-                say("the bed at Key Lento: found after " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - begin).count()) + " ms");
+                say("the bed at Key Lento: found after " + took() + ", at " + std::to_string((p + i) >> 30) + " GB" + (missed ? ", made for Jason" : ""));
+                go_on = 0;
                 apply();
             }
         }
-    static bool told = false;
-    if (!told)
-        told = true, say("the bed at Key Lento: not found, looked for " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - begin).count()) + " ms");
+    go_on = 0;
+    if (!told_missing)
+        told_missing = true, say("the bed at Key Lento: not found, looked for " + took() + " through " + std::to_string(seen >> 20) + " MB in " + std::to_string(all.size()) + " pieces");
 }
 
 // Off the script thread: until a prompt is known, and again whenever one of the two comes home.
-void search()
+void search(const Search& how)
 {
     static unsigned done = 0, looks = 0;
     static Clock::time_point next{}, find{};
@@ -1138,13 +1237,14 @@ void search()
     }
     if (const unsigned now = again; now != done)
         done = now, looks = 0, next = Clock::time_point{};
-    if (!at_home || there || Clock::now() < next)
+    if (!at_home || there || Clock::now() < next || (how.looks && looks >= how.looks))
         return;
     const auto begin = Clock::now();
-    look();
-    // The house may still be loading; later only now and then.
-    next = Clock::now() + std::max<Clock::duration>(std::chrono::seconds(++looks < 6 ? 2 : 30), (Clock::now() - begin) * 4);
+    look(how);
+    // The house may still be loading; later only now and then, but a look that did not get through goes on soon.
+    next = Clock::now() + std::max<Clock::duration>(std::chrono::seconds(++looks < 6 || go_on ? 2 : 30), (Clock::now() - begin) * 4);
 }
+void search() { search(HERE); }
 
 // ---- the lying-down scene
 
@@ -2088,6 +2188,9 @@ struct Table {
     vise_status_t(VISE_CALL* save_data_get)(void*, const char*, std::uint64_t*, char*, std::uint32_t, std::uint32_t*, std::int32_t*);
 };
 using GetTable = int(VISE_CALL*)(void*, std::uint32_t);
+constexpr std::uint32_t TABLE_VERSION = 1; // VISE_GAMEUI_API_VERSION; within it VISE only adds at the end
+static_assert(offsetof(Table, save_data_get) == 416);
+constexpr const char* WITHOUT = "a loaded game starts where the title says";
 
 GetTable find_table()
 {
@@ -2151,8 +2254,13 @@ bool want_note()
         tell("the note was asked for 400 times in vain, from now on once a second");
     if (!table.save_data_get) {
         Table now{};
-        if (!get(&now, sizeof now) || now.size < sizeof now || !now.ctx || !now.save_data_get)
+        if (!get(&now, sizeof now)) // not there yet
             return false;
+        if (now.version != TABLE_VERSION || now.size < sizeof now || !now.ctx || !now.save_data_get) {
+            no_table = true;
+            say("start place: VISE's table for notes is not the one this was made for (version " + std::to_string(now.version) + ", " + std::to_string(now.size) + " bytes), " + WITHOUT);
+            return true;
+        }
         table = now;
     }
     std::uint64_t load = 0;
@@ -2320,11 +2428,11 @@ void start()
     if (!read(game + AFTER_LOAD, is, sizeof is))
         return tell("not placed: the title's function can't be read");
     if (const auto differ = std::mismatch(std::begin(is), std::end(is), std::begin(BODY)).first; differ != std::end(is))
-        return tell("not placed: the title's bytes differ at " + std::to_string(differ - is));
+        return say("start place: another mod seems to have changed this function already (at byte " + std::to_string(differ - is) + "), " + WITHOUT);
     // Only both together: with the first alone the script would take the player back to the old home.
-    if (!take_call("start place, the script's record", HAND_OVER, STARTS_OVER, reinterpret_cast<void*>(hand_over), reinterpret_cast<void**>(&games_over), nullptr))
+    if (!take_call("start place, the script's record", HAND_OVER, STARTS_OVER, reinterpret_cast<void*>(hand_over), reinterpret_cast<void**>(&games_over), WITHOUT))
         return tell("not placed: VISE has no hooks, or refused the script's record");
-    taken = take_call("start place", AFTER_LOAD, STARTS, reinterpret_cast<void*>(after_load), reinterpret_cast<void**>(&games), nullptr);
+    taken = take_call("start place", AFTER_LOAD, STARTS, reinterpret_cast<void*>(after_load), reinterpret_cast<void**>(&games), WITHOUT);
     if (!taken)
         return tell("not placed: VISE has no hooks, or refused this one");
     if (!want_note())
@@ -2724,7 +2832,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     info->abi_major = api->abi_major;
     info->abi_minor = std::min<std::uint16_t>(api->abi_minor, VISE_ABI_MINOR);
     info->name = text("Epilogue VI home life");
-    info->version = text("0.5.5");
+    info->version = text("0.5.5+hotfix1");
     info->author = text("aeternitas97");
 
     vise_target_image_info_v1 image{};

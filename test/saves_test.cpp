@@ -72,6 +72,10 @@ int main(int count, char** given)
     s::collect(&block), last_said.clear(), s::frame(0.02), check("written right already: nothing to say", last_said.empty() && only(0, 0, 0, 0, 1));
     hear("{\"on\":\"motel bayside hotel tower\",\"off\":\"keylento\"}"), fill(), s::collect(&block), check("four open, one closed", only(0, 1, 1, 1, 1));
     hear("{\"on\":\"\",\"off\":\"\"}"), fill(), s::collect(&block), check("nothing to put right: the same", only(1, 0, 0, 0, 0));
+    hear("{\"on\":\"tower\",\"off\":\"keylento\"}"), hear("{\"enabled\":true}"), fill(), s::collect(&block);
+    check("the script is loaded anew and has read nothing yet, a save at once: still put right", only(0, 0, 0, 0, 1));
+    hear("{\"enabled\":false}"), check("... its switch is heard all the same", s::start_place_off && s::notes != 0), hear("{\"enabled\":true}");
+    s::apply(&block), applied = 0, hear("{\"enabled\":true}"), fill(), s::collect(&block), check("... after another savegame was read: nothing of the one before", only(1, 0, 0, 0, 0));
 
     hear("{\"on\":\"tower\",\"off\":\"keylento\"}");
     check("no block", s::collect(nullptr) == 0x1234);

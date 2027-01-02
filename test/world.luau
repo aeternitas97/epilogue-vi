@@ -1,6 +1,9 @@
 -- A pretend title for scripts/epilogue_vi.luau. Run first, then the script, then cases.luau.
 World = { faded = true, mission = false, tags = {}, on = {}, flags = {}, homes = {}, places = {}, bank = 100000, x = 0, y = 0, blob = nil, gen = 0, store = {}, hints = {}, pages = {}, unknown = {} }
 local W = World
+-- Where the title's program lies: PengVIn's place, or BASE = another one before this file (Windows puts it where it likes); BASE = false: VISE does not say.
+local HOME = 0x140000000
+W.base = if BASE == nil then HOME else BASE
 local function joaat(s) local h = 0
   for i = 1, #s do h = bit32.band(h + string.byte(string.lower(s), i), 0xFFFFFFFF) h = bit32.band(h + bit32.lshift(h, 10), 0xFFFFFFFF) h = bit32.bxor(h, bit32.rshift(h, 6)) end
   h = bit32.band(h + bit32.lshift(h, 3), 0xFFFFFFFF) h = bit32.bxor(h, bit32.rshift(h, 11)) return bit32.band(h + bit32.lshift(h, 15), 0xFFFFFFFF) end
@@ -26,7 +29,7 @@ N["0xE52EA7D1124F58AF"] = function(_, place) W.targets[place], W.begun[place], W
 N["0xD27A19DCD53DA5DB"] = function(place) return (if W.begun[place] then W.targets[place] else W.places[place]) or 0 end
 -- "Still to come" is only true from the moment an order is taken: one that is merely listed is not told of. Read from the title's program.
 N["0x6D433D5A67282592"] = function(place) return W.begun[place] ~= nil and W.places[place] ~= W.targets[place] end
-N["0xB3F14DF572966FCA"] = function() assert(W.loading or W.black, "forced in plain sight") W.force = true W.forced += 1 end
+N["0xB3F14DF572966FCA"] = function() assert(W.loading or W.black or W.athome, "forced in plain sight") W.force = true W.forced += 1 end
 N["0x13280013DA93A704"] = function(place) return W.targets[place] or W.places[place] or 0 end
 N["0x6F9A64F38E2B40A7"] = function() return W.loading == true end
 local function map_states(step)
@@ -82,10 +85,16 @@ N["INTERIOR::IS_INTERIOR_ENTITY_SET_ACTIVE"] = function(i, s) assert(i == 77) re
 N["INTERIOR::DEACTIVATE_INTERIOR_ENTITY_SET"] = function(i, s) assert(i == 77) W.cleared = W.ticks if s ~= W.held then W.sets[s] = nil end end
 N["INTERIOR::ACTIVATE_INTERIOR_ENTITY_SET"] = function(i, s) assert(i == 77 and (W.cleared ~= W.ticks or W.held ~= nil)) W.sets[s] = true end
 W.deeds = {}
+-- As VISE gives it: a number, and above 32 bits a text.
+N["VISE::_GAME_IMAGE_BASE"] = function() return if not W.base then nil elseif W.base == HOME then HOME else string.format("0x%X", W.base) end
+-- Whether a request begins with the address of that place in the program.
+function W.points(b, at) return W.base ~= false and buffer.readu32(b, 4) * 0x100000000 + buffer.readu32(b, 0) == W.base + at end
+-- The labels the lists borrow: W.nolabels = the title has none of them.
+N["HUD::DOES_TEXT_LABEL_EXIST"] = function(n) assert(type(n) == "number") return not W.nolabels end
 local THINGS = -1073741822 -- 0xC0000002: where the savegames keep the deeds; the title knows no other inventory with them
 local AWARDS = { [0xF4A0B45A] = 0x85E736E9, [0x199D5C74] = 0x2BFC1C7D, [0xBB891B76] = 0x3BBF01DD } -- the awards of the Y Hotel and the Penthouse bring nothing
 N["INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID"] = function(inv, id) return if inv == THINGS and W.deeds[id] then 1 else 0 end
-N["INVENTORY::_INVENTORY_CONSUME_ITEM_REQUEST"] = function(inv, b) assert(buffer.readu32(b, 8) == 0x43B7248B and buffer.readu32(b, 0) == 0x43EABFE1 and buffer.readu32(b, 4) == 1)
+N["INVENTORY::_INVENTORY_CONSUME_ITEM_REQUEST"] = function(inv, b) assert(buffer.readu32(b, 8) == 0x43B7248B and W.points(b, 0x3EABFE1), "not the title's own kind")
   local deed = AWARDS[buffer.readu32(b, 0x14)] if inv ~= THINGS or not deed then return 0 end W.deeds[deed] = true return 1 end
 local TOP, LIST = 0x93247565, 0x9324756C
 N["INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID"] = function(inv, parent, item, slot, out)
@@ -95,7 +104,7 @@ N["INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID"] = function(inv, parent, item, slo
   if not found then return false end
   buffer.writeu32(out, 0, 0x80000000) buffer.writeu32(out, 8, 0x0ED1E5AA) buffer.writeu32(out, 12, found) return true end
 N["INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID"] = function(inv, b)
-  assert(inv == THINGS and buffer.readu32(b, 0) == 0x43EAE9DD and buffer.readu32(b, 4) == 1 and buffer.readu32(b, 8) == 0x43B7248B)
+  assert(inv == THINGS and W.points(b, 0x3EAE9DD) and buffer.readu32(b, 8) == 0x43B7248B)
   assert(buffer.readi32(b, 0x28) == 1 and buffer.readu32(b, 0x2C) == 0x80000000 and buffer.readu32(b, 0x38) == LIST and buffer.readu32(b, 0x3C) == 0xE99F1E83)
   W.adds = (W.adds or 0) + 1 W.deeds[buffer.readu32(b, 0x24)] = true return 1 end
 -- Lucia's bed: two places (rest 1, sleep 2), who lies there, the clock and the fade.
@@ -208,25 +217,108 @@ do
   N["TASK::TASK_USE_SCENARIO_POINT"] = function(h, ...) if h == "them" then W.them.tasks = (W.them.tasks or 0) + 1 else use(h, ...) end end
   N["TASK::GET_SCENARIO_POINTS_IN_AREA"] = function(x, y, z, r, out) W.house, W.px = x ~= -2352.46, x if x == -2352.46 then return list(x, y, z, r, out) end buffer.writeu32(out, 0, 0x20000) return 2 end
 end
+-- W.zoo: animals (kind 1) and things (kind 3) of the title by handle: model, x, y, z, hid. W.without(name): the title does not know that call.
+W.zoo, W.searched = {}, {}
+do
+  local is, at, model, show, seen = N["ENTITY::DOES_ENTITY_EXIST"], N["ENTITY::GET_ENTITY_COORDS"], N["ENTITY::GET_ENTITY_MODEL"], N["ENTITY::SET_ENTITY_VISIBLE"], N["ENTITY::IS_ENTITY_VISIBLE"]
+  N["ENTITY::DOES_ENTITY_EXIST"] = function(h) return W.zoo[h] ~= nil or is(h) end
+  N["ENTITY::GET_ENTITY_COORDS"] = function(h, b) local a = W.zoo[h] if a then return a.x, a.y, a.z end return at(h, b) end
+  N["ENTITY::GET_ENTITY_MODEL"] = function(h) return if W.zoo[h] then W.zoo[h].model else model(h) end
+  N["ENTITY::SET_ENTITY_VISIBLE"] = function(h, on) if W.zoo[h] then W.zoo[h].hid = not on W.zoo[h].told = (W.zoo[h].told or 0) + 1 else show(h, on) end end
+  N["ENTITY::IS_ENTITY_VISIBLE"] = function(h) if W.zoo[h] then return not W.zoo[h].hid end return seen(h) end
+  local sets, last = {}, 0
+  function W.open_sets() local n = 0 for _ in sets do n += 1 end return n end
+  N["ITEMSETS::CREATE_ITEMSET"] = function() last += 1 sets[last] = {} return last end
+  N["ITEMSETS::DESTROY_ITEMSET"] = function(s) sets[s] = nil end
+  N["ITEMSETS::GET_ITEMSET_SIZE"] = function(s) return #sets[s] end
+  N["ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET"] = function(i, s) return s * 1000 + i end
+  N["ENTITY::_GET_ENTITIES_NEAR_POINT"] = function(x, y, z, r, s, kind)
+    W.searched[kind] = (W.searched[kind] or 0) + 1
+    for h, a in W.zoo do if a.kind == kind and (a.x - x) ^ 2 + (a.y - y) ^ 2 + (a.z - z) ^ 2 <= r * r then table.insert(sets[s], h) end end return #sets[s] end
+  local function item(i, kind) local h = sets[i // 1000][i % 1000 + 1] assert(W.zoo[h].kind == kind, "asked for as another kind") return h end
+  N["MISC::_GET_PED_FROM_INDEXED_ITEM"] = function(i) return item(i, 1) end
+  N["MISC::_GET_OBJECT_FROM_INDEXED_ITEM"] = function(i) return item(i, 3) end
+  N["MISC::_GET_VEHICLE_FROM_INDEXED_ITEM"] = function(i) return item(i, 2) end
+  function W.without(name) local f = N[name] N[name] = nil return function() N[name] = f W.unknown[name] = nil end end
+end
 local function bed_list(at, size)
   local b = buffer.create(size)
   if at == 0x20000 then buffer.writeu32(b, 8, 2) buffer.writeu32(b, 16, 16) return b end
   buffer.writestring(b, 0, if at == 0x20028 then "bedplace00000001" else "bedplace00000002") return b
 end
-local KINDS = { [0x143EABFF1] = { 0x9322BA5B, 0xC2C57075 }, [0x143EAE9ED] = { 0xDF027728, 0xD21B3990 } }
-vise = { joaat = joaat, memory = { read = function(at, size) if at >= 0x20000 and at < 0x20100 then return bed_list(at, size) end if at == 0x141BFA991 then if W.queue == nil then return nil end local b = buffer.create(6) buffer.writestring(b, 0, "\x8B\x05\xD1\x23\xCD\x05") return b elseif at == 0x1478CCD68 then local b = buffer.create(4) buffer.writeu32(b, 0, W.queue) return b end local k = assert(KINDS[at]) local b = buffer.create(8) if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end return b end }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m W.logs = W.logs or {} table.insert(W.logs, tostring(m)) end,
+local KINDS = { [0x3EABFF1] = { 0x9322BA5B, 0xC2C57075 }, [0x3EAE9ED] = { 0xDF027728, 0xD21B3990 } } -- as all places below: from the program's start
+W.reads = {} -- what was read in the program
+-- The title's prompts: W.prompts = rows { name, x, y, z, h = entity, flags, id }; W.noprompts = "list" or "row": that can't be read, a number: so many are told of.
+W.prompts, W.listreads, W.rowreads, W.inhibits, W.includes = {}, 0, 0, {}, {}
+local LIST, ROWS = 0x30000000, 0x31000000
+local function prompt_by(id, flag, on) assert(id >= -0x80000000 and id < 0x80000000, "not an i32") for _, r in W.prompts do if r.id == id % 0x100000000 then r.flags = if on then bit32.bor(r.flags, flag) else bit32.band(r.flags, bit32.bnot(flag)) end end end
+N["PLAYER::_INHIBIT_INTERACTION"] = function(id) table.insert(W.inhibits, id) prompt_by(id, 0x20, true) end
+N["PLAYER::_INCLUDE_INTERACTION"] = function(id) table.insert(W.includes, id) prompt_by(id, 0x20, false) end
+local function prompts(at, size)
+  assert(size <= 4096)
+  local b = buffer.create(size)
+  if at == LIST + 0xAC then
+    W.listreads += 1 if W.noprompts == "list" then return nil end
+    buffer.writeu32(b, 0, if type(W.noprompts) == "number" then W.noprompts else #W.prompts)
+    for i, r in W.prompts do buffer.writeu32(b, 4 + (i - 1) * 8, if W.noprompts == "nil" then 0 else ROWS + (r.at or i) * 0x1000) end -- at: where the row lies, else by its place in the list
+    return b
+  end
+  W.rowreads += 1 if W.noprompts == "row" then return nil end
+  local slot, from, r = (at - ROWS) // 0x1000, (at - ROWS) % 0x1000, nil
+  for i, one in W.prompts do if (one.at or i) == slot then r = one end end
+  local whole = buffer.create(0x260)
+  buffer.writeu32(whole, 0x24, r.name) buffer.writef32(whole, 0x30, r.x) buffer.writef32(whole, 0x34, r.y) buffer.writef32(whole, 0x38, r.z)
+  buffer.writeu32(whole, 0x58, r.h or 0x1FFFF) buffer.writeu32(whole, 0x8C, r.flags) buffer.writeu32(whole, 0x248, r.id)
+  buffer.copy(b, 0, whole, from, size) return b
+end
+-- W.memreads: every read of memory there was; W.mostreads: the most in one frame.
+W.memreads, W.mostreads = 0, 0
+local function memory(at, size)
+  W.memreads += 1
+  if at >= LIST and at < ROWS + 0x1000000 then return prompts(at, size) end
+  if at >= 0x20000 and at < 0x20100 then return bed_list(at, size) end
+  local place = if W.base then at - W.base else -1
+  if place == 0xA9B3E18 then local b = buffer.create(8) buffer.writeu32(b, 0, LIST) return b end
+  if place == 0x1BFA991 then
+    if W.queue == nil then return nil end
+    local b = buffer.create(6) buffer.writestring(b, 0, "\x8B\x05\xD1\x23\xCD\x05") return b
+  elseif place == 0x78CCD68 then
+    W.reads.length = true
+    local b = buffer.create(4) buffer.writeu32(b, 0, W.queue) return b
+  end
+  local k = KINDS[place]
+  if k == nil then assert(W.base ~= HOME, "read elsewhere") return nil end -- nothing lies there
+  local b = buffer.create(8)
+  if not W.elsewhere then buffer.writeu32(b, 0, k[1]) buffer.writeu32(b, 4, k[2]) end
+  return b
+end
+-- As VISE has it: a tick handler that ends with an error is never called again, and nobody is told. So only with W.faulty; else the error comes out here.
+-- W.endless(): called by a pretend call, it is VISE's step limit: nothing more is done in this tick, no pcall helps, and the handler is gone.
+W.handlers = {}
+function W.endless() coroutine.yield("ended") end
+function W.tick(step)
+  for i = 1, #W.handlers do
+    local f = W.handlers[i]
+    if not W.faulty then f(step) elseif f then
+      local thread = coroutine.create(f)
+      local ok, why = coroutine.resume(thread, step)
+      if not ok or coroutine.status(thread) ~= "dead" then W.handlers[i] = false W.ended = (W.ended or 0) + 1 W.why = why end
+    end
+  end
+end
+vise = { joaat = joaat, memory = { read = memory }, mm3_64 = function(n) return n end, log = function(m) if W.verbose then print("   " .. m) end W.last = m W.logs = W.logs or {} table.insert(W.logs, tostring(m)) if not W.faulty and string.find(m, "^epilogue_vi: part .*: error") then error(m, 0) end end, -- an error the script catches itself counts as one here, unless W.faulty
   native = { available = function() return true end, handle_valid = function(h) return h ~= nil end, call = function(id, sig, ...) local f = N[id] if f == nil then W.unknown[id] = true error("unknown native " .. id) end return f(...) end },
   storage = { get = function(k) return W.store[k] end, set = function(k, v) W.store[k] = v end },
   gameui = { save_get = function(name) if string.find(name, "^Epilogue VI cars") then W.carblobs = W.carblobs or {} return W.gen, W.carblobs[name] end if W.notread then return W.gen, nil, "not_read" end return W.gen, W.blob end, save_reset = function() W.gen += 1 W.blob = nil return W.gen end, save_set = function(name, g, t) if string.find(name, "^Epilogue VI cars") then W.carblobs[name] = t return true end if g ~= W.gen or W.nowrite then return false, "not_found" end W.blob = t return true end },
   story = { run_flow = function(node) if W.busy then return false, "cooldown" end W.jumped = node W.flow = "running" return true end, flow_status = function() return W.flow or "idle", 0 end, is_mission_active = function() return W.mission end },
-  on_unload = function(f) W.unload = f end, events = { on = function(name, f) if name == "epilogue_vi:tomas_here" then W.tomas_here = f elseif name == "epilogue_vi:config" then W.config = f else error("nobody sends " .. tostring(name)) end end, emit = function(name, what) W.sent[name] = what if name == "epilogue_vi:tomas" and W.tomas_script then W.tomas_here({ here = true }) end end }, on_tick = function(f) W.tick = f end }
-local page = { add_toggle = function(_, id, label, _, _, f) W.rows = W.rows or {} W.rows[id] = label W[id .. "_toggle"] = f end, add_action = function(_, id, _, _, f) W[id .. "_action"] = f end, set_toggle = function() end }
+  on_unload = function(f) W.unload = f end, events = { on = function(name, f) if name == "epilogue_vi:tomas_here" then W.tomas_here = f elseif name == "epilogue_vi:config" then W.config = f else error("nobody sends " .. tostring(name)) end end, emit = function(name, what) W.sent[name] = what if name == "epilogue_vi:tomas" and W.tomas_script then W.tomas_here({ here = true }) end end }, on_tick = function(f) table.insert(W.handlers, f) end }
+local page = { add_toggle = function(_, id, label, _, _, f) W.rows = W.rows or {} W.rows[id] = label W[id .. "_toggle"] = f end, add_action = function(_, id, label, _, f) W.actions = W.actions or {} table.insert(W.actions, id .. " = " .. label) W[id .. "_action"] = f end, set_toggle = function() end }
 local bridge = { add_menu = function() return page end, sync = function() end, poll = function() end, is_dirty = function() return false end }
 require = function(n)
   if n == "menu_bridge" then return { new = function() return bridge end } end
-  if n == "list_menu_helpers" then return { is_open = function() return W.ask ~= nil end, highlighted = function() return W.row or 1 end } end
+  if n == "list_menu_helpers" then return { is_open = function() return W.ask ~= nil end, highlighted = function() return W.row or 1 end, LABEL_POOL = { "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12" } } end
   assert(n == "game_ui", n)
-  return { prompt_at = function(_, _, _, text, press) W.prompt = { text = text, press = press, remove = function() W.prompt = nil end } return W.prompt end, update = function() end, hint = function(_, text) table.insert(W.hints, text) table.insert(W.pages, "hint: " .. text) end, close_menu = function() W.ask = nil end, ask = function(o) if o.body then table.insert(W.pages, "question: " .. o.body) end if W.noask then return false, "no free label" end W.ask = o return true end }
+  return { prompt_at = function(_, _, _, text, press) W.prompt = { text = text, press = press, remove = function() W.prompt = nil end } return W.prompt end, update = function() end, hint = function(_, text) table.insert(W.hints, text) table.insert(W.pages, "hint: " .. text) end, close_menu = function() W.ask = nil end, ask = function(o) if o.body then table.insert(W.pages, "question: " .. o.body) end if W.noask and (W.noask ~= "words" or type(o.options[1]) == "string") then return false, "no label left in ListMenu.LABEL_POOL for row 1" end W.ask = o return true end }
 end
 -- W.parks: the title puts away whoever is held by nobody and over a kilometre from the player, within 4 s, and holds them still
 -- there. Once the library refuses nothing any more, it brings them back itself 4 s later, as a companion: W.returned.
@@ -246,5 +338,5 @@ end
 local frame = 0
 function W.seconds(n)
   local step = 1 / (FPS or 10)
-  for _ = 1, n * (FPS or 10) do frame += 1 if FPS == nil or frame % (FPS // 10) == 0 then W.ticks = (W.ticks or 0) + 1 end W.tick(step) map_states(step) if W.parks then W.companion(step) title_parks(step) end end
+  for _ = 1, n * (FPS or 10) do frame += 1 if FPS == nil or frame % (FPS // 10) == 0 then W.ticks = (W.ticks or 0) + 1 end local reads = W.memreads W.tick(step) W.mostreads = math.max(W.mostreads, W.memreads - reads) map_states(step) if W.parks then W.companion(step) title_parks(step) end end
 end

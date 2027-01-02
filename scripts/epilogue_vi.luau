@@ -9,7 +9,7 @@ local GameUI = require("game_ui")
 local MenuBridge = require("menu_bridge")
 local ListMenu = require("list_menu_helpers")
 
-local VERSION = "0.5.5"
+local VERSION = "0.5.5+hotfix1"
 local SAVE_NAME = "Epilogue VI"
 
 -- ---------------------------------------------------------------- the title's own calls
@@ -172,8 +172,26 @@ end
 -- the same award is asked for here. The call wants an object of the title's own kind, told by a
 -- number 16 bytes into its class: the title's program has that number in the check itself, so a
 -- pointer to there will do. Looked at first; where it isn't so, no deed is asked for.
-local AWARD_KIND = { at = 0x43EABFE1, lo = 0x9322BA5B, hi = 0xC2C57075 }
-local ADD_KIND = { at = 0x43EAE9DD, lo = 0xDF027728, hi = 0xD21B3990 }
+-- Where the program lies is the system's choice, and on Windows another one than elsewhere: VISE is asked for it. All
+-- places in it are given from its start (game 1.0.2.1), never as an address.
+local Game = {
+    AWARD = { at = 0x3EABFE1, lo = 0x9322BA5B, hi = 0xC2C57075 },
+    ADD = { at = 0x3EAE9DD, lo = 0xDF027728, hi = 0xD21B3990 },
+}
+-- The address of a place in the title's program, or nil when VISE does not say.
+function Game.address(at: number): number?
+    local base = call("VISE::_GAME_IMAGE_BASE", "->u64")
+    base = if type(base) == "string" then tonumber(base) else base
+    return if type(base) == "number" and base >= 65536 then base + at else nil
+end
+function Game.read(at: number, size: number): buffer?
+    local address = Game.address(at)
+    if address == nil then
+        return nil
+    end
+    local ok, got = pcall(vise.memory.read, address, size)
+    return if ok then got else nil
+end
 local AWARDS = 0x43B7248B -- why a thing is given: "awards"
 -- The things both of them share lie under this number (0xC0000002) in every savegame looked at,
 -- the deeds among them, whoever is played.
@@ -182,16 +200,20 @@ local function owns(home: Home): boolean?
     local count = call("INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", "i32,u32,b->i64", THINGS, home.deed, false)
     return if type(count) == "number" then count > 0 else nil
 end
--- A new request of that kind, or nil where the title's program lies elsewhere.
+-- A new request of that kind, or nil where the title's program is not the one known.
 local function request_of(kind): buffer?
-    local there = vise.memory.read(0x100000000 + kind.at + 0x10, 8)
-    if there == nil or buffer.readu32(there, 0) ~= kind.lo or buffer.readu32(there, 4) ~= kind.hi then
-        log("no deed: the title's program lies elsewhere")
+    local address = Game.address(kind.at)
+    local there = Game.read(kind.at + 0x10, 8)
+    if address == nil or there == nil then
+        log("no deed: the title's program could not be read")
+        return nil
+    elseif buffer.readu32(there, 0) ~= kind.lo or buffer.readu32(there, 4) ~= kind.hi then
+        log("no deed: the title's program is another one")
         return nil
     end
     local ask = buffer.create(128)
-    buffer.writeu32(ask, 0, kind.at)
-    buffer.writeu32(ask, 4, 0x1)
+    buffer.writeu32(ask, 0, address % 0x100000000)
+    buffer.writeu32(ask, 4, address // 0x100000000)
     buffer.writeu32(ask, 8, AWARDS)
     return ask
 end
@@ -215,7 +237,7 @@ local function hand_deed(home: Home): boolean
             log("no deed: the list of homes was not found")
             return false
         end
-        local ask = request_of(ADD_KIND)
+        local ask = request_of(Game.ADD)
         if ask == nil then
             return false
         end
@@ -225,7 +247,7 @@ local function hand_deed(home: Home): boolean
         buffer.writeu32(ask, 0x3C, vise.joaat("slotid_property"))
         request = call("INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID", "i32,buf->i32", THINGS, ask)
     else
-        local ask = request_of(AWARD_KIND)
+        local ask = request_of(Game.AWARD)
         if ask == nil then
             return false
         end
@@ -359,7 +381,9 @@ local function tell_saves()
             table.insert(off, key)
         end
     end
-    vise.events.emit("epilogue_vi:saves", { on = table.concat(on, " "), off = table.concat(off, " "), enabled = settings.enabled })
+    -- Loaded anew, nothing is read yet: the homes are left out, and the library keeps what it was told before.
+    local read = generation >= 0
+    vise.events.emit("epilogue_vi:saves", { on = if read then table.concat(on, " ") else nil, off = if read then table.concat(off, " ") else nil, enabled = settings.enabled })
 end
 -- Without the library the story's own home is left open, only off the map: nobody could give it back in a savegame.
 -- The library is asked with the first message to it and answers at once; five seconds are enough to know.
@@ -419,14 +443,157 @@ function Hint.tick()
         end
     end
 end
+-- A list's words are lent labels of the title (VISE's list does that), and VISE has only so many for all mods together. When there is none
+-- left, the rows are given as text keys of VISE's instead, which are counted apart. They are given back here, however the list ends.
+local row_keys: { number } = {}
+local function keys_back()
+    if #row_keys == 0 then
+        return
+    end
+    local back = 0
+    for _, key in row_keys do
+        local ok, done = pcall((vise.gameui :: any).text_key_release, key)
+        if ok and done == true then
+            back += 1
+        end
+    end
+    log(string.format("text keys given back: %d of %d", back, #row_keys))
+    table.clear(row_keys)
+end
+local function keys_for(labels: { string }): (boolean, string?)
+    local api = vise.gameui :: any
+    if type(api) ~= "table" or type(api.text_key) ~= "function" or type(api.text_key_release) ~= "function" then
+        return false, "this VISE has no text keys"
+    end
+    keys_back()
+    for _, words in labels do
+        local ok, key, why = pcall(api.text_key, words)
+        if not ok or type(key) ~= "number" or key == 0 then
+            keys_back()
+            return false, "no text key: " .. tostring(if ok then why else key)
+        end
+        table.insert(row_keys, key)
+    end
+    return true
+end
+-- The third way, when those are used up too: words set under names of our own, which VISE counts apart once more. There is one name for
+-- each row, taken as the script starts and held until the game closes: a name once taken can always be given new words. Nothing is given back
+-- after a list; when the script goes, VISE stops serving them itself.
+local List: any = { names = {} :: { number }, held = {} :: { [number]: boolean }, look = 0, tries = 0 }
+for i = 1, (ListMenu :: any).MAX_ROWS or 12 do
+    List.names[i] = vise.joaat("epilogue_vi_row_" .. i)
+end
+function List.set(row: number, words: string): (boolean, string?)
+    local api = vise.gameui :: any
+    if type(api) ~= "table" or type(api.text_set) ~= "function" then
+        return false, "this VISE has no set texts"
+    elseif List.names[row] == nil then
+        return false, "more rows than names"
+    end
+    local ok, done, why = pcall(api.text_set, List.names[row], words)
+    if ok and done == true then
+        List.held[row] = true
+        return true
+    end
+    return false, "no set text: " .. tostring(if ok then why else done)
+end
+-- As the script starts; what can't be had then is tried for again once a second, for a minute, and when a list needs it.
+function List.hold()
+    if List.tries >= 60 or clock < List.look or asking then
+        return
+    end
+    List.look, List.tries = clock + 1, List.tries + 1
+    for row in List.names do
+        if not List.held[row] then
+            local ok, why = List.set(row, "-")
+            if not ok then
+                if List.tries == 1 then
+                    log(string.format("set texts for lists: %d of %d held, %s", row - 1, #List.names, tostring(why)))
+                end
+                return
+            end
+        end
+    end
+    if List.tries > 1 then
+        log("set texts for lists: all held now")
+    end
+    List.tries = 60
+end
+function List.rows_for(labels: { string }): ({ number }?, string?)
+    local rows = {}
+    for i, words in labels do
+        local ok, why = List.set(i, words)
+        if not ok then
+            return nil, why
+        end
+        rows[i] = List.names[i]
+    end
+    return rows
+end
+-- The press that answers closes the list while the button is still down, and the game would take it, too: a jump over the railing. As VISE's
+-- own menus do it: these actions are off while a question is there, and after its answer until the buttons are let go, for a second at most.
+-- It holds for one frame each time, so nothing has to be given back. Never one of the list's own (INPUT_GAME_MENU_...).
+List.OFF = { 0xD9D0E1C0, 0x8FFC75D6, 0xCEFD9220, 0xDE794E3E, 0xDB096B85, 0x06052D11, 0xE30CD707, 0xB2F377E8, 0xB73BCA77, 0xF19BE385 } -- jump, sprint, enter, cover, duck, dive, reload, melee, context, context secondary
+List.READ = { 0x43DBF61F, 0x37933367, 0xC7B5340A, 0x308588E6, 0x22A3B800, 0x156F7119 } -- accept and back, each for the game's menus, for scripts and for the front end
+function List.pressed(): boolean
+    for _, action in List.READ do
+        if call("PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, action) == true then
+            return true
+        end
+    end
+    local ok, down = pcall(function()
+        local input = vise.input :: any
+        return input.pad_is_down("A") or input.pad_is_down("B") or input.is_down(0x0D) or input.is_down(0x1B) or input.is_down(0x08) -- Enter, Esc, Backspace
+    end)
+    return ok and down == true
+end
+-- Every tick. Whatever ends a question ends this: an answer with the buttons let go, everything else at once.
+function List.guard()
+    local answered = List.answered
+    if asking and (Hint.open ~= nil or ListMenu.is_open()) then
+        List.answered, List.down = nil, clock
+    elseif answered == nil or clock - answered >= 1 then
+        List.answered = nil
+        return
+    else
+        if List.pressed() then
+            List.down = clock
+        elseif clock - (List.down or answered) >= 0.2 then
+            List.answered = nil
+            return
+        end
+    end
+    for _, action in List.OFF do
+        call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, action, false)
+    end
+end
+local function close_list()
+    List.answered = nil
+    GameUI.close_menu()
+    keys_back()
+end
+-- VISE's list does not notice when the game can't show it any more, and would go on reading the buttons: what is open is closed without an
+-- answer. Nothing was noted, so a question asked by itself comes again the usual way; the bed sees that its list is gone.
+function List.withdraw(why: string)
+    if asking then
+        close_list()
+        asking, Hint.open = false, nil
+        List.wait()
+        log("a question was closed: " .. why)
+    end
+end
+
 local spoken: number? = nil
 local function alone(): boolean
     return not hands_back and spoken ~= nil and clock - spoken > 5
 end
 
 local function remember(): boolean
-    tell_saves()
-    local ok, why = vise.gameui.save_set(SAVE_NAME, generation, encode(saved))
+    pcall(tell_saves)
+    local called, ok, why = pcall(vise.gameui.save_set, SAVE_NAME, generation, encode(saved))
+    if not called then
+        ok, why = false, ok
+    end
     if ok == false then
         log("not noted in the savegame: " .. tostring(why))
     end
@@ -449,9 +616,10 @@ local function recall(): boolean
         generation = gen
         -- Another savegame: a question still open belongs to the one before.
         if asking then
-            GameUI.close_menu()
+            close_list()
         end
         asking, tries, blocked, seen = false, 0, 0, {}
+        List.answered = nil
         table.clear(Hint.waiting) -- of the savegame before
         table.clear(deed_wait)
         table.clear(lent) -- closed for a save of the one before: nothing is opened for that here
@@ -545,13 +713,16 @@ end
 -- A home is on the map while the title has it as "discovered"; closing one does not change that. So the
 -- picked home is, whichever it is, and the others are not (with "all safehouses": all that are open). What
 -- was changed is noted: it is the story's again once the mod is off.
--- "True Canon Endings" closes the Penthouse once the story is over, whichever ending is set. Whoever lives there is asked
--- for another home first: it stays theirs until there is one. Said to the player only then, never before the ending.
-local Tower = { home = HOMES[5], x = -28.6, y = -939.3, asked = -1, tell = nil :: number? } -- asked: the savegame of that question; tell: when to say that it is closed
+-- "True Canon Endings" closes the Penthouse once the story is over, whichever ending is set. Whoever lives there, or has picked no home
+-- yet, lives at the Starlet Motel from that moment on (Tower.stand) and is asked for another home then. Said to the player only then, never
+-- before the ending. Notes: barhome, and among the marks barstand (the motel is ours, the question is still to be answered), barnone (there was
+-- no home before) and towershut (the story's own mark that stops the lifts was missing, and we put it there).
+local Tower = { home = HOMES[5], x = -28.6, y = -939.3, asked = -1, tell = nil :: number?, said = -1, up = false } -- asked: the savegame of that question; tell: when to say that it is closed; said: in which savegame that went with the motel; up: the player is in it
 function Tower.back() end -- see "True Canon Endings", as Tower.watch
 function Tower.watch(_: number) end
 function Tower.stop(_: boolean) end
 local TOWER_SHUT = "The Penthouse is closed while True Canon Endings is on."
+local TOWER_STAND = TOWER_SHUT .. " The Starlet Motel is your home for now, and you can pick another one."
 -- Whether "True Canon Endings" has anything to do at all: free play after the ending. After going back to the days after
 -- VCIA Takedown all of it rests, until the story is over again.
 local function canon_now(): boolean
@@ -682,8 +853,9 @@ local function close_others(home: Home?)
         if not_picked and (saved.homes[other.key] or home ~= nil and hands_back) and estate_on(other.estate) then
             estate_set(other.estate, false)
             changed = true
-            if Tower.barred(other) and (settings.all or not saved.closed[other.key]) then
+            if Tower.barred(other) and Tower.said ~= generation and (settings.all or not saved.closed[other.key]) then
                 Tower.tell = clock + 10 -- behind the hint about the new home, or with it
+                Tower.said = generation -- once in a load, also when another mod opens it again and again
             end
             if saved.homes[other.key] then
                 saved.homes[other.key] = nil
@@ -718,7 +890,9 @@ local function move_in(home: Home): boolean
         saved.rebuilt = true
         log("Key Lento rebuilt, paid " .. (if settings.free then "nothing" else tostring(home.price)))
     end
-    open(home)
+    if open(home) and home.key == "keylento" then
+        Tower.lento = { at = clock, save = generation, told = false } -- see Tank.watch
+    end
     close_others(home)
     hand_deed(home)
     if home.key == "keylento" and saved.home ~= home.key and saved.tomas == nil then
@@ -728,17 +902,6 @@ local function move_in(home: Home): boolean
     remember()
     log(string.format("home %s: on %s, mark %s, deed %s", home.key, tostring(estate_on(home.estate)), tostring(home.mark ~= nil and tag(home.mark)), tostring(owns(home))))
     return true
-end
-
--- The player picks a home themselves.
-local function pick_home(home: Home): boolean
-    local from_there = saved.home == Tower.home.key and Tower.barred(Tower.home)
-    local done = move_in(home)
-    if done and from_there then
-        saved.barhome = home.key -- the Penthouse is theirs again once it is open
-        remember()
-    end
-    return done
 end
 
 local function move_out()
@@ -763,22 +926,83 @@ local function move_out()
     remember()
 end
 
+-- The player picks a home themselves.
+local function pick_home(home: Home): boolean
+    local stood = saved.marks.barstand and saved.home == saved.barhome -- at the motel, but not by their own choice
+    local from_there = (saved.home == Tower.home.key or stood and not saved.marks.barnone) and Tower.barred(Tower.home)
+    local done = move_in(home)
+    if done and (from_there or stood) then
+        saved.barhome = if from_there then home.key else nil -- the Penthouse is theirs again once it is open
+        saved.marks.barstand, saved.marks.barnone = nil, nil
+        remember()
+    end
+    return done
+end
+-- The Penthouse is closed and there is no other home: the motel, which costs nothing.
+function Tower.stand(motel: Home)
+    local none = saved.home == nil
+    Tower.said = generation -- its own word, not that of close_others
+    move_in(motel)
+    saved.barhome, saved.marks.barstand, saved.marks.barnone = motel.key, true, if none then true else nil
+    remember()
+    log("the Penthouse is closed: the motel for now, before it " .. (if none then "no home" else "the Penthouse"))
+    Hint.say("EPILOGUE VI", TOWER_STAND, 8, function() return Tower.barred(Tower.home) and saved.home == motel.key end)
+end
+-- It is open again: back to what there was, if they still live where that took them.
+function Tower.again()
+    local back, none = saved.home == saved.barhome, saved.marks.barnone
+    saved.barhome, saved.marks.barstand, saved.marks.barnone = nil, nil, nil
+    if back and none then
+        move_out()
+        saved.home = nil
+        Hint.say("EPILOGUE VI", "The Penthouse is open again.", 8)
+    elseif back and move_in(Tower.home) then
+        Hint.say("EPILOGUE VI", Tower.home.label .. " is your home again.", 8)
+    end
+    remember()
+end
+
 -- "True Canon Endings", see there, and Tomas. now: what the option says at the moment, as last told; news: the savegame in which
 -- an ending was just set; again: the savegame in which its question did not open and is asked again; said: false as long as it is to be
 -- said that the option is on; tomas_at: when his script last answered; tomas_look: when it is looked at whether it did.
 local Fate: any = { now = "", news = -1, again = -1, tomas_at = -1e9 }
+Fate.WHEEL_LAST = " You can also switch True Canon Endings off in the mod menu."
+-- What switching off says; the guard at the end of this file says the same.
+Fate.OFF = "Switched off: the last main missions are back on the map. The game saves within a minute."
+Fate.OFF_BACK = "Switched off: the story's next mission is back on the map. The game saves within a minute."
 
 -- A question of ours. An answer within its first second is no answer: a button still held down as
 -- the list opens can count as a press. It is asked again then, three times at most. The first
 -- answer is always the one that changes nothing.
 type Answer = { label: string, act: (() -> ())? }
 local ask_after = 0 -- after a list that did not open: nothing is asked by itself before this
+function List.wait()
+    ask_after = math.max(ask_after, clock + 10)
+end
+-- Lists in a row that did not open, whichever question it was. After the third nothing is asked by itself any more until the game is
+-- started again, or until a list opens that the player asked for; that it does not is said then, and after each such try.
+local unopened = 0
+-- The cure, where it can be one: the game knows the labels, and VISE has none left to lend.
+List.CURE = "If another mod has used up VISE's text labels, this can help: in vise.ini under [vise] set text_label_max_overrides = 4096 and text_label_store_kib = 2048, then start the game again."
+-- No list any more in this game start, see Guard: nothing would read its buttons.
+List.GONE = "Epilogue VI: its questions and prompts stopped after an error (see vise.log) and are back after the next start of the game. The rest goes on; switching Epilogue off in the menu still works."
+-- Given up: with the last missions held or the epilogue running, and where there is nothing of it to switch off.
+List.GIVEN_UP = "Epilogue VI can't show its questions here: VISE could not set the answers' texts (see vise.log). No choice was made. The last missions stay held; switch Epilogue off in the menu to get them back. You can try again from the VISE menu."
+List.GIVEN_UP_FREE = "Epilogue VI can't show its questions here: VISE could not set the answers' texts (see vise.log). No choice was made. You can try again from the VISE menu."
 local function question(body: string, answers: { Answer }, later: () -> (), early: number?, bare: boolean?, shut: (() -> ())?)
+    if List.off then
+        if not bare then -- only what was asked for by hand comes here: ask_after holds the others back
+            Hint.say("EPILOGUE VI", List.GONE, 10)
+        end
+        return
+    end
     local opened, labels = clock, {}
     for i, answer in answers do
         labels[i] = answer.label
     end
     local function given(index: number?)
+        keys_back()
+        List.answered = clock
         local after = clock - opened
         log(string.format("answer %s after %.1f s: %s", tostring(index), after, body))
         if after < 1 then
@@ -798,17 +1022,67 @@ local function question(body: string, answers: { Answer }, later: () -> (), earl
     end
     local function open()
         opened = clock
-        local ok, why = GameUI.ask({
-            title = if bare then nil else "EPILOGUE VI", body = if bare then nil else body, options = labels,
-            on_select = function(index: number) given(index) end,
-            on_cancel = function() given(nil) end,
-        })
-        if not ok then
-            asking, ask_after = false, clock + 10
-            log("a question did not open: " .. tostring(why))
-            if shut then
-                shut()
+        local function list(rows: { any }, page: boolean): (boolean, string?)
+            return GameUI.ask({
+                title = if page then "EPILOGUE VI" else nil, body = if page then body else nil, options = rows,
+                seconds = if page then math.clamp(2 + #body / 20, 4, 8) else nil, -- while the page is up the list hears no button
+                on_select = function(index: number) given(index) end,
+                on_cancel = function() given(nil) end,
+            })
+        end
+        local ok, why = list(labels, not bare)
+        local cure = false
+        if not ok then -- once more with text keys, then with set texts; the page is up already
+            if type(ListMenu.LABEL_POOL) == "table" then -- for the log: VISE does not say when the game lacks a label
+                local known = 0
+                for _, name in ListMenu.LABEL_POOL do
+                    known += if call("HUD::DOES_TEXT_LABEL_EXIST", "u32->b", vise.joaat(name)) == true then 1 else 0
+                end
+                log(string.format("labels for lists: the game knows %d of %d", known, #ListMenu.LABEL_POOL))
+                cure = known == #ListMenu.LABEL_POOL and string.find(tostring(why), "no label left", 1, true) ~= nil
             end
+            local made, no = keys_for(labels)
+            if made then
+                ok, no = list(row_keys, false)
+            end
+            if ok then
+                log("a question's list opened the second way (text keys): " .. tostring(why))
+            else
+                keys_back()
+                why = tostring(why) .. "; the second way: " .. tostring(no)
+                local rows, none = List.rows_for(labels)
+                if rows then
+                    ok, none = list(rows, false)
+                end
+                if ok then
+                    log("a question's list opened the third way (set texts): " .. why)
+                else
+                    why ..= "; the third way: " .. tostring(none)
+                end
+            end
+        end
+        if ok then
+            unopened, ask_after = 0, 0
+            return
+        end
+        asking = false
+        log("a question did not open: " .. tostring(why))
+        if not bare then -- the bed's own list is no question: she gets up again, and it does not count
+            unopened += 1
+            ask_after = if unopened < 3 then clock + 10 else math.huge
+        end
+        if unopened == 3 and not bare then
+            log("the questions are given up for this game start: 3 lists did not open (" .. tostring(why) .. ")" .. (if cure then ". " .. List.CURE else ""))
+        end
+        if unopened >= 3 then
+            local ours = saved.on or next(saved.held) ~= nil -- as in rest(): whether switching off gives anything back
+            Hint.say("EPILOGUE VI", if ours then List.GIVEN_UP else List.GIVEN_UP_FREE, 12, function() return unopened >= 3 end)
+            if cure and unopened == 3 and not bare then -- a page of its own behind that one, once
+                Hint.say("EPILOGUE VI", List.CURE, 14, function() return unopened >= 3 end)
+            end
+        end
+        if shut then
+            shut()
         end
     end
     asking = true
@@ -822,20 +1096,27 @@ end
 local function ask_rebuild(yes: () -> (), no: () -> ())
     question("Rebuild Key Lento for $75,000 from your bank account?", { { label = "Not now" }, { label = "Rebuild it", act = yes } }, no)
 end
+-- The answer to where to live, from the list or from a home's row in the menu. barred: the Penthouse was not among the homes.
+function Fate.settle(home: Home?, barred: boolean)
+    saved.asked = true
+    if barred then
+        Tower.asked = generation -- once it is answered, not before: the list may not open
+        if home == nil then
+            saved.marks.barstand = nil -- the motel stays
+        end
+    end
+    if home then
+        Fate.kept()
+    end
+    remember()
+    if home and pick_home(home) then
+        Hint.say("EPILOGUE VI", home.label .. " is your home now." .. Tower.told(), 8)
+    end
+end
 local function ask_home()
     local barred = Tower.barred(Tower.home)
     local function settle(home: Home?)
-        saved.asked = true
-        if barred then
-            Tower.asked = generation -- once it is answered, not before: the list may not open
-        end
-        if home then
-            Fate.kept()
-        end
-        remember()
-        if home and pick_home(home) then
-            Hint.say("EPILOGUE VI", home.label .. " is your home now." .. Tower.told(), 8)
-        end
+        Fate.settle(home, barred)
     end
     local answers: { Answer } = { { label = "Decide later" } }
     for _, home in HOMES do
@@ -854,6 +1135,59 @@ local function ask_home()
         })
     end
     question((if barred then TOWER_SHUT .. " " else "") .. "Where do you want to live from here on?", answers, function() settle(nil) end)
+end
+-- A home's row in the menu: the same as that answer, without the title's list, which may not open (see question()). What has to
+-- be paid is paid at a second press, 1 to 15 seconds after the page with the price came up.
+-- Going back has such a row, too (home = nil). It changes the whole story and can't be taken back without a save, and the list says so
+-- before the answer: here the page says it, and the second press is the answer.
+function Fate.press(home: Home?)
+    Fate.row = { home = home, at = clock, generation = generation }
+end
+Fate.BACK = "Your story goes back to the days after VCIA Takedown. This is experimental: save the game first. Your money stays yours. Press the row again within 15 seconds to go back."
+Fate.PRICE = "Rebuilding Key Lento costs $75,000 from your bank account. Press the row again within 15 seconds to pay and move in."
+function Fate.tell_price(home: Home?, told: any, text: string)
+    Fate.price = told -- pressed twice in one go: the page stays up, and its time runs on
+    local function up(): boolean
+        Fate.price = { home = home, at = clock, generation = generation }
+        return true
+    end
+    Hint.say("EPILOGUE VI", text, 12, up)
+    if Hint.shown == text and Hint.page == clock then
+        up()
+    end
+end
+function Fate.pressed(over: boolean)
+    local row = Fate.row
+    if row == nil then
+        return
+    end
+    local home: Home, told = row.home, Fate.price
+    Fate.row, Fate.price = nil, nil
+    local again = told and told.home == home and told.generation == generation and row.at - told.at >= 1 and row.at - told.at <= 15
+    local text = if home then Fate.PRICE else Fate.BACK
+    if asking or row.generation ~= generation or clock - row.at > 10 then
+        Hint.say("EPILOGUE VI", "That was not possible just then, and your " .. (if home then "home" else "story") .. " was not changed. Press the row again.", 8)
+    elseif not saved.on then
+        Hint.say("EPILOGUE VI", "This is set when the mod is activated on your save.", 8)
+    elseif home == nil and saved.back == "done" then
+        Hint.say("EPILOGUE VI", "Your story is back in the days after VCIA Takedown already.", 8)
+    elseif home == nil and not over then
+        Hint.say("EPILOGUE VI", "Going back is possible once your story is over.", 8)
+    elseif home == nil and again then -- as that answer in the list; the next second sets out
+        log("going back: by the row in the menu")
+        saved.back = "wanted"
+        remember()
+    elseif home == nil then
+        Fate.tell_price(nil, told, text)
+    elseif Tower.barred(home) then
+        Hint.say("EPILOGUE VI", TOWER_SHUT, 8, function() return Tower.barred(home) end)
+    elseif not to_be_paid(home) or settings.free then
+        Fate.settle(home, Tower.barred(Tower.home))
+    elseif again then
+        Fate.settle(home, Tower.barred(Tower.home))
+    else
+        Fate.tell_price(home, told, text)
+    end
 end
 
 -- ---------------------------------------------------------------- going back
@@ -904,6 +1238,7 @@ local function set_out(way)
         return tell(way.what, "the money can't be read yet")
     end
     Tower.back() -- before the title is asked
+    Tower.unshut()
     -- Asked for again after it failed: what was there the first time still counts.
     saved.back, saved.wallet, saved.bank = way.under, math.max(wallet, saved.wallet), math.max(bank, saved.bank)
     remember()
@@ -1091,6 +1426,12 @@ local function upstairs(home: string): boolean
     local x, y, z = where(ped)
     return x ~= nil and z > one.up and math.abs(x - one.x) < 90 and math.abs(y - one.y) < 90
 end
+local function mark_again(shut: number)
+    local block = buffer.create(64)
+    call("MISC::_CONDITION_GET_DATA", "u32,buf->", shut, block)
+    buffer.writeu32(block, 0, shut)
+    call(N.mark_on, "buf->", block)
+end
 local function lift(home: string, open: boolean)
     local shut, note = LIFTS[home].shut, LIFTS[home].note
     if open and tag(shut) then
@@ -1099,13 +1440,50 @@ local function lift(home: string, open: boolean)
         remember()
         log(home .. ": the lifts go all the way up")
     elseif not open and saved.marks[note] and not upstairs(home) then
-        local block = buffer.create(64)
-        call("MISC::_CONDITION_GET_DATA", "u32,buf->", shut, block)
-        buffer.writeu32(block, 0, shut)
-        call(N.mark_on, "buf->", block)
+        mark_again(shut)
         saved.marks[note] = nil
         remember()
         log(home .. ": the lifts are the story's again")
+    end
+end
+
+-- The Penthouse is closed, and the player is in it all the same: lifts and doors stay open until they are down again. Not for somebody on its roof.
+function Tower.held(): boolean
+    if not upstairs("tower") then
+        Tower.up = false
+    elseif not Tower.up then
+        local ped = me()
+        local _, _, z = where(ped)
+        local room = call("INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", ped)
+        Tower.up = z ~= nil and z > 150 and type(room) == "number" and room ~= 0
+    end
+    return Tower.up
+end
+-- The story's own mark stops the lifts below the Penthouse. Where a savegame has lost it, it is put there while the Penthouse is closed, and
+-- taken away again by Tower.unshut: once it is open again, as the epilogue is switched off or taken out, and before the story goes back.
+function Tower.keep_shut(close: boolean)
+    local one = LIFTS.tower
+    if not (settings.enabled and saved.on and Tower.shut(Tower.home)) then
+        return Tower.unshut()
+    end
+    if close and not tag(one.shut) and not saved.marks[one.note] and not upstairs("tower") then
+        saved.marks.towershut = true -- noted first
+        if remember() then
+            mark_again(one.shut)
+            log("tower: the lifts had no stop below the Penthouse: put there")
+        else
+            saved.marks.towershut = nil
+        end
+    end
+end
+function Tower.unshut()
+    if saved.marks.towershut then
+        if tag(LIFTS.tower.shut) then
+            call(N.mark_off, "u32->", LIFTS.tower.shut)
+        end
+        saved.marks.towershut, saved.marks[LIFTS.tower.note] = nil, nil -- it was not there before us
+        remember()
+        log("tower: the stop we put there is gone again")
     end
 end
 
@@ -1253,7 +1631,12 @@ local LOOKS = {
     },
     tower = {
         x = -28.6, y = -939.3,
-        wanted = function() return estate_on(0xE8E19F36) and not Tower.shut(Tower.home) end, -- closed: the lifts and doors are the story's
+        wanted = function() -- closed: the lifts and doors are the story's
+            if Tower.shut(Tower.home) then
+                return Tower.held()
+            end
+            return estate_on(0xE8E19F36)
+        end,
         come = function() end,
         stay = function()
             lift("tower", true)
@@ -1349,8 +1732,179 @@ do
         Hint.say("DOLORES", "Dolores has her mouse. You get a small focus boost. She is hungry again tomorrow.", 5)
     end
 
+    -- The story's visit to the ruin has Dolores and her eggs under the porch stairs, also beside the house we show rebuilt: out of sight for as
+    -- long. Never the title's own on the table inside, at 6.72.
+    local BELOW = 5.5 -- the deck is at 5.0
+    local SNAKE, EGGS = vise.mm3_64("crr_snake_corn_m_00"), vise.mm3_64("prop_am_ld_mission_dolores_eggs_01a")
+    local under: { [string]: string } = {} -- hidden by us, with the model
+    local function is_a(h: string, model: string): boolean
+        local is = call("ENTITY::GET_ENTITY_MODEL", "h->u64", h)
+        return type(is) == "string" and string.lower(is) == string.lower(model)
+    end
+    -- Within r of a point, 256 at most. Kinds: 1 people and animals, 2 vehicles, 3 things.
+    function Tank.around(x: number, y: number, z: number, r: number, kind: number): { string }
+        local list: { string } = {}
+        local set = call("ITEMSETS::CREATE_ITEMSET", "b->i32", true)
+        if type(set) ~= "number" then
+            return list
+        end
+        call("ENTITY::_GET_ENTITIES_NEAR_POINT", "v3,f32,i32,i32->i32", x, y, z, r, set, kind)
+        local n = call("ITEMSETS::GET_ITEMSET_SIZE", "i32->i32", set)
+        for i = 0, (if type(n) == "number" then n else 0) - 1 do
+            local item = call("ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET", "i32,i32->i32", i, set)
+            local h = if item ~= nil then call(if kind == 1 then "MISC::_GET_PED_FROM_INDEXED_ITEM" else "MISC::_GET_OBJECT_FROM_INDEXED_ITEM", "i32->h", item) else nil
+            if exists(h) then
+                table.insert(list, h)
+            end
+        end
+        call("ITEMSETS::DESTROY_ITEMSET", "i32->", set)
+        return list
+    end
+    local function hide(list: { string }, model: string, news: string)
+        for _, h in list do
+            local x, y, z = where(h)
+            -- What the title itself has out of sight is left to it.
+            if under[h] == nil and x ~= nil and z < BELOW and is_a(h, model) and call("ENTITY::IS_ENTITY_VISIBLE", "h->b", h) ~= false then
+                under[h] = model
+                log(string.format("%s (%s, %.2f %.2f %.2f)", news, model, x, y, z))
+            end
+        end
+    end
+    -- The title's look-at mark stays without her: a row of its prompt manager, often made anew. So it is looked for again and again, and
+    -- inhibited the title's own way. Where the offsets are from: test/check-bytes.py.
+    local PROMPTS = 0xA9B3E18
+    local u32 = buffer.readu32
+    local mark: any = { at = -1, turn = 0, seen = {} }
+    local function need(at: number, size: number): buffer
+        return (if at >= 65536 then vise.memory.read(at, size) else nil) or error("no answer", 0)
+    end
+    local function u64(b: buffer, at: number): number
+        return u32(b, at + 4) * 4294967296 + u32(b, at)
+    end
+    -- Reads are slow on Windows: only hers, new ones and one or two in turn, 8 a frame.
+    local function rows(give: boolean)
+        mark.home = mark.home or u64(need(Game.address(PROMPTS) or 0, 8), 0)
+        local list = need(mark.home + 0xAC, 2052)
+        local count = u32(list, 0)
+        if count > 256 then
+            error(count .. " rows", 0)
+        end
+        for _ = if mark.row then 2 else 1, if mark.more or count == 0 then 0 else 2 do
+            mark.turn = mark.turn % count + 1
+            mark.seen[u64(list, mark.turn * 8 - 4)] = nil
+        end
+        local now, left, found = {}, if give then 256 else 8, false
+        mark.more = false
+        for i = 1, count do
+            local at = u64(list, i * 8 - 4)
+            if mark.seen[at] and not give then
+                now[at] = true
+            elseif left == 0 then
+                mark.more = true
+            else
+                left -= 1
+                local row = need(at + 0x24, 0x228)
+                local x, y, z = buffer.readf32(row, 12), buffer.readf32(row, 16), buffer.readf32(row, 20)
+                now[at] = u32(row, 0) ~= 0x5D040C4D or bit32.band(u32(row, 0x34), 0x1FFFF) ~= 0x1FFFF -- on an entity
+                    or (x + 2356.77) ^ 2 + (y + 5523.59) ^ 2 + (z - 1.9) ^ 2 > 0.25
+                local id = u32(row, 0x224)
+                found = found or not now[at]
+                if not now[at] and id ~= 0 and bit32.btest(u32(row, 0x68), 0x20) == give then
+                    local _, why = call("PLAYER::_" .. (if give then "INCLUDE" else "INHIBIT") .. "_INTERACTION", "i32->", bit32.bxor(id, 0x80000000) - 0x80000000)
+                    if why then
+                        error(why, 0)
+                    elseif give or mark.id ~= id then
+                        log(string.format("Dolores under the stairs: %s (id %X)", if give then "look-at mark given back" else "the title's look-at mark is off", id))
+                    end
+                    mark.ours, mark.id = not give, id
+                end
+            end
+        end
+        if mark.row and not found then -- maybe where another was: all once more
+            now, mark.more = {}, true
+        end
+        mark.row, mark.seen = found, now
+    end
+    local function look(give: boolean): boolean
+        local ok, got = pcall(rows, give)
+        mark.home = ok and mark.home
+        if not ok and not give then -- as the game closes nothing can be read: no fault
+            mark.off = true
+            log("Dolores under the stairs: the title's look-at mark is left alone from here on: " .. tostring(got))
+        end
+        return ok
+    end
+    function Tank.mark()
+        if not mark.on or mark.off or not near.keylento then
+            return
+        elseif not mark.more then
+            if clock - mark.at < 0.2 then
+                return
+            end
+            mark.at = clock
+            local x, y = where(me())
+            if x == nil or (x + 2356.77) ^ 2 + (y + 5523.59) ^ 2 > 6400 then
+                mark.seen, mark.home = {}, nil
+                return
+            end
+        end
+        look(false)
+    end
+    function Tank.under(at: boolean)
+        mark.on = at
+        if not at and mark.ours then
+            mark.ours = not look(true) -- not read: tried again in a second
+            mark.id = 0
+        end
+        if at then
+            hide(Tank.around(LOOKS.keylento.x, LOOKS.keylento.y, 5, 30, 1), SNAKE, "Dolores under the stairs: hidden")
+            for h, model in table.clone(under) do
+                if not exists(h) then
+                    under[h] = nil -- the title makes her anew for each visit
+                elseif model == SNAKE then
+                    local x, y, z = where(h)
+                    if x ~= nil then
+                        hide(Tank.around(x, y, z, 5, 3), EGGS, "Dolores under the stairs: her eggs hidden")
+                    end
+                end
+            end
+            for h in under do -- every time: her script may show her again
+                call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", h, false)
+            end
+        elseif next(under) ~= nil then
+            local n = 0
+            for h, model in under do
+                if exists(h) and is_a(h, model) then
+                    call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", h, true)
+                    n += 1
+                end
+            end
+            table.clear(under)
+            log("Dolores under the stairs: given back, " .. n)
+        end
+    end
+    -- Every frame. Key Lento has just become the home: what the title changes at the house for that waits while the player is there
+    -- (a bedroom half built). For 3 s it is let through, as in House.first.
+    function Tank.watch()
+        Tank.mark()
+        local new = Tower.lento
+        if new == nil then
+            return
+        end
+        if clock - new.at > 3 or new.save ~= generation or saved.home ~= "keylento" or not settings.enabled or new.told and not near.keylento then
+            Tower.lento = nil
+        elseif near.keylento and not vise.story.is_mission_active() then -- just rebuilt: within a second
+            if not new.told then
+                new.told = true
+                log("Key Lento: chosen while there, the title's waiting changes are let through for 3 s")
+            end
+            call(N.places_now, "->")
+        end
+    end
+
     -- Once a second: at = whether the house stands by our doing and the player is near it.
     function Tank.second(at: boolean)
+        Tank.under(at)
         if not at then
             drop()
             tank.take()
@@ -1373,7 +1927,7 @@ do
             mouse.take()
             eats = nil
         end
-        local may = far < 2.2 and math.abs(z - 7) < 1.5 and tank.there() and saved.fed ~= today() and not asking
+        local may = far < 2.2 and math.abs(z - 7) < 1.5 and tank.there() and saved.fed ~= today() and not asking and not List.off
             and not vise.story.is_mission_active() and call("PED::IS_PED_ON_FOOT", "h->b", ped) == true
             and call("PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", ped) == 0
         if not may then
@@ -1428,6 +1982,7 @@ local function looks()
             lock_again(key)
         end
     end
+    Tower.keep_shut(math.sqrt((x - LOOKS.tower.x) ^ 2 + (y - LOOKS.tower.y) ^ 2) < NEAR)
     -- Also from afar: before it is loaded the flat can always be changed.
     if flat_in ~= generation then
         flat_in, flat_for = generation, 0
@@ -1455,6 +2010,7 @@ local function leave_looks()
         end
         near[key] = false
     end
+    Tank.under(false)
 end
 
 -- A savegame made at Bayside starts at its door. Soon after the picture comes the title holds what is in
@@ -1493,21 +2049,20 @@ end
 -- has it. Read from the length of the game's list of saves, where that is; looked at first, as with the deeds.
 local Handing = {}
 do
-    -- mov eax, [rip + 0x5CD23D1]: the length, in the function that puts a save on the list.
-    local CODE, STARTS, LENGTH, MOST = 0x141BFA991, "\x8B\x05\xD1\x23\xCD\x05", 0x1478CCD68, 24
+    -- mov eax, [rip + 0x5CD23D1]: the length, in the function that puts a save on the list. Where the length lies is
+    -- taken from there: that far behind the end of these six bytes.
+    local CODE, STARTS, MOST = 0x1BFA991, "\x8B\x05\xD1\x23\xCD\x05", 24
+    local LENGTH = CODE + #STARTS + 0x5CD23D1
     local there: boolean? = nil
     local since, over = 0, false
     local function waiting(): boolean
         if there == nil then
-            local ok, code = pcall(vise.memory.read, CODE, 6)
-            there = ok and code ~= nil and buffer.readstring(code, 0, 6) == STARTS
+            local code = Game.read(CODE, #STARTS)
+            there = code ~= nil and buffer.readstring(code, 0, #STARTS) == STARTS
             log("saves without the library: " .. (if there then "the game's list is watched" else "the game's list is not where it was, a home opened here stays open in the savegame"))
         end
-        local ok, length = false, nil
-        if there then
-            ok, length = pcall(vise.memory.read, LENGTH, 4)
-        end
-        local n = if ok and length ~= nil then buffer.readu32(length, 0) else 0
+        local length = if there then Game.read(LENGTH, 4) else nil
+        local n = if length ~= nil then buffer.readu32(length, 0) else 0
         return n > 0 and n <= MOST
     end
     function Handing.back()
@@ -1584,8 +2139,8 @@ do
     end
     local function light()
         if dark then
-            dark = false
             call("CAMERA::_REVOKE_SCREEN_FADE_OUT", "u32,i32,i32->", FADE, 800, 0)
+            dark = false
         end
     end
     local function darken()
@@ -1901,12 +2456,17 @@ do
         end
     end
 
+    -- At the least, should the rest of Bed.stop fail: the picture and the title's camera.
+    function Bed.light()
+        light()
+        look_away()
+    end
     -- A load, a switch or anything else that ends it: nothing of it stays.
     function Bed.stop()
         drop()
         look_away()
         if stage == "choosing" and asking then -- the list of the bed, no other question
-            GameUI.close_menu()
+            close_list()
             asking = false
         end
         local moved = mover
@@ -2018,7 +2578,7 @@ do
             if titles then
                 return tell("bed", "the title's own")
             end
-            if not asking and spent > 1 and free(ped) then
+            if not asking and not List.off and spent > 1 and free(ped) then
                 call("STREAMING::REQUEST_ANIM_DICT", "u32->", ROUTINE)
                 -- On the bed itself, so it is in the picture wherever she stands.
                 local made, why = GameUI.prompt_at(-2353.2, -5535.1, 6.8, "REST", function()
@@ -2042,7 +2602,7 @@ do
                 to(if made == nil then "away" else "offer")
             end
         elseif stage == "offer" then
-            if asking or not free(ped) then
+            if asking or List.off or not free(ped) then
                 Bed.stop()
             end
         elseif stage == "down" then
@@ -3438,7 +3998,7 @@ do
     end
     local function to(new: boolean, why: string)
         look, since, asked = new, 0, 1
-        vise.storage.set("tower_ours", new)
+        pcall(vise.storage.set, "tower_ours", new) -- the pieces count for more than the note
         -- Put back: all of them, also one that was asked for a moment ago and is not there yet.
         local n = change(if new then WHOLE else DESTROYED, false, not new) + change(if new then DESTROYED else WHOLE, true, not new)
         log(string.format("tower: %s, %d pieces, %s", if new then "our look" else "the title's look", n, why))
@@ -3551,7 +4111,7 @@ do
         elseif was ~= nil and was ~= saved.home then
             if home and not to_be_paid(home) then
                 move_in(home)
-                if not quiet then
+                if not quiet and (saved.barhome ~= was or canon_now()) then -- else the Penthouse is, a moment later
                     Hint.say("EPILOGUE VI", home.label .. " is your home again.", 8)
                 end
             else
@@ -3690,11 +4250,13 @@ do
     end
 
     local told_of, told_when = -1, -1e9
-    -- Once a second, in free play, while the epilogue is switched on. over: the story is; free: a question may be asked.
-    function Fate.second(over: boolean, free: boolean)
+    local wheel_told, wheel_in = 0, -1 -- how often the word about the wheel came, and in which savegame loaded
+    -- Once a second, in free play, while the epilogue is switched on. over: the story is; may: whether a question may be asked.
+    function Fate.second(over: boolean, may: () -> boolean)
         if want_fate and not asking then
             want_fate = false
             if saved.on and over and saved.back ~= "done" then
+                Fate.again = -1 -- this is that question: not once more behind it
                 Fate.ask()
             else
                 Hint.say("EPILOGUE VI", "This can be set once your story is over.", 8)
@@ -3703,7 +4265,7 @@ do
         if not saved.on then
             return
         end
-        if Fate.again == generation and free and not asking then
+        if Fate.again == generation and may() and not asking then
             Fate.again = -1
             if over and saved.back ~= "done" then
                 Fate.ask()
@@ -3713,35 +4275,39 @@ do
         if way == nil or way.home == nil then
             go_back()
         elseif saved.washome == nil and not asking then
-            move(home_of(way.home) :: Home, free)
+            move(home_of(way.home) :: Home, may())
         end
-        -- The Penthouse: another home for whoever lives there or has none, once per load; and back to it when it is open again.
+        -- The Penthouse: the motel at once for whoever lives there or has no home, then the question, once; and back when it is open again.
         local tower = Tower.home
         if not Tower.barred(tower) then
             Tower.asked, Tower.tell = -1, nil
             if saved.barhome then
-                local back = saved.home == saved.barhome
-                saved.barhome = nil
-                if back and move_in(tower) then
-                    Hint.say("EPILOGUE VI", tower.label .. " is your home again.", 8)
-                end
-                remember()
+                Tower.again()
             end
-        elseif (saved.home == nil or saved.home == tower.key) and Tower.asked ~= generation and free and not asking then
-            ask_home()
+        elseif saved.home == nil or saved.home == tower.key then
+            Tower.stand(home_of("motel") :: Home)
+        elseif saved.marks.barstand and Tower.asked ~= generation and may() and not asking and not Fate.houses() and clock >= Hint.free_at and #Hint.waiting == 0 then
+            ask_home() -- once the word about it has been read
         elseif Tower.tell and clock >= Tower.tell and not asking then
             Tower.tell = nil
             Hint.say("EPILOGUE VI", TOWER_SHUT, 8, function() return Tower.barred(tower) end)
         end
-        if canon_now() and over and saved.fate == nil and told_of ~= generation and free and not asking then
+        if canon_now() and over and saved.fate == nil and told_of ~= generation and may() and not asking then
             told_of = generation
             Hint.say("EPILOGUE VI", "Set your ending in the mod menu.", 10, function() return canon_now() and saved.fate == nil end)
         end
         tell_news(way)
-        ask_tomas(free)
-        if way and Fate.left() == "" and clock - told_when >= 120 and counts(way) then -- the title's own wheel is open for this
+        ask_tomas(may())
+        if wheel_in ~= generation then
+            wheel_told, wheel_in = 0, generation
+        end
+        if way and wheel_told < 3 and Fate.left() == "" and clock - told_when >= 120 and counts(way) then -- the title's own wheel is open for this
             told_when = clock
-            Hint.say("EPILOGUE VI", "Switch to " .. (if way.left == "lucia" then "Lucia" else "Jason") .. " with the character wheel.", 10, function() return chosen() == way and Fate.left() == "" and counts(way) end)
+            wheel_told += 1
+            if wheel_told == 3 then -- the wheel may be out of reach, by another mod for one: not without end
+                log("the word about the character wheel came three times, no more until the next load")
+            end
+            Hint.say("EPILOGUE VI", "Switch to " .. (if way.left == "lucia" then "Lucia" else "Jason") .. " with the character wheel." .. (if wheel_told == 3 then Fate.WHEEL_LAST else ""), 10, function() return chosen() == way and Fate.left() == "" and counts(way) end)
         end
     end
 end
@@ -3810,6 +4376,7 @@ local function rest(why: string, last: boolean?)
     end
     Fate.rest()
     move_out()
+    Tower.unshut()
     for home in LIFTS do
         lift(home, false)
     end
@@ -3828,10 +4395,14 @@ end
 -- Once a second while the switch is off.
 local function switched_off()
     if asking and asking_ahead ~= generation then -- its answer would still be acted on
-        GameUI.close_menu()
+        close_list()
         asking = false
     end
     want_home, want_ask, want_back, want_start = nil, false, false, nil
+    if Fate.row then
+        Fate.row = nil
+        Hint.say("EPILOGUE VI", "This is set when the mod is activated on your save.", 8)
+    end
     if want_fate then
         want_fate = false
         Hint.say("EPILOGUE VI", "This can be set while the epilogue is switched on.", 8)
@@ -3841,7 +4412,7 @@ local function switched_off()
         remember()
     end
     local was_back = saved.on and saved.back == "done"
-    rest(if was_back then "Switched off: the story's next mission is back on the map. The game saves within a minute." else "Switched off: the last main missions are back on the map. The game saves within a minute.")
+    rest(if was_back then Fate.OFF_BACK else Fate.OFF)
     if was_back then
         ahead_later = generation
     end
@@ -3913,14 +4484,20 @@ end
 
 local function second()
     if not recall() then
+        List.withdraw("the savegame's notes can't be read")
         return tell("waiting for", "the savegame's notes")
     end
     if call(N.faded_in, "->b") ~= true then
+        List.withdraw("the dark")
         return tell("waiting for", "the picture")
     end
+    if asking and call("ENTITY::IS_ENTITY_DEAD", "h,b->b", me(), false) == true then
+        List.withdraw("death")
+    end
     if vise.story.is_mission_active() then
-        if want_start or want_fate then
-            want_start, want_fate = nil, false
+        List.withdraw("a mission")
+        if want_start or want_fate or Fate.row then
+            want_start, want_fate, Fate.row = nil, false, nil
             Hint.say("EPILOGUE VI", "Not during a mission. Try again once you are free to roam.", 8)
         end
         return tell("waiting for", "the end of a mission")
@@ -3949,7 +4526,7 @@ local function second()
     if asking_ahead then -- switched on again meanwhile
         asking_ahead = nil
         if asking then
-            GameUI.close_menu()
+            close_list()
             asking = false
         end
     end
@@ -3974,8 +4551,10 @@ local function second()
         saved.over = true -- played on from here: this savegame is the one after the ending
         remember()
     end
-    local may = free and clock >= ask_after
-    if over and saved.back == nil and not asking and may then
+    local function may(): boolean -- looked at each time: a list may have failed to open just now
+        return free and clock >= ask_after
+    end
+    if over and saved.back == nil and not asking and may() then
         ask_back(library)
     end
     if want_back and over and not asking and saved.back ~= "done" then
@@ -3988,14 +4567,18 @@ local function second()
     -- Only the early start held the story, and it is off again.
     if not (settings.early or over or saved.back == "done") and (saved.on or next(saved.held) ~= nil or homes_changed()) then
         if asking then
-            GameUI.close_menu()
+            close_list()
             asking = false
         end
         rest("The story goes on: its missions are back on the map.")
         return looks()
     end
     local new = hold_story(over)
-    if saved.on and not saved.asked and not asking and may and not new and not Fate.houses() and Fate.again ~= generation then
+    Fate.pressed(over)
+    if saved.back == "wanted" then
+        return
+    end
+    if saved.on and not saved.asked and not asking and may() and not new and not Fate.houses() and Fate.again ~= generation then
         ask_home()
     end
     if want_home and saved.on then
@@ -4105,6 +4688,16 @@ page:add_action("start", "Start the epilogue now", "Only if your story has ended
 end)
 page:add_action("home", "Choose your home", "Pick the home you live in.", function()
     want_ask = true
+end)
+-- The same without the list, one row each. New rows go to the end: the others keep their places.
+for _, home in HOMES do
+    local more = if home.key == "keylento" then " Costs $75,000 if it is not rebuilt yet, unless the free rebuild is on." elseif home.key == "tower" then " Closed while True Canon Endings is on." else ""
+    page:add_action("home_" .. home.key, "Home: " .. home.label, "Move in here, without the list." .. more, function()
+        Fate.press(home)
+    end)
+end
+page:add_action("back", "Go back to the days after VCIA Takedown", "Experimental: save first, then press it twice. Your story goes back to that day, and your money stays yours.", function()
+    Fate.press(nil)
 end)
 bridge:sync(true)
 
@@ -4249,6 +4842,9 @@ do
     -- dark just before the player may walk, after its opening view. So it is watched until that is over.
     local going: { key: string, from: string?, spent: number, calm: number, puts: number, second: number, wait: number, away: number, seen: boolean, again: boolean, save: number, after: number }? = nil
     local dark, dark_for, held = false, 0, false
+    local MOST = 40 -- so often are they put home, some 10 s; 19 was the most ever seen to be needed
+    Arrive.GIVEN_UP = "Epilogue VI could not bring you home: something else keeps moving you. Use the map to get there."
+    local gave_up = false -- to be said once the picture is there
 
     local function darken()
         if not dark then
@@ -4263,8 +4859,8 @@ do
         end
         held = false
         if dark then
-            dark = false
             call("CAMERA::_REVOKE_SCREEN_FADE_OUT", "u32,i32,i32->", VEIL, 800, 0)
+            dark = false
         end
     end
     local function leave(why: string)
@@ -4482,6 +5078,10 @@ do
             dark_for += step
             local shown = call(N.faded_in, "->b") == true
             if at and (x - at.x) ^ 2 + (y - at.y) ^ 2 < 100 ^ 2 then -- sent there again
+                if now.puts >= MOST and now.wait <= 0 then
+                    gave_up = true
+                    return leave(string.format("something else keeps moving them, put there %d times: given up", now.puts))
+                end
                 darken()
                 now.calm = 0
                 if now.wait <= 0 then
@@ -4529,6 +5129,10 @@ do
             return
         end
         if call(N.faded_in, "->b") == true then
+            if gave_up then
+                gave_up = false
+                Hint.say("EPILOGUE VI", Arrive.GIVEN_UP, 10)
+            end
             ask_library(nil)
             if generation >= 0 then
                 looked_at, first = generation, false
@@ -4578,8 +5182,8 @@ do
             leave("left")
         elseif House.dark ~= nil then
             House.dark = nil
-            reveal()
         end
+        reveal() -- whatever was going on: nothing where there is no dark of ours
     end
 end
 
@@ -4816,84 +5420,273 @@ local function tell_library(left: string, leaving: boolean?)
     end
 end
 
-vise.on_tick(function(dt: number)
-    local step = if dt > 0 and dt < 0.25 then dt else 1 / 60
-    clock += step
+-- ---------------------------------------------------------------- the guard
+-- One error nobody catches and VISE never calls a tick handler again: then our dark would stay, the player would stand still, and not
+-- even switching off would do anything. So each part of the tick runs on its own. After an error it gives back what it had of the title's,
+-- in the next tick; after the third it is off until the game is started again, which the log and one page say. The others go on.
+-- most: at which error it is off, 3 if not said. keep: never off, tried again each time. text: its page, "" for none. lost: at once as it
+-- goes off. back: what it gives back.
+local Guard: any = { at = 1, busy = false, part = nil, PARTS = {} }
+Guard.PAGE = "Epilogue VI: a part of the mod stopped after an error (see vise.log). The rest goes on; switching Epilogue off in the menu still works."
+Guard.STORY = "Epilogue VI: the main part of the mod stopped after an error (see vise.log). To get the last missions back, switch Epilogue off in the menu. To go on with the epilogue, start the game again."
+Guard.MENU = "Epilogue VI: its page in the mod menu ran into errors (see vise.log), and its switches may not answer. The rest goes on. Starting the game again may help."
+-- Tried three times: most of what gives back gets past the step that failed when it is called again.
+function Guard.try(name: string, work: (...any) -> ...any, ...): any
+    local why
+    for _ = 1, 3 do
+        local ok, what = pcall(work, ...)
+        if ok then
+            return what
+        end
+        why = why or what
+    end
+    log(string.format("part %s: error while giving back: %s", name, tostring(why)))
+    return nil
+end
+Guard.PARTS = {
+    questions = { most = 1, text = List.GONE, lost = function() -- VISE's GameUI.update does nothing any more after an error in it
+        List.off, ask_after = true, math.huge
+    end, back = function()
+        asking, Hint.open = false, nil
+        close_list()
+    end },
+    bed = { back = function()
+        Guard.try("bed", Bed.stop)
+        Bed.light()
+    end },
+    ["the way home"] = { back = Arrive.stop, lost = function()
+        told_no = function() end -- the library's word would begin it again
+    end },
+    ["the tower"] = { back = Tower.back },
+    ["saves without the library"] = { back = Handing.back },
+    ["the character wheel"] = { back = function()
+        Fate.now = ""
+        Fate.apart("")
+    end },
+    ["Key Lento's changes"] = { back = function()
+        Tower.lento = nil
+    end },
+    ["talk at home"] = { back = function()
+        Lines.stop()
+        Lines.second(false)
+    end },
+    menu = { keep = true, text = Guard.MENU },
+    ["the homes in the dark"] = {},
+    ["the library's news"] = { keep = true },
+    story = { text = Guard.STORY, back = function()
+        if asking and Hint.open == nil and not ListMenu.is_open() then
+            asking = false -- it failed while it asked
+        end
+    end },
+    ["switching off"] = { keep = true, text = "" },
+    ["the ankle monitor"] = { back = Monitor.stop },
+    partner = { back = Partner.stop },
+    cars = { back = Parking.leave },
+}
+function Guard.fault(name: string, why: any)
+    local part = Guard.PARTS[name]
+    part.errors, part.due = (part.errors or 0) + 1, part.back ~= nil
+    part.due = part.due and part.errors <= 5 -- a give-back that ends the tick itself is not tried without end
+    if part.errors <= 3 then
+        log(string.format("part %s: error %d: %s", name, part.errors, tostring(why)))
+    end
+    -- VISE's step limit ends a whole handler, and there are eight: from the fifth on nothing is tried twice.
+    local most = if Guard.at > 4 then 1 else part.most or 3
+    if part.off or part.errors < most or part.keep and part.errors ~= most then
+        return
+    end
+    if not part.keep then
+        part.off = true
+        log(string.format("part %s is off for this game start: %d errors, last: %s", name, part.errors, tostring(why)))
+        if part.lost then
+            part.lost()
+        end
+    end
+    if part.text ~= "" then
+        pcall(Hint.say, "EPILOGUE VI", part.text or Guard.PAGE, 12)
+    end
+end
+function Guard.run(name: string, work: (...any) -> ...any, ...): any
+    local part = Guard.PARTS[name]
+    if part.off or part.due then
+        return nil
+    end
+    Guard.part = name
+    local ok, what = pcall(work, ...)
+    if ok then
+        Guard.part = nil
+        return what
+    end
+    Guard.fault(name, what) -- past VISE's step limit not even this call is made: see the handlers below
+    Guard.part = nil
+    return nil
+end
+function Guard.able(): boolean
+    local ok, is = pcall(vise.native.available)
+    return ok and is == true
+end
+function Guard.give_back()
+    for name, part in Guard.PARTS do
+        if part.due then
+            part.due = false
+            Guard.part = name
+            Guard.try(name, part.back)
+            Guard.part = nil
+        end
+    end
+end
+function Guard.questions(step: number)
     GameUI.update()
     if vise.native.available() then
+        List.hold()
         Hint.tick()
+        List.guard()
     end
     in_step(step)
-    if vise.native.available() then
-        Bed.update(step)
-        Arrive.watch(step)
-        Tower.watch(step)
-        Handing.watch(step)
-        Fate.wheel()
-        Lines.watch(step, settings.enabled and saved.on and near.keylento == true) -- near: rebuilt by us, too
-    end
-    bridge:poll()
-    since += step
-    synced += step
+end
+function Guard.sync()
     if bridge:is_dirty() and synced >= 0.25 then
         synced = 0
         bridge:sync(false)
     end
-    dark_for += step
-    if dark_for >= 0.1 and vise.native.available() then
-        dark_for = 0
-        if call(N.faded_in, "->b") ~= true and recall() then
-            homes_first()
-            flat_first()
-            tell_library(Fate.left()) -- before the house is there: whose the bed is, is settled as it loads
+end
+function Guard.is_dark(): boolean
+    return call(N.faded_in, "->b") ~= true and recall()
+end
+function Guard.tell_first()
+    tell_library(Fate.left()) -- before the house is there: whose the bed is, is settled as it loads
+end
+function Guard.both(): boolean
+    return Fate.left() == ""
+end
+-- Once a second when the story's part is off: the switch "Epilogue" still gives everything back.
+function Guard.switched_off()
+    if settings.enabled then
+        return
+    end
+    local read, is = pcall(recall)
+    if read and not is or not known or call(N.faded_in, "->b") ~= true or saved.back == "going" or saved.back == "coming" then
+        return
+    end
+    local told, mission = pcall(vise.story.is_mission_active)
+    if told and mission then
+        return
+    end
+    local ran = saved.on or next(saved.held) ~= nil
+    if ran or homes_changed() then
+        rest(if saved.on and saved.back == "done" then Fate.OFF_BACK else Fate.OFF)
+        if ran then
+            keep_it()
         end
     end
-    if since >= 1 and vise.native.available() then
-        since = 0
-        second()
-        Monitor.second(settings.enabled and saved.on)
-        local both = Fate.left() == ""
-        Partner.second(both and settings.enabled and saved.on and saved.home ~= nil and near[saved.home] == true)
-        Fate.apart(Fate.now)
-        Lines.second(both and settings.enabled and saved.on and saved.home ~= nil)
-        tell_library(Fate.now)
-        cars()
+    looks()
+end
+function Guard.tick(dt: number)
+    local step = if dt > 0 and dt < 0.25 then dt else 1 / 60
+    clock += step
+    Guard.give_back()
+    if List.off then
+        pcall(Hint.tick) -- the pages go on without the questions
     end
-end)
+    Guard.run("questions", Guard.questions, step)
+    if Guard.able() then
+        Guard.run("bed", Bed.update, step)
+        Guard.run("the way home", Arrive.watch, step)
+        Guard.run("the tower", Tower.watch, step)
+        Guard.run("saves without the library", Handing.watch, step)
+        Guard.run("the character wheel", Fate.wheel)
+        Guard.run("Key Lento's changes", Tank.watch)
+        Guard.run("talk at home", Lines.watch, step, settings.enabled and saved.on and near.keylento == true) -- near: rebuilt by us, too
+    end
+    Guard.run("menu", bridge.poll, bridge)
+    since += step
+    synced += step
+    Guard.run("menu", Guard.sync)
+    dark_for += step
+    if dark_for >= 0.1 and Guard.able() then
+        dark_for = 0
+        if Guard.run("the homes in the dark", Guard.is_dark) then
+            Guard.run("the homes in the dark", homes_first)
+            Guard.run("the homes in the dark", flat_first)
+            Guard.run("the library's news", Guard.tell_first)
+        end
+    end
+    if since >= 1 and Guard.able() then
+        since = 0
+        Guard.run("story", second)
+        if Guard.PARTS.story.off then
+            Guard.run("switching off", Guard.switched_off)
+        end
+        Guard.run("the ankle monitor", Monitor.second, settings.enabled and saved.on)
+        local both = Guard.run("the character wheel", Guard.both)
+        if both == nil then
+            both = not canon_now()
+        end
+        Guard.run("partner", Partner.second, both and settings.enabled and saved.on and saved.home ~= nil and near[saved.home] == true)
+        Guard.run("the character wheel", Fate.apart, Fate.now)
+        Guard.run("talk at home", Lines.second, both and settings.enabled and saved.on and saved.home ~= nil)
+        Guard.run("the library's news", tell_library, Fate.now)
+        Guard.run("cars", cars)
+    end
+end
+function Guard.spare(handler: (number) -> ())
+    pcall(vise.on_tick, handler) -- a VISE that takes fewer: then there are fewer
+end
+-- Past VISE's limit of steps in one tick every further call fails, in here too, and VISE ends the handler for good. Handlers can only be
+-- named while the script loads, so there are eight, each with steps of its own: one works, and the next takes over should it end.
+for i = 1, 8 do
+    (if i == 1 then vise.on_tick else Guard.spare)(function(dt: number)
+        if Guard.at == i then
+            Guard.busy = true
+            Guard.tick(dt)
+            Guard.busy = false
+        elseif Guard.busy and Guard.at == i - 1 then
+            Guard.at, Guard.busy = i, false
+            local name = Guard.part
+            Guard.part = nil
+            log(string.format("tick handler %d of 8 was ended by VISE, in the part %s", i - 1, tostring(name)))
+            if name then
+                Guard.fault(name, "VISE ended the tick in it")
+            end
+        end
+    end)
+end
 if vise.on_unload then
     vise.on_unload(function(reason)
+        -- Each on its own: one that fails must not keep the others from giving back.
+        local try, able = Guard.try, Guard.able()
         -- Switched off in VISE's own list, or its file taken away while the game runs: the last chance to put it all back.
-        if reason == "removed" and vise.native.available() then
+        if reason == "removed" and able then
             local was_on = saved.on
-            leave_looks()
-            rest("Epilogue VI is gone: the main missions are back on the map. The game saves within a minute.", true)
+            try("looks", leave_looks)
+            try("story", rest, "Epilogue VI is gone: the main missions are back on the map. The game saves within a minute.", true)
             if was_on then
-                keep_it()
+                try("story", keep_it)
             end
         end
-        if vise.native.available() then
-            local inside = if reason == "removed" then Arrive.inside() else nil -- loaded anew: the next one asks again
+        if able then
+            local inside = if reason == "removed" then try("doors", Arrive.inside) else nil -- loaded anew: the next one asks again
             for key in DOORS do
                 if key ~= inside then -- nobody is locked in: that door stays open until the next load
-                    lock_again(key)
+                    try("doors", lock_again, key)
                 end
             end
+            try("the tower", Tower.stop, reason == "removed")
         end
-        if vise.native.available() then
-            Tower.stop(reason == "removed")
+        try("saves without the library", Handing.back)
+        try("the way home", Arrive.stop)
+        try("bed", Bed.stop)
+        try("bed", Bed.light)
+        try("questions", keys_back) -- VISE's own list goes by itself
+        try("the ankle monitor", Monitor.stop)
+        try("talk at home", Lines.stop)
+        try("partner", Partner.stop)
+        if able then
+            try("the character wheel", Fate.apart, "")
         end
-        Handing.back()
-        Arrive.stop()
-        Bed.stop()
-        Monitor.stop()
-        Lines.stop()
-        Partner.stop()
-        if vise.native.available() then
-            Fate.apart("")
-        end
-        Tank.second(false)
-        Parking.leave()
-        tell_library("", true)
+        try("Dolores", Tank.second, false)
+        try("cars", Parking.leave)
+        try("the library's news", tell_library, "", true)
     end)
 end
 pcall(tell_saves) -- the switch as it is now, before a savegame is there

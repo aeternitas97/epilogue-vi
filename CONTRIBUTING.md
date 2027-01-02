@@ -32,6 +32,7 @@ Please keep story spoilers out of titles.
 - **The script works alone.** The library in `library` adds to it. It is one source for Windows and Linux.
 - **It can be undone.** With the epilogue switched off, the save is back where the story left it. No mission is completed, skipped or deleted.
 - **Give credit.** If you build on somebody else's mod, name it in the pull request, so it gets into the README.
+- **Mind the size.** VISE refuses a script over 262,144 bytes. `epilogue_vi.luau` is at 261,653, so something new needs room made first.
 
 ## Making the change
 

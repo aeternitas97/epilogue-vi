@@ -1,5 +1,117 @@
 # Changelog
 
+## 0.5.5+hotfix1 (2027-01-01)
+
+**0.5.5 Hotfix 1**
+
+Fixes only, no new content. On Windows the homes work again as they should, and the mod's questions can no longer repeat without end.
+
+Fixed on Windows:
+
+- **Bed, wardrobe and fridge did nothing at a home you picked** ([#5](https://github.com/aeternitas97/epilogue-vi/issues/5)). The mod could not give you the home's deed, because it looked for the game at a
+  fixed place in memory. On Windows the game lies somewhere else. The mod now asks VISE where the game is. If you live in such a home already, the deed comes by itself after loading.
+  Reported by **marcocostello** and **Solvin-gif**.
+- **Saving without the library** had the same fault: a home the mod had opened stayed open in the savegame.
+- **Lucia's bed at Key Lento, with the library:** it searched for the bed's prompt in a part of memory that is empty on Windows. It now searches all of the part the game can use there.
+
+Fixed everywhere:
+
+- **Two text boxes in turn, without end.** When the list of answers could not open, for example because other mods had used up VISE's text labels, the mod asked its two questions again and again.
+  Reported by a player on Windows.
+  - The list now has two more ways to show its answers, so it opens even then.
+  - If it still fails three times, the mod stops asking until the next start of the game, and a page says so: "No choice was made." It also says how to get the last missions back. Where a setting in `vise.ini` can help, a second page names it.
+  - You can choose without the list, too. The mod's menu page has a row for each home, such as **Home: Key Lento**, and **Go back to the days after VCIA Takedown** (experimental: save first).
+    That row, and Key Lento while it still has to be paid for, need a second press within 15 seconds.
+- **The bedroom at Key Lento stayed half built** if you were at the house when you chose it as your home. It is finished within seconds now.
+- **A second Dolores under the porch stairs of Key Lento.** She belongs to the burned house. She and her eggs are out of sight while the house is rebuilt, and so is the game's prompt to look at her.
+  Switch the mod off, and they are back. Dolores in her tank is not touched.
+- **Below the deck after an answer.** The button that answers a question no longer does something else in the game as well, such as a jump over the railing.
+- **If a part of the mod runs into an error,** that part switches itself off and says so once. The rest goes on, and switching **Epilogue** off still works. Before, one error could stop the whole mod without a word.
+- **Other things that could repeat or hang** now end: a list that is open when a mission begins, the screen goes dark or you die is closed and asked again later, reminders come a few times at most, and the mod gives up bringing you
+  home if something else keeps moving you.
+- **The library could rest without need.** Two installed copies of it keep apart by a short message. The library also took some wrongly formed messages from other scripts for an older copy of itself, and then rested until the next start of the game: no Extended Home Life, and not
+  the game's own bed menu for Lucia at Key Lento. It now accepts only what a real copy sends. We saw this only with a test script and know of no mod that caused it.
+
+Found by **gw1337**, who reviews the mod for PengVIn's catalog:
+
+- **Savegames right after a script reload.** When VISE loads a changed script anew in the running game, the library could forget for about a second which homes to write back as the story has them. A save made in that moment could keep the mod's homes as open. Fixed in the script and in the library.
+- **The library's note that the mod is switched off** (`epilogue_vi_home.off`) stays right when writing it fails once: it is tried again every minute, and the log says so once.
+- **When another mod already has one of the game's calls the library answers,** the log says it in plain words. Only that part of the library is off.
+- **A check before reading.** The library checks VISE's table before it reads its note in the savegame.
+
+<details>
+<summary>⚠️ <b>Spoiler: one home's rule with True Canon Endings</b> (click to show)</summary>
+
+- **The Penthouse could stay open with True Canon Endings on.** It closed only once you had picked another home. Now, if you live there or have no home yet, the Starlet Motel is your home at once, for free, and the mod then asks
+  where you want to live. Switch the option off, and it is as before. With only the script, the game itself still counts the Penthouse as an open home, so you may wake up or switch character there. Reported by a player.
+
+</details>
+
+<details>
+<summary>⚠️ <b>Spoiler: fixes for the experimental feature at Key Lento</b> (click to show)</summary>
+
+- **Tomas sank into his crib** when you came back from far away. He keeps his height now.
+- His crib is found even when the game's own list leaves it out.
+- **FEED** also shows when other mods have used up VISE's text labels.
+- Things for Tomas that were still on their way when the script was unloaded kept places in VISE's list of 64, which all scripts share, until the game closed. They are let go of now. Found by **gw1337**. Still a limit: the game makes such a thing all the same afterwards, under the house floor, and no script can remove it then.
+
+</details>
+
+Tested in the game on Linux, on PengVIn:
+
+The final build, started three times with VISE 1.2.6 (in the first two, the library still left out two lines of its log):
+
+- It starts, and the second Dolores and the prompt stay gone, also after a trip far away.
+- The script loaded anew in the running game: everything is given back and set up again, and a save made right after has the homes as the story has them. Loaded in a fresh start, all is as before.
+- The mod's menu page, a question's list, REST at the bed, and switching the mod off.
+
+Earlier builds of this version, with VISE 1.2.0:
+
+- Key Lento chosen with its new menu row while standing in the house: the bedroom is finished a few seconds later.
+- The second Dolores, her eggs and the prompt are gone, also after a trip far away, and back with the mod switched off. Feeding Dolores in her tank is still offered.
+- With VISE's text labels and text keys used up on purpose, two questions one after the other opened their lists with the right words.
+- With everything VISE has for such texts used up on purpose: three tries about ten seconds apart, then the two pages, once each. Nothing more came in the next minute, and the game stayed playable.
+- An answer given at the railing of the deck: Lucia stayed where she was (tried once).
+- Saved, closed the game, started it and loaded: the home is as before, and the second Dolores and the prompt are still gone.
+- **Go back to the days after VCIA Takedown**, first press only: its page comes up.
+- A part of the mod made to fail on purpose: one page says so, the rest goes on, and **Epilogue** can still be switched off.
+- Twelve kinds of wrongly formed messages from another script: the mod's script ignores them, and the library goes on working. A message in the form a second copy sends still makes it rest.
+
+<details>
+<summary>⚠️ <b>Spoiler: tests of the two parts above</b> (click to show)</summary>
+
+- With the library: the Penthouse as home, **True Canon Endings** switched on: the motel at once, then the question; the elevators leave out the Penthouse's floors. Switched off again: the Penthouse is home again.
+- Tomas lies at the same height before and after a trip far away, and **FEED** shows with the text labels and keys used up. After saving, a restart and loading, all is as before.
+- On Windows, with the earlier build: the same rule for the Penthouse, on and off again, and **FEED** with the text labels and keys used up. The Penthouse's elevators were not tried on foot after coming back.
+
+</details>
+
+Tested on Windows 11, with Tequila 1.0.0 (Classic) and VISE 1.2.2:
+
+- The final build, one start, without an error in the log:
+  - It starts with the library, and the library finds Lucia's bed prompt at Key Lento.
+  - The second Dolores and the prompt stay gone, also after a trip far away and after switching the mod off and on.
+  - Two minutes of standing at Key Lento: no hitch warning from VISE in any of 12 ten-second stretches. The earlier build had them in 13 of 15: its part that switches the prompt off read the game's memory far more often.
+- An earlier build of this version, before the fixes found by gw1337. Eight starts, without an error in the log:
+  - The deed of the home arrives, and at Key Lento bed, fridge and wardrobe are offered.
+  - With VISE's text labels used up, with the text keys used up too, and with everything used up: the lists opened the second way and the third way, and in the last case the mod gave up after three tries and showed its two pages once.
+  - The library finds Lucia's bed prompt at Key Lento. Two searches missed it, and the next one found it each time.
+  - The bedroom is finished at once, and the second Dolores and the prompt are gone.
+  - The new menu rows are there, and **Home: Starlet Motel** works.
+- A still earlier test build: REST and the wardrobe at Key Lento with both characters, and saving without the library.
+
+Not tested, and what remains:
+
+- Tequila 1.1.0, which the reports came from, Tequila Native, and VISE 1.3.0, which came out on 1 January.
+- On Windows, the final build did not repeat what only the earlier build was tested for: the deed, bed, fridge and wardrobe, the questions, the menu rows, and the parts in the fold above.
+- On Windows: the fixes found by gw1337, which came after the eight starts there. The script loaded anew was tried on Linux; the library's note that the mod is off, written again after it failed, and the log's words about a call another mod has were tested outside the game only.
+- On Windows, VISE still logs single hitch warnings when loading, arriving, leaving and switching the mod off or on.
+- In the game: really going back with the new row (its second press), the home rows other than Key Lento's and Starlet Motel's, paying from a row, and the other repeats that now end. They were tested outside the game.
+- Two real copies of the library side by side in the game.
+- The library still reads its savegame note from two threads, while VISE's header keeps that call for the script's thread: VISE offers no other way to read a savegame's note at the moment the game decides where a loaded game starts. We are asking the catalog's reviewer for the supported way. VISE guards the store itself, and we have seen no fault from it.
+- A script that sends exactly what the library of 0.5.0 or 0.5.1 sends still makes the library rest: that can't be told apart from a real old copy.
+- Why the list could not open for the player who reported it is not known. We could only cause it on purpose.
+
 ## 0.5.5 (2027-01-01)
 
 **0.5.5 Update**

@@ -33,6 +33,7 @@ std::string note;
 std::uint64_t load = 0;
 std::int32_t there = 0;
 bool ready = false;
+std::uint32_t version = 1, misses = 0; // of VISE's table: its version, and the bytes missing at its end
 vise_status_t refuses = VISE_OK;
 vise_status_t VISE_CALL get(void*, const char* name, std::uint64_t* out_load, char* to, std::uint32_t room, std::uint32_t* length, std::int32_t* is)
 {
@@ -49,8 +50,8 @@ int VISE_CALL table(void* to, std::uint32_t size)
     if (!ready)
         return 0;
     p::Table all{};
-    all.size = sizeof all + 64, all.ctx = &note, all.save_data_get = get;
-    std::memcpy(to, &all, std::min<std::size_t>(size, sizeof all));
+    all.size = std::min<std::uint32_t>(size, sizeof all - misses), all.version = version, all.ctx = &note, all.save_data_get = get; // the size is what was copied
+    std::memcpy(to, &all, all.size);
     return 1;
 }
 std::vector<std::string> lines;
@@ -119,18 +120,28 @@ int main()
     const std::string motel = "v1;on=1;asked=1;over=1;rebuilt=1;home=motel;back=stay;washome=tower;held.last=321;open.motel=1;shut.tower=1;icon.tower=on";
     const Place bayside{-470, 1241, 8.1f}, tower{4, -948, 189}, lobby{-28.6f, -935.8f, 9.6f}, street{500, 500, 4};
 
-    refuses = VISE_ERR_ALREADY_REGISTERED, p::start();
-    check("VISE refuses the function: left out, and nothing is said", hooks == 1 && !p::taken && lines.empty() && p::want_note() && named == 0);
-    exe[0x1C] ^= 1, refuses = VISE_OK, p::start();
-    check("another function there: not taken", hooks == 1 && !p::taken);
-    exe[0x1C] ^= 1, p::start();
+    for (const vise_status_t code : {VISE_ERR_ALREADY_REGISTERED, VISE_ERR_NOT_FOUND}) { // VISE knows of the other mod, or only the first bytes are others
+        lines.clear(), hooks = 0, refuses = code, p::start();
+        check("another mod was first: left out, and said once", hooks == 1 && !p::taken && lines.size() == 1 && said("another mod seems to have this call already") && p::want_note() && named == 0);
+    }
+    lines.clear(), exe[0x1C] ^= 1, refuses = VISE_OK, p::start();
+    check("another function there: not taken, and said once", hooks == 1 && !p::taken && lines.size() == 1 && said("another mod"));
+    lines.clear(), exe[0x1C] ^= 1, p::start();
+    check("taken: both calls say that they are ready", lines.size() == 2 && lines[0] == "epilogue_vi: library: start place, the script's record: ready" && lines[1] == "epilogue_vi: library: start place: ready");
     check("taken; VISE has no table yet: asked again later", p::taken && !p::asked && !p::want_note());
     for (int i = 0; i < 1000; ++i)
         p::want_note();
     check("... also after a thousand times, but then once a second", !p::want_note() && !p::asked);
     std::this_thread::sleep_for(std::chrono::milliseconds(1050));
     check("a load before the note was asked for: the title's place", is(loaded(motel, TOWER, tower), tower) && named == 0);
-    ready = true, load = 0, note.clear();
+    for (const bool newer : {true, false}) {
+        ready = true, version = newer ? 2 : 1, misses = newer ? 0 : 8, lines.clear(), p::tries = 0;
+        const bool settled = p::want_note() && p::want_note();
+        check(newer ? "VISE's table has another version: not used, said once" : "... or ends before the place that is needed: the same", settled && !p::asked && named == 0 && lines.size() == 1 && said("not the one this was made for"));
+        p::asked = p::no_table = false, p::table = {};
+    }
+    check("... a load then: the title's place", is(loaded(motel, TOWER, tower), tower) && named == 0);
+    version = 1, misses = 0, load = 0, note.clear();
     check("then VISE is asked for the note, by the script's name for it, once", p::want_note() && p::asked && p::want_note() && named == 1);
 
     check("Penthouse, shut in the note: starts at the motel", is_home(loaded(motel, TOWER, tower), 1) && said("starts at motel"));
@@ -184,7 +195,14 @@ int main()
     next_start(), check("... and the start after that: starts at the picked home", is_home(loaded(motel, TOWER, tower), 1));
     mark::file = "/proc/none/epilogue_vi_home.off", lines.clear(), hears(off), hears(off);
     check("it can't be written: said once, and off all the same", lines.size() == 1 && is(loaded(motel, TOWER, tower), tower));
-    mark::file = file, mark::off = false;
+    mark::file = file, hears(off);
+    check("... not tried again each second", !mark::is_there(file));
+    mark::again = {}, hears(off);
+    check("... but later, and then it is kept", mark::is_there(file) && lines.empty());
+    mark::file = "/proc/self/stat", hears(on), hears(on); // there, and can't be taken away
+    check("switched on and the file can't be taken away: said once, not taken for done", lines.size() == 1 && mark::off);
+    mark::file = file, mark::again = {}, hears(on);
+    check("... later it is gone", !mark::is_there(file) && !mark::off);
     saves::ready = true, hears(off);
     check("switched off in the menu: the title's place", is(loaded(motel, TOWER, tower), tower));
     saves::on_saves(nullptr, {}, {on.data(), on.size()});

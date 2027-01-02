@@ -34,7 +34,7 @@ A second one, `epilogue_vi_tomas.luau`, is only for [Tomas at Key Lento](../READ
 3. **Download Epilogue VI.** Get `EpilogueVI-x.y.z.zip` from this repository's **Releases** page, not the
    "Source code" archive. Unzip it. You need `scripts/epilogue_vi.luau` from the folder inside.
 
-With the mod manager **aVIary**: it places only `epilogue_vi.luau` until its list is updated. For the experimental feature, copy the second script from the ZIP's `scripts` folder beside it.
+With the mod manager **aVIary**: since 0.5.5 it places both scripts and the library for Windows.
 
 ## Windows
 
@@ -206,13 +206,15 @@ Your settings and savegames stay as they are. There's no need to switch the mod 
 
 Keep only **one** copy of each script in the folder: VISE runs every script it finds there, so two versions would run at the same time.
 
-**If you downloaded the single script**, it has the version in its name, for example `epilogue_vi-0.5.5.luau`. Rename it to
+**If you downloaded the single script**, it has the version in its name, for example `epilogue_vi-0.5.5+hotfix1.luau`. Rename it to
 `epilogue_vi.luau` when you put it in the folder. It then replaces the old version, and your switches stay as they were. If you
 keep the numbered name, delete the old file and check the switches on the mod's page: VISE keeps them under the file's
 name, so they start from their defaults.
 
 **On PengVIn**, update the package in the launcher's **Mods** page. If you copied the script and the library by hand, a VISE update can empty the `plugins`
 folder; copy the library again then.
+
+**From 0.5.5 to 0.5.5+hotfix1:** replace both scripts and the library. You don't have to load and save each savegame again. On Windows, the missing deed of a home you already live in comes by itself after loading.
 
 **From an older version to 0.5.5:**
 
@@ -323,11 +325,11 @@ PengVIn to Windows was tested in the game this way. From Windows to PengVIn the 
 
 | File | Where | What it is |
 | --- | --- | --- |
-| `epilogue_vi.luau`, or `epilogue_vi-0.5.5.luau` if you kept the name of the single download | VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/user-scripts/` in your mods folder | The mod |
+| `epilogue_vi.luau`, or the name of the single download, such as `epilogue_vi-0.5.5+hotfix1.luau`, if you kept it | VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/user-scripts/` in your mods folder | The mod |
 | The second script beside it (both file names start with `epilogue_vi`) | The same folder | The experimental feature |
 | `epilogue_vi_home.asi` or `epilogue_vi_home.so` | VISE's `plugins` folder; on PengVIn `mods/vise/plugins/` | The library, if you added it |
 | `epilogue_vi_home.off` | Beside the library | Made by the library while the mod is switched off, so after step 1 it is there. It is empty |
-| `epilogue_vi.json` (or `epilogue_vi-0.5.5.json`) | `.data` inside VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/scripts/.data/` in your mods folder. Folders with a dot can be hidden | The mod's settings, kept by VISE. If you leave it and install the mod again one day, it starts with the old switches, so switched off |
+| `epilogue_vi.json` (or the numbered name of the single download with `.json`) | `.data` inside VISE's `scripts` folder; on PengVIn `.pengvin/data/vise/scripts/.data/` in your mods folder. Folders with a dot can be hidden | The mod's settings, kept by VISE. If you leave it and install the mod again one day, it starts with the old switches, so switched off |
 | Files that begin with `epilogue_vi_home` in `plugins/.vise-hot/`, if that folder is there | In VISE's `plugins` folder | Copies of the library made by VISE, which also clears them itself |
 
 <details>
@@ -389,10 +391,24 @@ the days after VCIA Takedown.
 | You moved a save between Windows and PengVIn, and the mod asks its questions again | The mod's notes have another name there. See [Moving a save between Windows and Linux](#moving-a-save-between-windows-and-linux). |
 | The pause menu opens, but takes no presses | Restart the game, and update to 0.5.5 or newer: in older versions two messages of the mod could come up at the same moment, which can cause this. If it happens with 0.5.5, please open an issue and name your other mods. |
 | Key Lento is rebuilt, but still has a tarp on the roof | Update to 0.5.5 or newer. |
-| The Penthouse is not in the list of homes | **True Canon Endings** is on. That is on purpose: see [the page with spoilers](SPOILERS-True-Canon-Endings.md). |
 | The other character starts at the Penthouse when you switch | That needs the library of 0.5.5 or newer. If you switch back after a short while, they are where you left them, as the game has it. |
 | Two house icons at Key Lento | Another mod handles the house too. See [Compatibility](COMPATIBILITY.md). |
 | The game doesn't go back to the days after VCIA Takedown | Walk a few steps; the game waits for that. If it still doesn't arrive after about three minutes, load the save you made before. |
+| Bed, wardrobe and fridge offer nothing at your home (Windows) | Update to 0.5.5+hotfix1: older versions could not give you the home's deed there. The bed offers REST in the afternoon or evening, not right after sleeping. |
+| Two text boxes of the mod come in turn without end | Update to 0.5.5+hotfix1. |
+| "Epilogue VI can't show its questions here" | VISE could not set the texts of the answers. Choose with the rows **Home: ...** in the mod's menu instead. If another mod has used up VISE's text labels, this can help: in `vise.ini` under `[vise]`, set `text_label_max_overrides = 4096` and `text_label_store_kib = 2048`, then start the game again. |
+| "a part of the mod stopped after an error" | The rest goes on, and the part is back after the next start of the game. Please open an issue with `vise.log`: the line with `is off for this game start` names the part. |
+| The bedroom at Key Lento has bare walls | Update to 0.5.5+hotfix1, or go away from the house and come back. |
+| A snake under the porch stairs of Key Lento | Update to 0.5.5+hotfix1. She belongs to the burned house; yours is in her tank inside. |
+
+<details>
+<summary>⚠️ <b>Spoiler: a home that is missing from the list</b> (click to show)</summary>
+
+| What you see | What to do |
+| --- | --- |
+| The Penthouse is not in the list of homes | **True Canon Endings** is on. That is on purpose: see [the page with spoilers](SPOILERS-True-Canon-Endings.md). |
+
+</details>
 
 <details>
 <summary>⚠️ <b>Spoiler: help with the experimental feature</b> (click to show)</summary>

@@ -76,8 +76,8 @@ He lies in his crib while the epilogue runs. Playing Lucia, stand (not crouched)
 
 </details>
 
-The same switches are in VISE Menu under **Extensions & Custom Menus → Epilogue VI**, with **Choose your home**,
-**Set your ending** and **Start the epilogue now**. Until the epilogue runs on a save, **Choose your
+The same switches are in VISE Menu under **Extensions & Custom Menus → Epilogue VI**, with **Choose your home**, a row for each home,
+**Go back to the days after VCIA Takedown** (experimental), **Set your ending** and **Start the epilogue now**. Until the epilogue runs on a save, **Choose your
 home** only says: "This is set when the mod is activated on your save."
 
 ## Updating from 0.5.3 or older: turning on the new features
@@ -136,7 +136,7 @@ To undo it, turn his switch off.
 - At Key Lento, Lucia gets in and out of bed with her own movements from Chapter 1, and has the game's own bed menu, with the phone and the alarm.
 - **Something doesn't work?** Please open an [issue](https://github.com/aeternitas97/epilogue-vi/issues/new/choose). The form asks for the versions, the home, who you
   played, the steps and `vise.log` (`.pengvin/logs/vise.log` in your mods folder).
-- Tested on PengVIn on copies of our own savegames; the script and the library of 0.5.2 also on Windows 11 with Tequila. Not tested yet: living in the homes over a long time, and playing the
+- Tested on PengVIn on copies of our own savegames; 0.5.5+hotfix1 also on Windows 11 with Tequila: an earlier build in eight starts, the final one in one. Most fixes of 0.5.5+hotfix1 were seen in the game; really going back with the new row, the home rows other than Key Lento's and Starlet Motel's, paying from a row and the other repeats that now end, the library's note that the mod is off, written again after it failed, and the log's words about a call another mod has were tested outside the game only. Not tested yet: living in the homes over a long time, and playing the
   last chapters after switching the mod off. Tested outside the game only: the new answer after the ending, the hint after it, and the fixes for **Choose your home** and for paying for Key Lento. A few parts of True Canon Endings have not been seen yet. Also seen with this version: starting at the picked home from a save made at a home that is closed now, with Key Lento whole from the first frame, and, with **Epilogue** switched off, starting where the game was saved. The very first start after updating can still begin at the home you picked, because the older version left no such file. After one start with 0.5.5 it is right.
 
 <details>
@@ -174,7 +174,7 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **obfuscated-loop** | Do Not Disturb, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How the phone's calls wait, and how to tell which of the game's scripts is asking |
 | **ZazaTsar** | The Contractor | How a prompt of a mod gets into the corner, beside the game's own |
 | **ACDevkit** | [Kerosene](https://github.com/ACDevkit/Kerosene) | How the game's scripts ask for a character |
-| **OpenVI-CE** | [GTA6-StringsDatabase](https://github.com/OpenVI-CE-Team/GTA6-StringsDatabase) | The names of the map's pieces, and of movements and sounds used by the experimental feature |
+| **OpenVI-CE** | [Strings Database](https://github.com/OpenVI-CE-Team/GTA6-StringsDatabase) | The names of the map's pieces, and of movements and sounds used by the experimental feature |
 | **ViceGarage** | [ViceGarage](https://github.com/vicegarage/vicegarage) | Where the game lists the cars the characters own |
 | **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 

@@ -44,19 +44,19 @@ W.group, W.together, W.slow, W.looking = nil, nil, nil, nil W.them = { x = 4000,
 all_off() W.config({ canon = true }) W.seconds(1)
 start(string.gsub(NOTES, "back=stay", "back=done") .. ";home=tower;fate=b", { "tower" }) W.off = {} W.seconds(3)
 check("B2p: gone back: nobody is left alone", sent().canon == nil and sent().on == true and sent().starts == "tower")
-check("B2p: ... the wheel is the title's", next(W.off) == nil)
+check("B2p: ... the wheel is the title's", W.off[0xF72F6DE8] == nil and W.off[0x970EED9E] == nil)
 check("B2p: ... the home stays", live() == "tower" and note("home") == "tower" and note("washome") == nil)
 start(string.gsub(NOTES, "back=stay", "back=done") .. ";home=motel;open.motel=1;washome=tower;fate=b", { "motel" }) W.seconds(3)
 check("B2p: ... the home before is theirs again", note("home") == "tower" and note("washome") == nil and W.homes[ID.tower] == true)
 start(string.gsub(NOTES, "back=stay", "back=done") .. ";home=motel;open.motel=1", { "motel" }) W.seconds(20) check("B2p: ... no word about setting an ending", hinted("Set your ending") == 0)
 W.ending_action() W.seconds(3) check("B2p: ... nor the list for it", W.ask == nil) W.ask = nil
 
--- Partner B4: a list that does not open.
-all_off() start(NOTES .. ";home=tower", { "tower" }) W.noask = true W.config({ canon = true }) W.pages = {} W.seconds(30)
-check("B4p: the Penthouse question does not open: tried again now and then (" .. questions() .. " times in 30 s)", questions() >= 2 and questions() <= 4)
+-- Partner B4: a list that does not open. Twice: what the third one in a row does is in cases-giveup.luau.
+all_off() start(NOTES .. ";home=tower", { "tower" }) W.noask = true W.config({ canon = true }) W.pages = {} for _ = 1, 60 do if questions() == 0 then W.seconds(1) end end W.seconds(12) -- asked once the hints have been read
+check("B4p: the Penthouse question does not open: tried again now and then (" .. questions() .. " times in 12 s)", questions() >= 2 and questions() <= 4)
 W.noask = nil W.seconds(12) check("B4p: ... and asked once it does", W.ask ~= nil) pick(1) W.seconds(20) check("B4p: ... once", W.ask == nil)
-all_off() W.bank = 100000 start(string.gsub(NOTES, "rebuilt=1", "rebuilt=0") .. ";home=motel;open.motel=1;fate=c", { "motel" }, JASON) W.noask = true W.config({ canon = true }) W.pages = {} W.seconds(30)
-check("B4p: the question about the money: " .. questions() .. " pages in 30 s", questions() >= 2 and questions() <= 4) W.noask = nil all_off() W.ask = nil
+all_off() W.bank = 100000 start(string.gsub(NOTES, "rebuilt=1", "rebuilt=0") .. ";home=motel;open.motel=1;fate=c", { "motel" }, JASON) W.noask = true W.config({ canon = true }) W.pages = {} W.seconds(15)
+check("B4p: the question about the money: " .. questions() .. " pages in 15 s", questions() >= 2 and questions() <= 4) W.noask = nil W.seconds(12) check("B4p: ... and asked once it does", W.ask ~= nil) all_off() W.ask = nil
 start(string.gsub(NOTES, "back=stay", "back=done") .. ";home=motel;open.motel=1", { "motel" }) W.noask = true W.config({ enabled = false }) for i = 1, 6 do W.x += 2 W.seconds(1) end W.noask = nil W.seconds(12)
 check("B4p: where the story is to stand: asked once the list opens", W.ask ~= nil and string.find(W.ask.body, "Where should it stand", 1, true) ~= nil) pick(1) W.seconds(15) check("B4p: ... once", W.ask == nil) all_off()
 

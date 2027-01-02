@@ -15,7 +15,7 @@ Switching the epilogue off, or removing the mod while the game runs, only takes 
 | Launcher | State |
 | --- | --- |
 | PengVIn (Linux), VISE 1.2.0 | Tested. More briefly with VISE 1.2.2 |
-| Tequila 1.0.0 (Windows 11), VISE 1.2.2 | Tested, with and without the library |
+| Tequila 1.0.0 (Windows 11), VISE 1.2.2 | Tested with 0.5.5+hotfix1 and the library (an earlier build in eight starts, the final one in one); with only the script in 0.5.2 |
 | Everything else that runs VISE | Should work, not tested yet. Reports are welcome. |
 
 ## Homestead and ViceGarage
@@ -57,6 +57,7 @@ Homestead's.
 | Vice-Parq, Real Garages VI and other garage mods | Should work, not tested | A car that is in a garage of the game is left there. Switch **Cars at home** off if a garage mod is to decide alone |
 | Load Where Saved | Yes, tested | It keeps your cars where you left them too, and it decides where you wake up. |
 | Do Not Disturb and others that change calls, texts or the character wheel | Should work, not tested | With the library, Epilogue VI answers some of the same calls of the game. VISE gives each one to a single mod; what is taken already stays with the other mod, and that part of Epilogue VI is left out. Seen for waking up with Load Where Saved; for the rest it is how VISE works |
+| Mods that give many things a new name, such as car names | Yes | They can use up the text labels VISE has for all mods together. Since 0.5.5+hotfix1, Epilogue VI's questions open all the same. To give VISE more room, see [Troubleshooting](INSTALL.md#troubleshooting) |
 | Police, traffic, weapon, graphics and sound mods | Should work | They don't touch the same things |
 
 "No" means: not made for each other. We have not tried every pair, and a save can end up with homes that neither mod
@@ -70,6 +71,10 @@ closes again. Changing from one to the other? Get the save back to normal with t
   `canon` (true or false), the experimental feature's two switches, and `home` (a home's key). All other fields are for its library only. It emits events for the library, whether that is there or
   not: `epilogue_vi:partner` once a second, and more often while the picture is dark, and now and then `epilogue_vi:saves`, `epilogue_vi:wake` and
   `epilogue_vi:look`. It also exchanges two messages with the experimental feature's script.
+  Send only well-formed tables there. Since 0.5.5+hotfix1 the library takes only the exact messages of a real second copy for one, and rests then until the next start of the game.
+  A script that sends exactly what the library of 0.5.0 or 0.5.1 sends still makes it rest: that can't be told apart from a real old copy.
+- The library still reads its savegame note from two threads, while VISE's header keeps that call for the script's thread: VISE offers no other way to read a savegame's note at the
+  moment the game decides where a loaded game starts. We are asking the catalog's reviewer for the supported way. VISE guards the store itself, and we have seen no fault from it.
 - With **True Canon Endings** on, it changes a few map pieces. During missions and when it is switched off they are the game's.
 - Two messages through `GameUI.hint` in the very same tick leave the pause menu without its buttons. A question of VISE's with a title posts such a message too.
   Epilogue VI keeps its own apart, but no script can see another's.

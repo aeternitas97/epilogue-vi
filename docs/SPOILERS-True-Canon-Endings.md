@@ -34,12 +34,13 @@ what you chose. It is off by default, works only once your story is over, and ch
 | --- | --- |
 | **Both of them made it** | Both are there, as without the option |
 | **Only Lucia made it** | You play Lucia, and Jason is gone. She lives at the motel |
-| **They parted, and Jason got away** | You play Jason, and Lucia is gone. He lives at Key Lento. If the house isn't rebuilt yet, the mod asks for the $75,000 first, or takes nothing with **Free Key Lento rebuild** on. Say **Not now**, and your home stays as it was; the mod asks again only after you have switched the option off and on |
+| **They parted, and Jason got away** | You play Jason, and Lucia is gone. He lives at Key Lento. If the house isn't rebuilt yet, the mod asks for the $75,000 first, or takes nothing with **Free Key Lento rebuild** on. Say **Not now**, and your home stays as it was, or is the motel if that was the Penthouse or none; the mod asks again only after you have switched the option off and on |
 | **Another way** | Both are there, as without the option |
 
 With any answer, and also before you have given one:
 
-- **The Penthouse is closed**, and its tower is deliberately left damaged. If you lived there, the mod asks for another home. The tower changes only
+- **The Penthouse is closed**, and its tower is deliberately left damaged. If you live there or have picked no home yet, the Starlet Motel is your home at once, for free, and if your ending
+  doesn't come with a home, the mod then asks where you want to live. Decide later, and it stays the motel. If you are in the Penthouse at that moment, its elevators and doors work until you are down. The tower changes only
   while you are away from it, and during missions it is whole, as the game wants it.
 
 You need the optional library for all of it; with only the script, just [a part](#with-only-the-script) works. "Gone" means, with the library:
@@ -55,7 +56,7 @@ The list of endings says where you start: the motel, or Key Lento. A hint then s
 
 **Tomas at Key Lento** is there only when both of them are: not when you play Jason alone, and not yet when you play Lucia alone, because her home at the motel has no crib so far.
 
-You can live somewhere else: **Choose your home** works as always, and what you pick stays. If you are playing the one who is gone, the mod tells you, and all of this starts once you
+You can live somewhere else: **Choose your home** and the homes' own rows in the menu work as always, and what you pick stays. Only the Penthouse is not in the list, and its row just says that it is closed. If you are playing the one who is gone, the mod tells you, and all of this starts once you
 have switched to the other. The hint stays for ten seconds, and the character wheel doesn't open while a hint is on the screen: wait until it is gone, then hold
 **D-pad right**.
 
@@ -65,7 +66,7 @@ have switched to the other. The hint stays for ten seconds, and the character wh
 | --- | --- | --- |
 | Partner gone from home and from your side, home that fits, damaged tower | Yes | Yes, but nothing keeps the game from bringing them back |
 | The character wheel | Doesn't open | Doesn't open |
-| The Penthouse | Closed | Off the map and out of the list; its doors and elevators are left as the game has them |
+| The Penthouse | Closed | Off the map and out of the list, and the elevators stop below it. The game itself still counts it as an open home, so you may wake up or switch character there |
 | Calls to them, their calls and texts | Not answered, held back | As the game has them |
 
 The column **Script only** was tested outside the game; it has not been seen in the game yet.
@@ -99,6 +100,7 @@ On Linux with PengVIn, on copies of several savegames, one of them with a story 
 | On, off and on again; on by itself after a restart and after loading from the pause menu | Works |
 | Switched on with both together | Works: at home they are gone once out of sight; on foot, once you get into a car; in a shared car they stay until you are out of it. The last was tried on short drives; in the latest one a passer-by pulled Lucia out of the car |
 | Switched off again | Works: the other one was back within seconds, in the evening |
+| Switched on with the Penthouse as your home | Works, tried with an earlier build of 0.5.5+hotfix1, also on Windows: the motel at once, then the question, and the elevators leave out the Penthouse's floors. Switched off, the Penthouse is home again |
 | Calling the one who is gone; another contact afterwards | Works: no answer; the other call goes through |
 | The damaged tower, near and far; whole in a mission | Works |
 | The character wheel stays shut, on foot and in a parked car | Works |
@@ -106,4 +108,4 @@ On Linux with PengVIn, on copies of several savegames, one of them with a story 
 | The save, loaded without the mod | Works, tried with an earlier test build of 0.5.5: both characters, the story's homes, its missions and the tower are as the game has them |
 
 **Not seen in the game yet:** the character wheel while driving, their own calls and texts being held back, the Penthouse's doors with the option on, a mission in which both characters appear, the option resting after going back to the days after VCIA Takedown,
-all of it with only the script, and all of it on Windows.
+all of it with only the script, and, on Windows, all but the rule for the Penthouse.

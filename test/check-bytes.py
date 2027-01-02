@@ -55,6 +55,12 @@ for space, body in spaces.items():
             places[space, one[1]] = int(one[2], 16)
     for m in re.finditer(r"constexpr std::array<Address, \w+> (\w+)\{([^}]*)\}", body):
         places[space, m[1]] = numbers(m[2])
+# What the script reads there, and the functions that show it: list count +AC, rows +B0 (36D2FE0); in a row name +24 (BC3240, 36D4BA0),
+# place +30 (4FA06A0), entity +58 (36D4BA0), flags +8C with the bit 20 (36D9460), id +248 (4513E70).
+# The script's one place of data, the prompt manager's pointer: the code at 52E0D5A (mov rcx, [there]; in 52E0C20, which fills its list) must name it.
+script = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../scripts/epilogue_vi.luau"), encoding="utf-8").read()
+prompts = int(re.search(r"local PROMPTS = (0x[0-9A-Fa-f]+)", script)[1], 16)
+compare("script", "PROMPTS", 0x52E0D5A, b"\x48\x8B\x0D" + struct.pack("<i", prompts - 0x52E0D61))
 calls = 0
 for space, body in spaces.items():
     for m in re.finditer(r'''take_call\((?:"[^"]*"|[^,;"]*(?:"[^"]*"[^,;"]*)*), (\w+)(\[I\])?, (\w+), ''', body):

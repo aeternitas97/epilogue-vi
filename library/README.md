@@ -120,12 +120,14 @@ epilogue_vi: library: "head out": the home lets your partner go
 | `the routine of ... isn't there` | The game hasn't loaded it yet. After a few tries the script's own version takes over |
 | `its script is there but not as expected` | The library couldn't make **Head out** safe, so it stopped. The script's own version takes over |
 | `another one is installed and does this already` | You have it twice, for example with PengVIn's package, which has it built in. Remove this file |
+| `the bed at Key Lento: not found` | The library did not find the prompt of a bed that was loaded already. If Lucia is offered REST, all is well. If not, go away from the house once and come back. |
 
 ## What has been tested
 
 | | |
 | --- | --- |
-| 0.5.5 on Linux, on PengVIn | Phone texts at all five homes; switching character with Key Lento and Bayside (both characters) and the Y Hotel (Lucia) as the home; the homes in savegames, also loaded without the mod (with an earlier test build of 0.5.5); where a loaded game starts, with **Epilogue** on and off; True Canon Endings ([details, with spoilers](../docs/SPOILERS-True-Canon-Endings.md#what-has-been-tested)). Not tried: anything of 0.5.5 on Windows |
+| 0.5.5+hotfix1 on PengVIn, the final build with VISE 1.2.6 and earlier builds with VISE 1.2.0 | The library changed in how it searches for Lucia's bed on Windows, which messages it takes for a second copy of itself, what it keeps when the script is loaded anew, and how it keeps its note that the mod is off. Seen in the game: wrongly formed messages leave it working, a second copy's message makes it rest. Not tried: two real copies side by side. On Windows 11 with Tequila 1.0.0, an earlier and the final build: it loads and finds the bed's prompt |
+| 0.5.5 on Linux, on PengVIn | Phone texts at all five homes; switching character with Key Lento and Bayside (both characters) and the Y Hotel (Lucia) as the home; the homes in savegames, also loaded without the mod (with an earlier test build of 0.5.5); where a loaded game starts, with **Epilogue** on and off; True Canon Endings ([details, with spoilers](../docs/SPOILERS-True-Canon-Endings.md#what-has-been-tested)). On Windows only what 0.5.5+hotfix1 fixes was tried, see above |
 | 0.5.3 on Linux, on PengVIn with VISE 1.2.0 | Waking up at Key Lento; talk at Key Lento as Jason and at the motel as Lucia; Lucia's bed: the game's prompt and menu, getting in, getting up, sleeping and waking up; the motel's bed stays the game's own. Not tried: being woken by the alarm |
 | Linux, on PengVIn with VISE 1.2.0 and 1.2.2 | Built with the command above and tried in the game at all three homes, playing Jason and playing Lucia: Head out and the heart |
 | 0.5.2 on Windows 11, with Tequila 1.0.0 and VISE 1.2.2. The library is built from the same source as for Linux | Tried in the game: loads, home life at all three homes, Head out and the heart as Jason, Lucia's bed, off and on again, ten minutes at home without a hitch. Not seen yet: Head out and the heart as Lucia |

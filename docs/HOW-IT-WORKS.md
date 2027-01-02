@@ -20,7 +20,8 @@ before the finale, but the tags stay in it. That is how the mod also knows a sto
 of them it set itself, so that only those are undone later. Only one home is
 open at a time, as in the story, unless **All safehouses** is on. Whether a home is on the map is a mark of its own ("discovered"): the mod sets it for the
 home you picked, clears it for the others and puts the old marks back at the end. The deed is asked for the way the story does it. For two homes
-that brings nothing, so theirs is put beside the others directly.
+that brings nothing, so theirs is put beside the others directly. Both need a place in the game's program. Where the program lies is up to the system, so the script asks VISE and counts
+from there. Up to 0.5.5 it used fixed addresses, which were wrong on Windows: no deed, and so no bed, wardrobe or fridge.
 
 **What a savegame says about the homes.** The game keeps its list of homes in the save. With your home open there, a save would still have it open after the mod is
 gone. So the library steps in while the game copies that list for a save, and puts the story's own homes into the copy. The running game is not touched.
@@ -28,7 +29,9 @@ Without the library the script sees that a save is being written, closes your ho
 home up again while the picture is still dark.
 
 **Key Lento and the motel** get their looks back only while you are near, and are left to the story again when you go. Dolores'
-tank is an object the mod sets over her on its table.
+tank is an object the mod sets over her on its table. The burned house has a Dolores of its own under the porch stairs. While the house is rebuilt and you are near, the script hides her and her
+eggs, and switches off the game's prompt to look at her with the game's own call. When the house becomes your home while you are there, it also lets the changes through that the
+game would hold back until you leave: that finishes the bedroom.
 
 **Lucia's bed** at Key Lento is Jason's alone in the game: its REST prompt asks for him, and its scene is made for him. The game also has that scene for
 Lucia, but there she comes and goes on the side where this house has a wall. And it has her own movements for this very bed, from Chapter 1.
@@ -90,6 +93,13 @@ her movement covers only the upper body, and he is tied to her back bone, so tha
 **Messages.** Two messages of the game's hint kind that come up at the very same moment leave the pause menu without its buttons: it opens, but takes
 no presses. So the script keeps its own in a line, at least a second apart, and its questions wait for them too. It can't see those of other mods.
 
+**Questions.** The rows of a question's list need texts the game can show. The script borrows VISE's text labels for them. If none is left, it takes VISE's text keys,
+and if those are used up too, twelve texts it set aside at the start. If a list still fails to open three times in a row, nothing is asked any more until the next start.
+While a list is open, and until the button that answers is let go, a few actions such as jumping are off, so that the press doesn't reach the game.
+
+**When something goes wrong.** Each part of the script runs on its own. After an error it gives back what it had changed; after the third (for the questions: the first) it
+stays off until the next start, and one message says so. The menu and switching off are never switched off.
+
 **Doors and elevators.** A safehouse the story has closed can have a locked door. The script asks the game to unlock the doors it knows, by their numbers, once a second
 while the home is open and you are near, and takes the request back when the home is closed again and you are away. The Y Hotel's elevators leave out the suite's
 floor while a certain condition of the story is active, and the Penthouse's own elevators do the same with another one. While you are near, the script switches that
@@ -134,6 +144,6 @@ Boats, aircraft and cars that belong to a running mission are left alone.
 | --- | --- |
 | VISE's storage, for all saves | The switches |
 | `epilogue_vi_home.off`, an empty file beside the library | That **Epilogue** is switched off. The library reads it before the first save is loaded, when the script can't speak yet. It is gone once you switch the epilogue on |
-| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, which elevator floors were locked, the day Dolores was last fed, the cars left at each home, where you last were, your answer for True Canon Endings, whether you were asked about the experimental feature, the home you had before that option moved you, and the one you picked while the Penthouse was closed |
+| The savegame | Whether the epilogue runs, what was held back, your home, which homes were on the map, whether Key Lento is paid for, which elevator floors were locked, the day Dolores was last fed, the cars left at each home, where you last were, your answer for True Canon Endings, whether you were asked about the experimental feature, the home you had before that option moved you, the one you picked while it was on, and a few marks for that rule, so that it can be taken back |
 
 **Game version.** The numbers in the script belong to game version 1.0.2.1. Another version needs new ones.

@@ -15,6 +15,9 @@ end
 local function pick(n) W.seconds(2) local a = W.ask W.ask = nil a.on_select(n) W.seconds(0.2) end
 local function choose(n) W.ending_action() W.seconds(1.2) pick(2) pick(n) W.seconds(3) end
 local function hinted(words) local n = 0 for _, h in W.hints do if string.find(h, words, 1, true) then n += 1 end end return n end
+-- Since 1 January 2027 (the owner's decision: "motel then ask") whoever has no other home than the Penthouse is at the motel at once and is asked then, once the
+-- hints have been read. Before, the Penthouse stayed open until another home was picked: the lines below expect the motel where they had "tower".
+local function asked() for _ = 1, 60 do if W.ask then return true end W.x += 2 W.seconds(1) end return false end
 W.x, W.y, W.z = 0, 0, 4 W.config({ saves = true }) W.config({ enabled = true, early = false, all = false, free = false })
 
 -- 1. nothing without the switch, and nothing before the story is over
@@ -25,7 +28,7 @@ W.ending_action() W.seconds(1.5) check("... pressed: no list, only a hint", W.as
 W.config({ canon = false, early = false })
 
 -- 2. the warning
-start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.config({ canon = true }) W.seconds(3) pick(1) W.seconds(130) check("switched on: one hint, the list does not open by itself", hinted("Set your ending") == 1 and W.ask == nil and live() == "tower")
+start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.config({ canon = true }) asked() pick(1) W.seconds(130) check("switched on: one hint, the list does not open by itself", hinted("Set your ending") == 1 and W.ask == nil and live() == "motel")
 W.config({ canon = false }) W.ending_action() W.seconds(1.2)
 check("the warning first, and first in it: back", W.ask ~= nil and string.find(W.ask.body, "SPOILERS", 1, true) ~= nil and W.ask.options[1] == "Back" and #W.ask.options == 2)
 W.ask.on_select(2) W.seconds(0.2) check("an answer in the first second counts as none", string.find(W.ask.body, "SPOILERS", 1, true) ~= nil)
@@ -34,7 +37,7 @@ W.ending_action() W.seconds(1.2) pick(2) check("the list: not now first", W.ask.
 
 -- 3. each answer
 for n, letter in { [2] = "a", [5] = "d" } do
-    start(NOTES .. ";home=tower", { "tower" }, JASON) choose(n) check("answer " .. letter .. ": as before", note("fate") == letter and live() == "tower" and sent().canon == nil and sent().on == true and sent().starts == "tower" and note("washome") == nil) W.config({ canon = false }) W.seconds(2)
+    start(NOTES .. ";home=tower", { "tower" }, JASON) choose(n) check("answer " .. letter .. ": both are there, and the motel for the Penthouse", note("fate") == letter and live() == "motel" and sent().canon == nil and sent().on == true and sent().starts == "motel" and note("washome") == nil and note("barhome") == "motel") W.config({ canon = false }) W.seconds(2) check("... off: as before", live() == "tower" and note("home") == "tower" and sent().starts == "tower")
 end
 start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.x, W.y, W.z = 4, -950, 189 W.seconds(2) check("at the Penthouse: the talk there is left as it is", sent().talks == "" and sent().place == "") W.x, W.y, W.z = 0, 0, 4 choose(3)
 check("answer b: the motel", live() == "motel" and note("home") == "motel" and note("washome") == "tower")
@@ -42,7 +45,7 @@ check("... who is told", sent().canon == "lucia" and sent().on == false and sent
 check("... the savegame keeps the story's home", W.sent["epilogue_vi:saves"].on == "tower" and W.sent["epilogue_vi:saves"].off == "motel")
 check("... the button of the wheel is off", (W.off[0xF72F6DE8] or 0) > 5 and (W.off[0x970EED9E] or 0) > 5)
 -- 6. missions and switches
-W.mission = true W.seconds(1.2) check("a mission: rests", sent().canon == nil) W.off = {} W.seconds(1) check("... the wheel, too", next(W.off) == nil) W.mission = false W.seconds(2) check("... and back", sent().canon == "lucia")
+W.mission = true W.seconds(1.2) check("a mission: rests", sent().canon == nil) W.off = {} W.seconds(1) check("... the wheel, too", W.off[0xF72F6DE8] == nil and W.off[0x970EED9E] == nil) W.mission = false W.seconds(2) check("... and back", sent().canon == "lucia")
 W.switching = true W.seconds(1.2) check("a switch: rests", sent().canon == nil) W.switching = false W.seconds(1.2)
 -- 5. the other one is played
 W.who = JASON W.hints = {} W.seconds(1.2) check("the other one is played: rests, and the switch starts at home", sent().canon == nil and sent().starts == "motel" and sent().on == true) W.off = {} W.seconds(100) check("... one hint in two minutes", hinted("Switch to") == 1 and next(W.off) == nil) W.seconds(40) check("... then the next", hinted("Switch to") == 2)
@@ -58,17 +61,17 @@ start(NOTES .. ";home=motel;open.motel=1;fate=b", { "tower" }, LUCIA) W.seconds(
 W.config({ canon = false }) start(NOTES .. ";home=tower", { "tower" }, LUCIA) choose(3) W.config({ enabled = false }) W.seconds(2) check("the epilogue off: the story's homes, the home before is noted", live() == "tower" and note("home") == "tower" and note("washome") == nil and note("fate") == "b" and sent().canon == nil)
 W.seconds(40) W.hints = {} W.ending_action() W.seconds(1.2) check("... pressed meanwhile: no list", W.ask == nil and #W.hints == 1) W.config({ enabled = true }) W.seconds(20) check("... on again: it counts again", live() == "motel" and note("washome") == "tower" and sent().canon == "lucia")
 -- a load, another savegame, a new story
-local blob = W.blob start(blob, { "tower" }, LUCIA) check("loaded: at once", sent().canon == "lucia" and live() == "motel" and W.ask == nil) start(NOTES .. ";home=tower", { "tower" }, LUCIA) check("another savegame: nothing", sent().canon == nil and live() == "tower")
+local blob = W.blob start(blob, { "tower" }, LUCIA) check("loaded: at once", sent().canon == "lucia" and live() == "motel" and W.ask == nil) start(NOTES .. ";home=tower", { "tower" }, LUCIA) check("another savegame: nothing but the motel", sent().canon == nil and live() == "motel" and note("washome") == nil)
 start(blob, { "tower" }, LUCIA) W.config({ canon = false }) start(blob, { "tower" }, LUCIA) W.seconds(1) check("loaded with the switch off: the home before", live() == "tower" and note("washome") == nil) W.config({ canon = true })
 start(blob, { "tower" }, LUCIA) W.new = true W.seconds(1.2) check("a new story: nothing", sent().canon == nil) W.new = nil
 start(string.gsub(blob, "back=stay", "back=going"), { "tower" }, LUCIA) check("on the way back: rests", sent().canon == nil)
 -- 9. Key Lento not rebuilt
 local RUIN = string.gsub(NOTES, "rebuilt=1", "rebuilt=0") W.bank = 100000
-W.config({ canon = false }) start(RUIN .. ";home=tower", { "tower" }, JASON) choose(4) check("a ruin: asked, nothing paid yet", W.ask ~= nil and string.find(W.ask.body, "$75,000", 1, true) ~= nil and W.bank == 100000 and live() == "tower" and sent().canon == "jason")
-pick(1) W.seconds(5) check("... no: asked for another home instead", W.ask ~= nil and string.find(W.ask.body, "Penthouse", 1, true) ~= nil) pick(1) W.seconds(5) check("... later: the home stays, not asked again", live() == "tower" and W.ask == nil and W.bank == 100000 and note("washome") == "kept") W.config({ canon = false }) W.seconds(2) check("... and off", live() == "tower") W.config({ canon = true }) W.seconds(2)
-check("... on again: asked again", W.ask ~= nil) pick(2) W.seconds(2) check("... yes: paid once", W.bank == 25000 and live() == "keylento" and note("washome") == "tower") W.config({ canon = false }) W.seconds(2) W.config({ canon = true }) W.seconds(2) check("... never twice", W.bank == 25000 and live() == "keylento")
+W.config({ canon = false }) start(RUIN .. ";home=tower", { "tower" }, JASON) choose(4) check("a ruin: asked, nothing paid yet", W.ask ~= nil and string.find(W.ask.body, "$75,000", 1, true) ~= nil and W.bank == 100000 and live() == "motel" and sent().canon == "jason")
+pick(1) check("... no: asked for another home instead", asked() and string.find(W.ask.body, "Penthouse", 1, true) ~= nil) pick(1) W.seconds(5) check("... later: the motel stays, not asked again", live() == "motel" and W.ask == nil and W.bank == 100000 and note("washome") == "kept") W.config({ canon = false }) W.seconds(2) check("... and off", live() == "tower") W.config({ canon = true }) W.seconds(2)
+check("... on again: asked again", W.ask ~= nil) pick(2) W.seconds(2) check("... yes: paid once", W.bank == 25000 and live() == "keylento" and note("washome") == "motel") W.seconds(30) W.hints = {} W.config({ canon = false }) W.seconds(2) check("... off: past the motel to the Penthouse, said once", live() == "tower" and note("home") == "tower" and note("barhome") == nil and note("washome") == nil) W.seconds(20) check("... said once", hinted("Motel is") == 0 and hinted("is your home again") == 1) W.config({ canon = true }) W.seconds(2) check("... never twice", W.bank == 25000 and live() == "keylento")
 W.config({ canon = false }) start(RUIN .. ";home=tower", { "tower" }, JASON) W.config({ free = true }) choose(4) check("a free rebuild: not asked", W.ask == nil and live() == "keylento" and W.bank == 25000) W.config({ free = false })
-W.config({ canon = false }) start(RUIN .. ";home=tower", { "tower" }, JASON) choose(4) pick(2) W.seconds(2) check("too little money: the home stays, and another is asked for", W.ask ~= nil and live() == "tower" and W.bank == 25000 and note("washome") == "kept")
+W.config({ canon = false }) start(RUIN .. ";home=tower", { "tower" }, JASON) choose(4) pick(2) check("too little money: the motel stays, and another is asked for", asked() and live() == "motel" and W.bank == 25000 and note("washome") == "kept")
 -- every home open
 W.config({ canon = false }) W.config({ all = true }) start(NOTES .. ";home=tower", { "tower" }, LUCIA) choose(3) check("every home open: all but the Penthouse", live() == "keylento motel bayside hotel" and note("home") == "motel") W.config({ canon = false }) W.seconds(2) check("... and back", note("home") == "tower" and live() == "keylento motel bayside hotel tower") W.config({ all = false }) W.seconds(2)
 -- the script goes
@@ -76,37 +79,40 @@ start(NOTES .. ";home=tower", { "tower" }, LUCIA) choose(3) W.unload("reload") c
 start(NOTES .. ";home=tower;fate=b", { "tower" }, LUCIA) W.unload("removed") check("taken out: the story's homes", live() == "tower" and note("washome") == nil and sent().canon == nil)
 -- 10. the Penthouse
 local SHUT = "The Penthouse is closed while True Canon Endings is on."
+local STAND = " The Starlet Motel is your home for now, and you can pick another one."
 local function listed(name) for _, o in (W.ask or { options = {} }).options do if string.find(o, name, 1, true) then return true end end return false end
 W.x, W.y, W.z = 0, 0, 4 W.config({ canon = false, all = false, free = false })
 for _, letter in { "", ";fate=a", ";fate=d" } do
     W.config({ canon = false }) start(NOTES .. ";home=tower" .. letter, { "tower" }, LUCIA) W.config({ canon = true }) W.seconds(3)
-    check("living there" .. letter .. ": asked, without the Penthouse, and still theirs", W.ask ~= nil and string.find(W.ask.body, SHUT, 1, true) ~= nil and #W.ask.options == 5 and not listed("Penthouse") and live() == "tower")
-    pick(1) W.seconds(30) check("... later: asked once, stays", W.ask == nil and live() == "tower" and note("home") == "tower") local blob = W.blob
-    start(blob, { "tower" }, LUCIA) W.seconds(2) check("... asked again after a load", W.ask ~= nil and live() == "tower") W.hints = {} pick(3) W.seconds(1)
-    check("... the motel: closed", live() == "motel" and note("home") == "motel" and note("barhome") == "motel" and hinted(SHUT) == 1 and W.sent["epilogue_vi:saves"].on == "tower") W.seconds(20) check("... said once", hinted(SHUT) == 1)
+    check("living there" .. letter .. ": the motel at once", live() == "motel" and note("home") == "motel" and W.seen[ID.tower] ~= true and W.ask == nil and W.sent["epilogue_vi:saves"].on == "tower" and sent().starts == "motel")
+    check("... then asked, without the Penthouse", asked() and hinted(SHUT .. STAND) == 1 and string.find(W.ask.body, SHUT, 1, true) ~= nil and #W.ask.options == 5 and not listed("Penthouse"))
+    local open = W.blob pick(1) W.seconds(30) check("... decide later: asked once, the motel stays", W.ask == nil and live() == "motel" and note("home") == "motel" and note("barhome") == "motel") local blob = W.blob
+    start(blob, { "tower" }, LUCIA) W.seconds(20) check("... nor after a load", W.ask == nil and live() == "motel")
+    start(open, { "tower" }, LUCIA) check("... loaded before the answer: asked there", asked() and live() == "motel") W.hints = {} pick(3) W.seconds(1)
+    check("... the motel picked: closed", live() == "motel" and note("home") == "motel" and note("barhome") == "motel" and W.sent["epilogue_vi:saves"].on == "tower") W.seconds(20) check("... not said again", hinted(SHUT) == 0)
     blob = W.blob start(blob, { "tower" }, LUCIA) W.seconds(20) check("... loaded: closed, not asked, not said again", live() == "motel" and W.ask == nil and hinted(SHUT) == 0)
     W.ask = nil W.home_action() W.seconds(1.2) check("... the list of homes: without it", W.ask ~= nil and not listed("Penthouse")) pick(1)
     W.hints = {} W.config({ home = "tower" }) W.seconds(2) check("... wished by a page: a hint, no home", live() == "motel" and hinted(SHUT) == 1 and note("home") == "motel")
     W.config({ canon = false }) W.seconds(2) check("... off: theirs again", live() == "tower" and note("home") == "tower" and note("barhome") == nil and W.sent["epilogue_vi:saves"].on == "")
 end
-W.config({ canon = false }) start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.config({ canon = true }) W.seconds(3) pick(3) W.config({ home = "bayside" }) W.seconds(2) W.config({ canon = false }) W.seconds(2) check("another home picked since: it stays", live() == "bayside" and note("barhome") == nil)
+W.config({ canon = false }) start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.config({ canon = true }) asked() pick(3) W.config({ home = "bayside" }) W.seconds(2) W.config({ canon = false }) W.seconds(2) check("another home picked since: it stays", live() == "bayside" and note("barhome") == nil)
 start(NOTES .. ";home=motel;open.motel=1;shut.tower=1", { "tower" }, LUCIA) W.config({ canon = true }) W.seconds(20) check("living elsewhere: not asked", W.ask == nil and live() == "motel") W.config({ canon = false }) W.seconds(2) check("... off: as before", live() == "motel")
 -- the player is up there
-start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.config({ canon = true }) W.seconds(3) W.x, W.y, W.z = 4, -950, 189 pick(3) W.seconds(10) check("in it: not closed yet", live() == "motel tower" and note("home") == "motel")
+start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.x, W.y, W.z = 4, -950, 189 W.config({ canon = true }) W.seconds(10) check("in it: not closed yet", live() == "motel tower" and note("home") == "motel")
 W.x, W.y, W.z = -28.6, -939.3, 4 W.seconds(2) check("... down in the lobby: closed", live() == "motel")
 W.config({ canon = false }) W.seconds(2)
 -- every home open
-W.config({ all = true }) start(NOTES .. ";home=motel;open.motel=1;shut.tower=1", { "tower" }, LUCIA) W.seconds(3) check("every home open, off: with it", live() == "keylento motel bayside hotel tower") W.hints = {} W.config({ canon = true }) W.seconds(30) check("... on: without it, said once", live() == "keylento motel bayside hotel" and hinted(SHUT) == 1)
+W.config({ all = true }) start(NOTES .. ";home=motel;open.motel=1;shut.tower=1", { "tower" }, LUCIA) W.seconds(3) check("every home open, off: with it", live() == "keylento motel bayside hotel tower") W.seconds(30) W.hints = {} W.config({ canon = true }) W.seconds(30) check("... on: without it, said once", live() == "keylento motel bayside hotel" and hinted(SHUT) == 1)
 local all = W.blob start(all, { "tower" }, LUCIA) check("... after a load too", live() == "keylento motel bayside hotel") W.config({ canon = false }) W.seconds(2) check("... off: open again", live() == "keylento motel bayside hotel tower") W.config({ all = false }) W.seconds(2)
 -- lifts, doors and the map
 local TAG = 0x0A70CF08
 W.config({ all = false, canon = false }) start(NOTES .. ";home=tower", { "tower" }, LUCIA) W.tags[TAG] = true W.x, W.y, W.z = 0, -930, 4 W.seconds(3) check("open: the lifts go up, on the map", W.tags[TAG] == nil and W.seen[ID.tower] == true)
-W.config({ canon = true }) W.seconds(3) W.x, W.y, W.z = 4, -950, 189 W.seconds(2) pick(3) W.seconds(5) check("closed while the player is up there: the lifts stay", W.tags[TAG] == nil) W.x, W.y, W.z = -28, -939, 4 W.seconds(3) check("... down again: the story's, off the map", W.tags[TAG] == true and W.seen[ID.tower] ~= true)
+W.x, W.y, W.z = 4, -950, 189 W.config({ canon = true }) W.seconds(8) check("closed while the player is up there: the lifts stay", W.tags[TAG] == nil) W.x, W.y, W.z = -28, -939, 4 W.seconds(3) check("... down again: the story's, off the map", W.tags[TAG] == true and W.seen[ID.tower] ~= true)
 W.config({ canon = false }) W.seconds(3) check("... off: they go up again", W.tags[TAG] == nil and live() == "tower") W.x, W.y, W.z = 0, 0, 4 W.tags[TAG] = nil W.seconds(2)
 -- the epilogue off, the mod gone
-start(NOTES .. ";home=tower;fate=a", { "tower" }, LUCIA) W.config({ canon = true }) W.seconds(3) pick(3) W.config({ enabled = false }) W.seconds(2) check("the epilogue off: open", live() == "tower") W.config({ enabled = true }) W.seconds(20) check("... on again: closed, not asked", live() == "motel" and W.ask == nil and note("barhome") == "motel")
+start(NOTES .. ";home=tower;fate=a", { "tower" }, LUCIA) W.config({ canon = true }) asked() pick(3) W.config({ enabled = false }) W.seconds(2) check("the epilogue off: open", live() == "tower") W.config({ enabled = true }) W.seconds(20) check("... on again: closed, not asked", live() == "motel" and W.ask == nil and note("barhome") == "motel")
 W.config({ canon = false }) W.seconds(2) check("... and theirs in the end", live() == "tower")
-start(NOTES .. ";home=tower;fate=a", { "tower" }, LUCIA) W.config({ canon = true }) W.seconds(3) pick(3) W.unload("removed") check("taken out: open", live() == "tower")
+start(NOTES .. ";home=tower;fate=a", { "tower" }, LUCIA) W.config({ canon = true }) asked() pick(3) W.unload("removed") check("taken out: open", live() == "tower")
 -- before the end of the story, and back before it
 W.config({ canon = true, early = true }) start("v1;on=1;asked=1;over=0;rebuilt=1;home=tower;held.last=321;held.vcia=321", { "tower" }, LUCIA) W.seconds(20) check("story not over: nothing, no word", live() == "tower" and W.ask == nil and #W.hints == 0) W.config({ early = false })
 start(string.gsub(NOTES, "back=stay", "back=done") .. ";home=tower", { "tower" }, LUCIA) W.seconds(20) check("gone back before the ending: open", live() == "tower" and hinted("Penthouse") == 0)

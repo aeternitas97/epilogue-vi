@@ -52,7 +52,7 @@ N["MISC::SET_TIME_SCALE"] = function(s) W.scale = s end
 N["ENTITY::DOES_ENTITY_EXIST"] = function(h) if h == "CRIB____________" and W.t - (W.lent or -9) > 0.3 then return false end return W.ent[h] ~= nil end
 N["ENTITY::GET_ENTITY_COORDS"] = function(h) local e = need(h, "coords") return e.x, e.y, e.z end
 N["ENTITY::GET_ENTITY_HEADING"] = function(h) return need(h, "heading").h end
-local MODELS = { crib = CRIB, teddy = "0x00000000000000T1", plant = "0x00000000000000P1", chair = "0x00000000000000C1" }
+local MODELS = { crib = CRIB, teddy = "0xC16ECDF2DC9CB6C5", plant = "0xEBAE6580DA0AEC1E", chair = "0x00000000000000C1" }
 N["ENTITY::GET_ENTITY_MODEL"] = function(h) return MODELS[need(h, "model").kind] or "0x0000000000000001" end
 N["ENTITY::GET_ENTITY_ROTATION"] = function(h) local q = need(h, "rotation").rot or { 0, 0, 0 } return q[1], q[2], q[3] end
 N["ENTITY::SET_ENTITY_ROTATION"] = function(h, a, b, c) need(h, "rotate").rot = { a, b, c } end
@@ -71,14 +71,19 @@ N["ENTITY::SET_ENTITY_COLLISION"] = function(h, on) need(h, "collision").solid =
 N["ENTITY::FREEZE_ENTITY_POSITION"] = function(h, on) need(h, "freeze").frozen = on end
 N["ENTITY::SET_ENTITY_NO_COLLISION_ENTITY"] = function(a, b) need(a, "pass") if need(b, "pass").kind == "cabinet" then W.pass = W.t end end
 N["PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"] = function() end N["PED::SET_PED_CAN_RAGDOLL"] = function() end
+-- gravity of a person: off by a clip's start (below), on by the title's waking him (a test sets light = false)
+N["PED::SET_PED_GRAVITY"] = function(h, on) local e = need(h, "gravity") if e.kind ~= "tomas" or e.on or not W.clips[h] then wrong("gravity switched on one who does not lie") end e.light = not on W.steadied = (W.steadied or 0) + 1 end
 local function delete(b) local h = buffer.tostring(b) local e = need(h, "delete") if e.home then wrong("deleted something of the title: " .. tostring(e.kind)) end W.ent[h], W.clips[h] = nil, nil end
 N["PED::DELETE_PED"] = delete N["OBJECT::DELETE_OBJECT"] = delete
-local function ask(kind, x, y, z) if W.refuse == kind then return 0 end W.made += 1 W.req[W.made] = { kind = kind, at = W.t + (W.slow or 0.5), x = x, y = y, z = z } return W.made end
+local function ask(kind, x, y, z) if W.refuse == kind then return 0 end W.made += 1 W.req[W.made] = { kind = kind, at = W.t + (W.slowkind and W.slowkind[kind] or W.slow or 0.5), x = x, y = y, z = z } return W.made end
 N["VISE::_CREATE_PED_TRACKED"] = function(m, x, y, z) if m ~= TOMAS then wrong("another person") end return ask("tomas", x, y, z) end
 N["VISE::_CREATE_OBJECT_TRACKED"] = function(m, x, y, z) for k, v in MODELS do if v == m then return ask(k, x, y, z) end end if m ~= BOTTLE then wrong("another thing") end return ask("bottle", x, y, z) end
 N["VISE::_CREATE_RESULT"] = function(r) local q = W.req[r] if not q then return 0, nil end if W.t < q.at then return 1, nil end if W.never == q.kind then return 3, nil end
   if not q.h then q.h = string.sub(q.kind .. r .. string.rep("_", 16), 1, 16) W.ent[q.h] = { kind = q.kind, x = q.x, y = q.y, z = q.z, h = 0, vis = true, solid = true } end return 2, q.h end
-N["VISE::_CREATE_RELEASE"] = function(r) W.req[r] = nil end
+-- As VISE does it (core/src/tracked_spawn.cpp): one still on its way is only let go of, the title makes it all the same and nobody is told. W.norelease: the call fails.
+W.releases, W.loose = {}, {}
+N["VISE::_CREATE_RELEASE"] = function(r) W.releases[r] = (W.releases[r] or 0) + 1 if W.releases[r] > 1 then wrong("released twice") end if W.norelease then error("not available") end
+  local q = W.req[r] W.req[r] = nil if q and W.t < q.at then table.insert(W.loose, q) end return q ~= nil end
 N["VISE::_REQUEST_MODEL_OUTFIT"] = function(m, l) if m ~= TOMAS or l ~= 0x3F4D392B then wrong("another look") end W.outfits += 1 W.outfit_at = W.t return "OUTFIT__________" end
 N["MISC::_HAS_OUTFIT_REQUEST_LOADED"] = function() return not W.nooutfit and W.t - W.outfit_at > 0.4 end
 N["MISC::_RELEASE_OUTFIT_REQUEST"] = function() W.outfits -= 1 end
@@ -87,7 +92,14 @@ N["STREAMING::REQUEST_ANIM_DICT"] = function(p) W.packs[p] = W.packs[p] or W.t e
 N["STREAMING::HAS_ANIM_DICT_LOADED"] = function(p) return not W.nopacks and W.packs[p] ~= nil and W.t - W.packs[p] > 0.6 end
 N["STREAMING::REMOVE_ANIM_DICT"] = function(p) W.packs[p] = nil for h, c in W.clips do if c.pack == p then wrong("pack taken away under a running clip") end end end
 N["VOLUME::_CREATE_VOLUME_BY_HASH"] = function(_, x, y, z, _, _, _, a, b, c) W.volumes += 1 W.list = {}
-  for h, e in W.ent do if h ~= "CRIB____________" and e.home and math.abs(e.x - x) < a / 2 and math.abs(e.y - y) < b / 2 then table.insert(W.list, h) end end table.sort(W.list) if W.ent["CRIB____________"] then table.insert(W.list, "CRIB____________") end return 9 end N["VOLUME::DELETE_VOLUME"] = function() W.volumes -= 1 end
+  for h, e in W.ent do if h ~= "CRIB____________" and e.home and math.abs(e.x - x) < a / 2 and math.abs(e.y - y) < b / 2 then table.insert(W.list, h) end end table.sort(W.list) if W.ent["CRIB____________"] then table.insert(W.list, "CRIB____________") end if W.unlisted then W.list = {} end return 9 end N["VOLUME::DELETE_VOLUME"] = function() W.volumes -= 1 end
+-- a thing that stands but is not in the title's list: W.unlisted; W.nohandle: the title's own question gives no handle either, W.nopool: nor does VISE; W.bare: the house is there without them
+local ALIAS = { [MODELS.teddy] = "teddy", [MODELS.plant] = "plant", [CRIB] = "crib" }
+local function at_place(x, y, z, r, kind) local best, off = nil, r for h, e in W.ent do local d = math.sqrt((e.x - x) ^ 2 + (e.y - y) ^ 2 + (e.z - z) ^ 2) if MODELS[e.kind] and (kind == nil or e.kind == kind) and d < off then best, off = h, d end end
+  if W.bare and best and W.ent[best].home then return nil end if best == "CRIB____________" then W.lent = W.t end return best end
+N["OBJECT::DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS"] = function(x, y, z, r, m) return at_place(x, y, z, r, ALIAS[m] or wrong("asked for another model")) ~= nil end
+N["OBJECT::GET_CLOSEST_OBJECT_OF_TYPE"] = function(x, y, z, r, m) if W.nohandle then return nil end return at_place(x, y, z, r, ALIAS[m] or wrong("asked for another model")) end
+N["VISE::_POOL_FIND_NEAREST"] = function(k, x, y, z, r) if k ~= 2 then wrong("another store") end if W.nopool then return nil end return at_place(x, y, z, r) end
 N["ITEMSETS::CREATE_ITEMSET"] = function() W.sets += 1 return 8 end N["ITEMSETS::DESTROY_ITEMSET"] = function() W.sets -= 1 end
 N["0xD0BFF476779E8E5E"] = function() return #W.list end
 N["ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET"] = function(i) local h = W.list[i + 1] if h == "CRIB____________" then W.lent = W.t end return h end
@@ -121,10 +133,12 @@ local X = {} W.x = nil -- the second prompt
 N["MISC::GET_GAME_TIMER"] = function() if W.notimer then return nil end return math.floor(W.t * 1000) end
 N["PLAYER::_IS_INTERACTION_DISABLED"] = function(id) return false end
 N["PLAYER::_IS_INTERACTION_INACTIVE"] = function(id) if not (W.x and W.x.id == id) then wrong("asked about another prompt") end return W.xhidden == true end
-N["VISE::_SET_TEXT_LABEL"] = function(l, b) W.label = string.sub(buffer.tostring(b), 1, -2) return true end N["VISE::_CLEAR_TEXT_LABEL"] = function() W.label = nil return true end
+-- W.nolabel: VISE has none left to lend. W.texts: what other names say (text keys, set texts); the prompt copies its words as it is given the name.
+N["VISE::_SET_TEXT_LABEL"] = function(l, b) if W.nolabel then return false end W.label = string.sub(buffer.tostring(b), 1, -2) return true end N["VISE::_CLEAR_TEXT_LABEL"] = function() W.label = nil return true end
 N["HUD::_UI_PROMPT_REGISTER_BEGIN"] = function() if W.x then wrong("two second prompts") end W.x = { id = 77, corner = true, text = W.label } return 77 end
 N["HUD::_UI_PROMPT_SET_CONTROL_ACTION"] = function(_, c) if c ~= joaat("INPUT_CONTEXT_X") then wrong("another button") end return 1 end
-for _, n in { "HUD::UI_PROMPT_SET_TEXT", "HUD::_UI_PROMPT_SET_STANDARD_MODE", "HUD::_UI_PROMPT_SET_VISIBLE", "HUD::_UI_PROMPT_SET_ENABLED", "HUD::_UI_PROMPT_END_REGISTRATION" } do N[n] = function() end end
+N["HUD::UI_PROMPT_SET_TEXT"] = function(_, l) if l ~= joaat("INTERACT_GREET") then W.x.text = W.texts and W.texts[l] end end
+for _, n in { "HUD::_UI_PROMPT_SET_STANDARD_MODE", "HUD::_UI_PROMPT_SET_VISIBLE", "HUD::_UI_PROMPT_SET_ENABLED", "HUD::_UI_PROMPT_END_REGISTRATION" } do N[n] = function() end end
 N["HUD::_UI_PROMPT_IS_VALID"] = function(id) return W.x ~= nil and W.x.id == id end
 N["HUD::_UI_PROMPT_IS_JUST_PRESSED"] = function() local p = W.pressx W.pressx = nil return p == true end
 N["HUD::_UI_PROMPT_DELETE"] = function(id) if not (W.x and W.x.id == id) then wrong("deleted another prompt") end W.x = nil end
@@ -246,7 +260,7 @@ N["ENTITY::ATTACH_ENTITY_TO_ENTITY"] = function(a, b, bone, x, y, z, p, q, r, f1
 N["ENTITY::SET_ENTITY_ROTATION"] = function(h, x, y, z, order) local e = need(h, "turned") if e.kind ~= "tomas" then e.rot = { x, y, z } return end if e.on then wrong("turned while tied") end e.m = nil e.h = z if x ~= 0 or y ~= 0 then wrong("not upright") end end
 local untie = N["ENTITY::DETACH_ENTITY"] N["ENTITY::DETACH_ENTITY"] = function(a, ...) untie(a, ...) local e = W.ent[a] if e.kind == "tomas" then e.tie = nil end end
 local play = N["TASK::PLAY_ENTITY_SCRIPTED_ANIM"]
-N["TASK::PLAY_ENTITY_SCRIPTED_ANIM"] = function(h, b) local e = need(h, "clip") if e.kind == "tomas" and not e.on and e.m then if e.m[3][3] < 0.9999 then wrong("a clip on him while he leans") end e.m = nil end return play(h, b) end
+N["TASK::PLAY_ENTITY_SCRIPTED_ANIM"] = function(h, b) local e = need(h, "clip") if bit32.btest(buffer.readu32(b, 0x38), 0x8000) then e.light = true end if e.kind == "tomas" and not e.on and e.m then if e.m[3][3] < 0.9999 then wrong("a clip on him while he leans") end e.m = nil end return play(h, b) end
 local before = W.step
 function W.step(dt) before(dt) if W.paused then return end for _, e in W.ent do if e.kind == "tomas" and e.on and e.tie then seat(e) end end end
 if not BOTH then vise, require = W.vise, W.require end

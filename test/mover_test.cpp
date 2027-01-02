@@ -27,7 +27,7 @@ std::string note = "v1;on=1;home=keylento;back=stay;washome=bayside;open.keylent
 std::uint64_t load = 0;
 vise_status_t VISE_CALL get(void*, const char*, std::uint64_t* l, char* to, std::uint32_t room, std::uint32_t* n, std::int32_t* is)
 { *l = load, *n = note.size(), *is = 1; if (note.size() > room) return VISE_ERR_OUT_OF_MEMORY; if (to) std::memcpy(to, note.data(), note.size()); return VISE_OK; }
-int VISE_CALL table(void* to, std::uint32_t size) { p::Table a{}; a.size = sizeof a, a.ctx = &note, a.save_data_get = get; std::memcpy(to, &a, std::min<std::size_t>(size, sizeof a)); return 1; }
+int VISE_CALL table(void* to, std::uint32_t size) { p::Table a{}; a.size = sizeof a, a.version = 1, a.ctx = &note, a.save_data_get = get; std::memcpy(to, &a, std::min<std::size_t>(size, sizeof a)); return 1; }
 std::map<Address, void*> hooks; bool picture = false;
 int main()
 {

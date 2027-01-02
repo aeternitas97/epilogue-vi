@@ -227,6 +227,14 @@ local function crib_loop(blend: number)
     call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", baby, false)
     play(baby, PICK_PACK, "baby_loop_thomas", 0, 1, LOOP, ZERO, blend)
 end
+-- His clip lies 0.12 m higher than a body at rest and keeps him there by switching his gravity off as it starts (0x8000 in HELD), and on again as it ends.
+-- But one made far from the player has a resting body, and when the title wakes it (player near, the place loaded) it switches gravity on, clip or not:
+-- he sank to 1.00 some 10 s after she came in. So while he lies it is switched off again, the same switch as the clip's; the clip's end gives it back.
+local function steady()
+    if exists(baby) and runs(baby, PICK_PACK, "baby_loop_thomas") then
+        call("PED::SET_PED_GRAVITY", "h,b->", baby, false)
+    end
+end
 
 -- ---------------------------------------------------------------- the prompts: one on Y, and in her arms a second one on X
 -- The title has a kind of prompt for each button (its partner menu: Y C11A5A52, B 8EF9F631, A 0E235304, X 2FE1502C; found by Better Crims).
@@ -283,11 +291,33 @@ end
 local function offer_at_crib(text: string)
     offer(text, AT.x + 0.1, AT.y, 6.75)
 end
+-- Its words: a name of the title lent for a moment. VISE has only so many to lend for all mods together; when there is none left, a text key
+-- of VISE's, and when those are used up too, words set under a name of our own, taken as the script starts. The prompt copies the words at once.
+local OWN = vise.joaat("epilogue_vi_feed")
 local function corner_prompt(text: string): number?
-    local label, words = vise.joaat("INTERACT_GREET"), buffer.create(#text + 1) -- a name of the title lent for a moment
+    local label, words = vise.joaat("INTERACT_GREET"), buffer.create(#text + 1)
     buffer.writestring(words, 0, text)
-    if call("VISE::_SET_TEXT_LABEL", "u32,buf->b", label, words) ~= true then
-        return nil
+    local lent, key = call("VISE::_SET_TEXT_LABEL", "u32,buf->b", label, words) == true, nil :: number?
+    if not lent then
+        local api = vise.gameui :: any
+        local ok, made, why = pcall(function()
+            return api.text_key(text)
+        end)
+        if ok and type(made) == "number" and made ~= 0 then
+            label, key = made, made
+            tell("its words", "by a text key: no label could be lent")
+        else
+            local first = tostring(if ok then why else made)
+            ok, made, why = pcall(function()
+                return api.text_set(OWN, text)
+            end)
+            if not ok or made ~= true then
+                tell("its words", "none: no label, no text key (" .. first .. "), no set text (" .. tostring(if ok then why else made) .. ")")
+                return nil
+            end
+            label = OWN
+            tell("its words", "by a set text: no label could be lent, no text key (" .. first .. ")")
+        end
     end
     local id = call("HUD::_UI_PROMPT_REGISTER_BEGIN", "->i32")
     if type(id) == "number" and id ~= 0 then
@@ -300,7 +330,13 @@ local function corner_prompt(text: string): number?
     else
         id = nil
     end
-    call("VISE::_CLEAR_TEXT_LABEL", "u32->b", label)
+    if lent then
+        call("VISE::_CLEAR_TEXT_LABEL", "u32->b", label)
+    elseif key then
+        pcall(function()
+            (vise.gameui :: any).text_key_release(key)
+        end)
+    end
     return id
 end
 -- Every frame while it is offered: made, looked after, asked for a press.
@@ -661,6 +697,34 @@ local function find_crib(): any
     end
     return found
 end
+-- That list is not all that stands: it goes through the things with a part of their own (CObjectDynamicComponent) and through the first 4096 places of those
+-- only (5B81710, D78C40), and after a long way round the crib was not in it for over a minute. The title's own question for one thing of a model at a
+-- place looks through the world itself (2672050), as its hiding of a model does.
+local function crib_stands(): boolean
+    if find_crib() then
+        tell("the title's crib", "in its list")
+        return true
+    elseif call("OBJECT::DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS", "v3,f32,u64,b->b", HOME.x, HOME.y, HOME.z, 0.3, vise.mm3_64(CRIB), false) == true then
+        tell("the title's crib", "stands, not in its list")
+        return true
+    end
+    return false
+end
+-- The three that are moved, as they stood in every run (74 times the same): for when the list leaves one out.
+local KNOWN = {
+    { model = nil, x = HOME.x, y = HOME.y, z = HOME.z }, -- the crib
+    { model = "0xC16ECDF2DC9CB6C5", x = -2354.108, y = -5526.080, z = 6.457 }, -- the teddy in it
+    { model = "0xEBAE6580DA0AEC1E", x = -2354.020, y = -5526.622, z = 5.982 }, -- the plant
+}
+-- One of them by its model and place, or else whatever VISE finds in the title's store of things there.
+local function known_thing(k: any): any
+    local e = call("OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,b,b->h", k.x, k.y, k.z, 0.15, k.model or vise.mm3_64(CRIB), false, false)
+    if exists(e) then
+        return e
+    end
+    e = call("VISE::_POOL_FIND_NEAREST", "i32,f32,f32,f32,f32->h", 2, k.x, k.y, k.z, 0.15)
+    return if exists(e) then e else nil
+end
 -- ---------------------------------------------------------------- the crib, what lies in it, and the plant
 -- The title's own way to have a thing of a house elsewhere: it hides the one of the map by model and place, script objects left out
 -- (CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS; kept through streaming until the same place, radius and model are given back), and a script puts its own there.
@@ -707,36 +771,39 @@ end
 -- What stands there: the crib, everything with its place in it (the teddy), and what stands in the plant's place.
 local function seek_things(): boolean
     local id, crib = string.upper(vise.mm3_64(CRIB)), false
+    local function take(e: any)
+        local x, y, z, h = nil, 0, 0, 0
+        if exists(e) then
+            x, y, z, h = place(e)
+        end
+        if x == nil then
+            return
+        end
+        local model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", e)
+        local name = string.upper(tostring(model))
+        local kind = if name == id then "crib"
+            elseif math.abs(x - HOME.x) < 0.43 and math.abs(y - HOME.y) < 0.75 and z > FLOOR + 0.2 and z < FLOOR + 1.3 then "in it"
+            elseif math.sqrt((x - PLANT_AT[1]) ^ 2 + (y - PLANT_AT[2]) ^ 2) < 0.3 and z < FLOOR + 1.3 then "plant"
+            else nil
+        local known = false
+        for _, t in things do
+            known = known or t.name == name and math.abs(t.x - x) + math.abs(t.y - y) + math.abs(t.z - z) < 0.02
+        end
+        if kind and not known and #things < 12 then
+            local a, b, c = call("ENTITY::GET_ENTITY_ROTATION", "h,i32->v3", e, 2)
+            local to = if kind == "plant" then PLANT_TO[PLANT] else { 0, -SHIFT }
+            table.insert(things, { kind = kind, model = model, name = name, x = x, y = y, z = z, turn = { a or 0, b or 0, c or 0 }, to = to })
+            log(string.format("SHIFT thing %s: %s at %.3f %.3f %.3f h %.3f", kind, name, x, y, z, h))
+            crib = crib or kind == "crib"
+        end
+    end
     for _, box_at in { { HOME.x, HOME.y }, PLANT_AT } do
         local box = call("VOLUME::_CREATE_VOLUME_BY_HASH", "u32,v3,v3,v3->i32", vise.joaat("volbox"), box_at[1], box_at[2], FLOOR + 0.8, 0, 0, 0, 1.0, 1.7, 1.7)
         local set = call("ITEMSETS::CREATE_ITEMSET", "b->i32", true)
         if box and set then
             for i = 0, math.min(call("0xD0BFF476779E8E5E", "i32,i32,i32->i32", box, set, 3) or 0, 256) - 1 do
                 local item = call("ITEMSETS::GET_INDEXED_ITEM_IN_ITEMSET", "i32,i32->h", i, set)
-                local e = item and call("MISC::_GET_OBJECT_FROM_INDEXED_ITEM", "h->h", item)
-                local x, y, z, h = nil, 0, 0, 0
-                if exists(e) then
-                    x, y, z, h = place(e)
-                end
-                if x then
-                    local model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", e)
-                    local name = string.upper(tostring(model))
-                    local kind = if name == id then "crib"
-                        elseif math.abs(x - HOME.x) < 0.43 and math.abs(y - HOME.y) < 0.75 and z > FLOOR + 0.2 and z < FLOOR + 1.3 then "in it"
-                        elseif math.sqrt((x - PLANT_AT[1]) ^ 2 + (y - PLANT_AT[2]) ^ 2) < 0.3 and z < FLOOR + 1.3 then "plant"
-                        else nil
-                    local known = false
-                    for _, t in things do
-                        known = known or t.name == name and math.abs(t.x - x) + math.abs(t.y - y) + math.abs(t.z - z) < 0.02
-                    end
-                    if kind and not known and #things < 12 then
-                        local a, b, c = call("ENTITY::GET_ENTITY_ROTATION", "h,i32->v3", e, 2)
-                        local to = if kind == "plant" then PLANT_TO[PLANT] else { 0, -SHIFT }
-                        table.insert(things, { kind = kind, model = model, name = name, x = x, y = y, z = z, turn = { a or 0, b or 0, c or 0 }, to = to })
-                        log(string.format("SHIFT thing %s: %s at %.3f %.3f %.3f h %.3f", kind, name, x, y, z, h))
-                        crib = crib or kind == "crib"
-                    end
-                end
+                take(item and call("MISC::_GET_OBJECT_FROM_INDEXED_ITEM", "h->h", item))
             end
         end
         if set then
@@ -745,6 +812,18 @@ local function seek_things(): boolean
         if box then
             call("VOLUME::DELETE_VOLUME", "i32->", box)
         end
+    end
+    for _, k in KNOWN do
+        local have = false
+        for _, t in things do
+            have = have or math.abs(t.x - k.x) + math.abs(t.y - k.y) + math.abs(t.z - k.z) < 0.15
+        end
+        if not have then
+            take(known_thing(k))
+        end
+    end
+    if not crib then
+        tell("the crib to be moved", "stands, but the title does not hand it out")
     end
     return crib
 end
@@ -905,7 +984,7 @@ local function he()
     end
     if far < FAR and clock - crib_looked > 2 then
         crib_looked = clock
-        if moved == "stands" or find_crib() then -- the hidden one is not sought
+        if moved == "stands" or crib_stands() then -- the hidden one is not sought
             crib_seen = clock
         end
     end
@@ -1746,6 +1825,11 @@ vise.on_tick(function(dt: number)
     if stood > 0.1 then -- paused: no clip moves, so nothing is judged and no time passes
         return
     end
+    if clock == 0 then -- the place for the prompt's words, while there still is one
+        pcall(function()
+            (vise.gameui :: any).text_set(OWN, "-")
+        end)
+    end
     clock += step
     half += step
     quick += step
@@ -1769,6 +1853,9 @@ vise.on_tick(function(dt: number)
                 she()
             end
         end)
+    end
+    if act == nil and stage == "lies" then
+        guarded("steady", steady)
     end
     guarded("sounds", sounds)
     if act == nil and want == "bottle" then -- one that came too late
@@ -1804,6 +1891,25 @@ if vise.on_unload then
         if done and exists(h) then -- it came in this moment
             call(if kind == "tomas" then "PED::DELETE_PED" else "OBJECT::DELETE_OBJECT", "buf->", buffer.fromstring(h))
         end
+        -- Nobody asks again after this, and VISE keeps a script's requests beyond its end (64 places for all scripts together): let go of the rest.
+        -- The title still makes what was on its way, 4 m under the floor; VISE has no call that stops it.
+        if request then
+            table.insert(late, request)
+            request = nil
+        end
+        for _, t in things do -- only if taking away failed on its way there
+            if t.request then
+                table.insert(late, t.request)
+                t.request = nil
+            end
+        end
+        if #late > 0 then
+            log(#late .. " still on its way, let go of")
+        end
+        for _, id in late do
+            call("VISE::_CREATE_RELEASE", "u32->", id)
+        end
+        table.clear(late)
     end)
 end
 log("ready, " .. VERSION .. ", " .. APPROACH .. (if SHIFT > 0 then string.format(", SHIFT %.2f, plant %s", SHIFT, PLANT) else ""))

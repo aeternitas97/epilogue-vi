@@ -42,7 +42,7 @@ This page names the story's safehouses and one mission, VCIA Takedown. Otherwise
 
 ![The Epilogue VI page in VISE Menu](images/menu.jpg)
 
-The list scrolls: **Choose your home**, the last of its rows, is just below the edge of the picture.
+The picture is from 0.5.5. The list scrolls: **Choose your home** and, since 0.5.5+hotfix1, a row for each home and one for going back are below the edge.
 
 </details>
 
@@ -91,7 +91,7 @@ The mod doesn't finish, skip or delete any mission. It only stops the last ones 
 5. Optional, for Extended Home Life, all of True Canon Endings, and starting at your home: copy the file for your system from the ZIP's `optional` folder into VISE's `plugins` folder.
 6. Start the game, load your save and open **VISE Menu → Extensions & Custom Menus → Epilogue VI**.
 
-**Updating?** Close the game, replace `epilogue_vi.luau`, put the second script from the ZIP's `scripts` folder beside it, and replace the library if you use it. Saves and switches stay. If your old file has a number
+**Updating?** Close the game, replace `epilogue_vi.luau` and the second script beside it, and replace the library if you use it. All of them have to be from the same version. Saves and switches stay. If your old file has a number
 in its name, delete it. **Coming from 0.5.3 or older?** Load and save each savegame once. [More on updating](docs/INSTALL.md#updating)
 
 ### Updating from 0.5.3 or older: turning on the new features
@@ -162,6 +162,8 @@ happens within a minute, open the mod's menu page and choose **Start the epilogu
 | **Set your ending** | For True Canon Endings. Opens a spoiler warning first. | |
 | **Start the epilogue now** | In case the mod didn't notice that your story has ended. Asks first. | |
 | **Choose your home** | Asks again where you want to live. Before the epilogue runs on a save, it only says: "This is set when the mod is activated on your save." | |
+| **Home: Key Lento**, **Starlet Motel**, **Bayside Apartment**, **Y Hotel**, **Penthouse** | One row each: move in there without the list. If Key Lento still has to be paid for, a page names the price, and a second press within 15 seconds pays. | |
+| **Go back to the days after VCIA Takedown** | Experimental, so save first. The same as that answer after the ending. Needs a second press within 15 seconds. Only once the story is over. | |
 
 <details>
 <summary>⚠️ <b>Spoiler: the experimental feature's menu rows</b> (click to show)</summary>
@@ -241,7 +243,7 @@ would like to hear about.
 | Setup | |
 | --- | --- |
 | PengVIn on Linux, VISE 1.2.0, more briefly 1.2.2 | Works, with PengVIn's package, with the library, and with only the script |
-| Tequila 1.0.0 on Windows 11, VISE 1.2.2 | Works, with the library and with only the script (tried with 0.5.2) |
+| Tequila 1.0.0 on Windows 11, VISE 1.2.2 | Works: an earlier build of 0.5.5+hotfix1, with the library. Saving without the library was tried with a test build before that. The final build was started once: it runs with the library, and the second Dolores stays gone. Not tried: Tequila 1.1.0, Tequila Native and VISE 1.3.0. |
 | Every other launcher | Not tested by us yet |
 
 | What | |
@@ -253,7 +255,7 @@ would like to hear about.
 | Waking up at your home when the game would take another one | Works at Key Lento with the library; with only the script at Key Lento, the motel, the Y Hotel and the Penthouse |
 | Talk that fits the home | Works with the library, at Key Lento and the motel. With only the script: works at Key Lento, tried with one conversation started by hand |
 | The beds in all five homes, for Jason and for Lucia | Work |
-| The wardrobe in all five homes | Works for Jason; not tried with Lucia |
+| The wardrobe in all five homes | Works for Jason; with Lucia seen at Key Lento only |
 | Your partner at Key Lento, the motel and Bayside, playing either of the two | Works |
 | Dolores' tank and feeding her; Bayside furnished for the two | Works |
 | Own cars and street cars at home, after a restart; calling one with the Scooter Bros app | Works: none lost, none twice |
@@ -267,8 +269,13 @@ would like to hear about.
 | New in 0.5.5, on PengVIn: a save made at a home that isn't yours any more starts at the one you picked (library); Key Lento whole from the first picture | Works: seen with a few saves at Key Lento and the motel |
 | New in 0.5.5, on PengVIn: such a save with **Epilogue** switched off | Works: it starts where it was saved. The very first start after updating can still begin at the home you picked, because the older version left no such file. After one start with 0.5.5 it is right. |
 | New in 0.5.5: the new answer after the ending and the hint after it | Tested outside the game only |
-| New in 0.5.5: anything of it on Windows | Not tested yet |
+| 0.5.5+hotfix1 on Windows, an earlier build, started eight times: a home's deed, with bed, fridge and wardrobe at Key Lento; questions with VISE's text labels and keys used up, and giving up after three tries; Lucia's bed prompt; the finished bedroom; the second Dolores gone; the new menu rows, with Starlet Motel's pressed | Works |
+| 0.5.5+hotfix1 on Windows, the final build, started once: the library runs and finds Lucia's bed prompt; the second Dolores and the prompt to look at her stay gone; no repeating hitch warnings from VISE at Key Lento | Works |
+| New in 0.5.5+hotfix1, found in the review for PengVIn's catalog: the script loaded anew while the game runs, the library's note that the mod is off, the log's words about a call another mod has | Not tried on Windows. For PengVIn and outside the game, see the rows below |
 | The finished 0.5.5 | Started three times on PengVIn, as the same build with extra log lines: no errors in the log. The other points marked as new were seen with earlier test builds of 0.5.5 |
+| The finished 0.5.5+hotfix1 | Started three times on PengVIn with VISE 1.2.6: also a script reload in the running game, a save right after it and a fresh start with that save |
+| New in 0.5.5+hotfix1, on PengVIn: Key Lento chosen from its menu row inside the house, the bedroom finished, the second Dolores gone, questions with VISE's text labels used up, giving up after three tries, a part of the mod switching itself off | Works |
+| New in 0.5.5+hotfix1: really going back with the new row (its page was seen), the home rows other than Key Lento's and Starlet Motel's, paying from a row; the library's note that the mod is off, written again after it failed; the log's words about a call another mod has | Tested outside the game only |
 | Going back to the days after VCIA Takedown | Worked with earlier versions: the money stays. Not tried again since, and nobody has played the last chapters from there yet |
 
 <details>
@@ -324,7 +331,7 @@ experimental way back, which moves the story on purpose.
 **Can I play the ending again?** Yes. Switch **Epilogue** off and the finale returns to the map. Leave it off until you
 are done. If you went back to the days after VCIA Takedown, the story goes on from there instead.
 
-**Can I change my home later?** Yes, with **Choose your home**.
+**Can I change my home later?** Yes, with **Choose your home** or the home's own row in the mod's menu.
 
 **Does it work online?** No. It is for offline single-player only.
 
@@ -351,7 +358,7 @@ Epilogue VI is made by **aeternitas97**, with help from Claude. It stands on the
 | **obfuscated-loop** | Do Not Disturb, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How the phone's calls wait, and how to tell which of the game's scripts is asking |
 | **ZazaTsar** | The Contractor | How a prompt of a mod gets into the corner, beside the game's own |
 | **ACDevkit** | [Kerosene](https://github.com/ACDevkit/Kerosene) | How the game's scripts ask for a character |
-| **OpenVI-CE** | [GTA6-StringsDatabase](https://github.com/OpenVI-CE-Team/GTA6-StringsDatabase) | The names of the map's pieces, and of movements and sounds used by the experimental feature |
+| **OpenVI-CE** | [Strings Database](https://github.com/OpenVI-CE-Team/GTA6-StringsDatabase) | The names of the map's pieces, and of movements and sounds used by the experimental feature |
 | **ViceGarage** | [ViceGarage](https://github.com/vicegarage/vicegarage) | Where the game lists the cars the characters own |
 | **The Leonida Patrol contributors** | Leonida Patrol, in the [PengVIn community mods](https://git.gtahub.st/pengvin-community/pengvin-community-mods) | How to read a car's parts and put them on another |
 
